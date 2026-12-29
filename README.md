@@ -1,0 +1,1 @@
+# Planovani-smen-v-male-nemocnici
