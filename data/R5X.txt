@@ -1,0 +1,27 @@
+# R5X - Nedostatek personálu
+# Šest lékařů, jeden týden, na každé denní i noční službě dva lékaři.
+# V pátek jsou tři lékaři na konferenci a jeden čerpá dovolenou.
+# Zbývají jen Eva a Filip, kteří ale nemohou pracovat na obou službách během dne.
+# Očekávaný výsledek: žádný přípustný rozpis neexistuje.
+
+obdobi 2026-01-05 7
+
+lekar Adam
+lekar Barbora
+lekar Cyril
+lekar David
+lekar Eva
+lekar Filip
+
+rezim BEZ
+procesy 2
+max_ulozit vsechny
+
+pokryti DENNI vse 2
+pokryti NOCNI vse 2
+
+pravidlo max_denne 1
+pravidlo zakaz Adam patek
+pravidlo zakaz Barbora patek
+pravidlo zakaz Cyril patek
+pravidlo zakaz David patek

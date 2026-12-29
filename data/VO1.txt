@@ -1,0 +1,18 @@
+# VO1 - Jednoduché plánování
+# Adam a Barbora, pondělí a úterý, každý den jedna denní a jedna noční služba.
+# Žádný lékař nesmí pracovat na obou službách během jednoho dne.
+# Očekávaný počet řešení: 4
+
+obdobi 2026-01-05 2
+
+lekar Adam
+lekar Barbora
+
+rezim BEZ
+procesy 2
+max_ulozit vsechny
+
+pokryti DENNI vse 1
+pokryti NOCNI vse 1
+
+pravidlo max_denne 1

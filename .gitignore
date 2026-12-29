@@ -1,0 +1,14 @@
+# Python a vývojové prostředí
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+.idea/
+.vscode/
+.DS_Store
+
+# Výstupy běhu aplikace (vytvářejí se až za běhu)
+logy/
+vystupy/
+*.log

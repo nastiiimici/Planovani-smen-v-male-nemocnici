@@ -1,0 +1,26 @@
+# UKAZKA - Demonstrace paralelního hledání
+# Šest lékařů, jeden týden, každý den dvě denní a jedna noční služba.
+# Rozpisů je velmi mnoho, proto je nastavený časový limit 20 sekund
+# a ukládají se jen první 200 nalezených řešení (počítají se ale všechna).
+# Vhodné pro vyzkoušení pauzy, pokračování, stavu a restartu během výpočtu.
+
+obdobi 2026-01-05 7
+
+lekar Adam
+lekar Barbora
+lekar Cyril
+lekar David
+lekar Eva
+lekar Filip
+
+rezim TIMEOUT 20
+procesy 4
+max_ulozit 200
+
+pokryti DENNI vse 2
+pokryti NOCNI vse 1
+
+pravidlo max_denne 1
+pravidlo po_noci_zadna_denni
+pravidlo pocet Adam max 3 tyden vse
+pravidlo pocet Barbora max 3 tyden vse

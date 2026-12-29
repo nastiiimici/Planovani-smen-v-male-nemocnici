@@ -1,0 +1,44 @@
+# O4V - Změny v průběhu plánovaného období
+# Deset lékařů, čtyři týdny (od pondělí 5. 1. 2026).
+# Denní služba: ve všední dny 3 lékaři, o víkendech 2. Noční služba: vždy 2 lékaři.
+# Adam čerpá dovolenou během druhého týdne (dny 8-14).
+# Barbora nemůže žádné pondělí kromě posledního pondělí v měsíci.
+# Cyril může první dva týdny (dny 1-14) pracovat pouze ve dne, poté i v noci.
+# David nesmí mít více než 8 služeb za celé období.
+# Eva a Filip mohou sloužit společně pouze o víkendech.
+# Gabriela nesmí pracovat více než 3 dny za sebou.
+# Hana musí mít každý týden alespoň jednu denní službu.
+# Ivan preferuje noční služby, Jana preferuje denní služby (jde jen o preference).
+# Hledáme jeden přípustný rozpis.
+
+obdobi 2026-01-05 28
+
+lekar Adam
+lekar Barbora
+lekar Cyril
+lekar David
+lekar Eva
+lekar Filip
+lekar Gabriela
+lekar Hana
+lekar Ivan
+lekar Jana
+
+rezim LIMIT 1
+procesy 4
+max_ulozit vsechny
+
+pokryti DENNI vsedni 3
+pokryti DENNI vikend 2
+pokryti NOCNI vse 2
+
+pravidlo max_denne 1
+pravidlo zakaz Adam dny:8-14
+pravidlo zakaz Barbora pondeli krome posledni_pondeli_mesice
+pravidlo zakaz_smena Cyril NOCNI dny:1-14
+pravidlo pocet David max 8 celkem vse
+dvojice Eva Filip spolu_jen vikend
+pravidlo serie Gabriela max_dni 3
+pravidlo pocet Hana min 1 tyden DENNI
+preference Ivan NOCNI
+preference Jana DENNI
