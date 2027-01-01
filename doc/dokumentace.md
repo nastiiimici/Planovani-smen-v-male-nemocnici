@@ -664,7 +664,7 @@ flowchart TD
 
 ## 5.1 Programovací jazyk a knihovny
 
-- **Jazyk:** Python 3.8 a novější (školní materiály `komunikace_python` uvádějí „Stačí Python 3.8 nebo novější“). Ověřeno na Pythonu 3.13 (macOS).
+- **Jazyk:** Python 3.8 a novější (školní materiály `komunikace_python` uvádějí „Stačí Python 3.8 nebo novější“). Ověřeno na Pythonu 3.13 (macOS) a v prostředí PyCharm na Pythonu 3.14.7 (tam 71 testů prošlo za 7,18 s).
 - **Knihovny třetích stran:** **žádné.** Není potřeba žádný `pip install`, virtuální prostředí ani správce balíčků.
 - **Použité moduly standardní knihovny:**
 
@@ -1106,7 +1106,7 @@ python -m unittest discover -s test -t . -v
 | `test/test_paralelne.py` | Skutečné procesy: VO1 (4), R5X (0, bez procesů), VU3 LIMIT 10, LIMIT větší než počet řešení, O4V LIMIT 1, TIMEOUT 0,4 s, pauza (počet se nesmí měnit), pokračování, restart (nové ID, staré procesy mrtvé), `nacti` za běhu (neplatný soubor běh nezastaví, platný zastaví a čeká na start), VT2 přesný počet 4 066 278, logy včetně simulace nedokončeného běhu, výpis/uložení/kalendář/log. |
 | `test/test_aplikace.py` | Příkazy rozhraní: prázdný příkaz, `data`, `nacti` bez cesty a přípony, neexistující a chybný soubor, `start` bez konfigurace, nastavení režimu/procesů/`max_ulozit`, chybná nastavení, přepsání nastavení při `nacti`, nápověda, neznámý příkaz, výpis/uložení bez běhu, `konec`; přímé spuštění `src/aplikace.py` z jiné pracovní složky včetně skutečných pracovních procesů (simulace spuštění v PyCharmu). |
 
-**Výsledek posledního spuštění (autorčin Mac, Python 3.13):**
+**Výsledek posledního spuštění (autorčin Mac, Python 3.13; na Pythonu 3.14.7 v prostředí PyCharm: 71 testů za 7,18 s):**
 
 ```text
 Ran 71 tests in 8.143s
@@ -1118,7 +1118,7 @@ Všechny testy jsou bez závislosti na knihovnách třetích stran. Integrační
 
 ## 10.3 Ověření ukázkových scénářů
 
-Naměřené hodnoty (macOS, Python 3.13, stejné verze kódu jako v repozitáři):
+Naměřené hodnoty (macOS, Python 3.13; stejné verze kódu jako v repozitáři):
 
 | Scénář | Režim / procesy | Nalezeno | Uloženo | Ověření |
 |---|---|---|---|---|
@@ -1198,7 +1198,7 @@ Poznámka k R5X: v pátek jsou k dispozici jen Eva a Filip; každá směna potř
 10. **Logování řešení je výběrové:** u velkých úloh se logují jen první řešení a pak každé tisící (aby log nebyl obrovský); přesné počty jsou na konci úloh a v hlavním logu. Po tvrdém pádu může chybět poslední sekunda běžných řádků (klíčové události se ukládají hned).
 11. **Změna konfigurace za běhu jen přes `nacti`:** aplikace nesleduje soubor na disku a neaplikuje nová pravidla do rozdělaného hledání; `nacti` výpočet zastaví a načte nové zadání. Pro běžící výpočet se změny v souboru neprojeví, dokud se `nacti` nezadá.
 12. **Dvě instance bez koordinace:** nesdílejí nastavení počtu procesů; obě mohou použít všechna jádra. Doporučuje se ručně snížit `procesy`.
-13. **Windows nebyl při vývoji k dispozici:** vývoj a automatické testy proběhly na macOS s Pythonem 3.13 (macOS používá stejnou metodu `spawn` jako Windows, takže chování procesů je ověřené). Skript `bin\run.bat` a kódování jsou připraveny pro Windows; před odevzdáním je vhodné ověřit spuštění na školním PC (kapitola 10.5).
+13. **Windows nebyl při vývoji k dispozici:** vývoj a automatické testy proběhly na macOS s Pythonem 3.13 a 3.14.7 (macOS používá stejnou metodu `spawn` jako Windows, takže chování procesů je ověřené). Skript `bin\run.bat` a kódování jsou připraveny pro Windows; před odevzdáním je vhodné ověřit spuštění na školním PC (kapitola 10.5).
 14. **Vzhled konzole:** po dokončení výpočtu se souhrn vypíše asynchronně, takže se výzva `>` může vizuálně objevit před ním na předchozím řádku. Je to kosmetická záležitost konzole, neovlivňuje funkci.
 15. **Bez databáze a sítě:** záměrné rozhodnutí (jednoduchost, přenositelnost, požadavky na školní PC). Sdílení výsledků mezi více počítači není podporováno.
 
