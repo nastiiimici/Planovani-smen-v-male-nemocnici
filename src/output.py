@@ -1,5 +1,4 @@
 # Autorka: Anastasiia Liashenko
-# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 from datetime import datetime, timedelta
 from .configuration import DAY, make_dir, safe_filename

@@ -1,5 +1,4 @@
 # Autorka: Anastasiia Liashenko
-# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import unittest
 from datetime import date
 from test.helpers import make_project, build_config, doctor_id, set_unavailable

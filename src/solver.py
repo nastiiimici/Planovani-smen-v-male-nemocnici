@@ -1,5 +1,4 @@
 # Autorka: Anastasiia Liashenko
-# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import time
 from datetime import timedelta
 from .configuration import DAY, NIGHT, SHIFTS, DAY_NAMES

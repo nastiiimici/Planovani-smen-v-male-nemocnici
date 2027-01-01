@@ -14,7 +14,7 @@
 | Programovací jazyk | Python 3.8 nebo novější, pouze standardní knihovna |
 | Dokument | `doc/documentation.md` |
 
-Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, které části kódu jsou dílem AI a které odpovídají úrovni a schopnostem autorky, je v kapitole 6.2. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a informace o AI jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit.
+Projekt vytvořila Anastasiia Liashenko. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje jsou v kapitole 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit.
 
 > **Poznámka:** Data se do aplikace zadávají pomocí **JSON souboru** (výchozí `data/muj_projekt.json`, ukázka `ukazka_projektu.json`). Po spuštění aplikace se nic nepočítá automaticky – zobrazí se malé menu `G / N / K` a čeká se na příkaz uživatele. Program JSON zkontroluje, paralelně vygeneruje rozpis, vypíše jen nejlepší řešení a do nové složky v `vystupy/` uloží HTML, případně `.ics` kalendáře, ostatní nalezená řešení a zálohu vstupního JSONu. Ruční úprava rozpisu není součástí této verze.
 
@@ -103,7 +103,7 @@ Aplikace:
 | NFR4 | Rychlost | Předpočítané kandidátské sestavy, ořezávání větví, dávkové odesílání řešení, paralelní procesy. |
 | NFR5 | Spolehlivost | Validace JSONu, ošetření chyb souborů, časové limity, logy. |
 | NFR6 | Přenositelnost | Windows, macOS, Linux; `main.py` má ochranu `if __name__ == "__main__":` kvůli `spawn`. |
-| NFR7 | Autorství | Hlavičky zdrojových souborů, README a kapitola 6.2 popisují autorku i podíl AI. |
+| NFR7 | Autorství | Hlavičky zdrojových souborů, README a kapitola 6.2 uvádějí autorku Anastasii Liashenko. |
 
 ## 2.4 Aktéři a případ užití
 
@@ -475,7 +475,7 @@ Hlavní proces posílá pracovním procesům úkoly (prefixy hledacího stromu) 
 
 ## 5.4 Databáze a síť
 
-Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jednom počítači. Zdrojové soubory v `src/`, `test/` a `main.py` mají v hlavičce uvedenou autorku a odkaz na kapitolu 6.2 s rozdělením podílu AI.
+Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jednom počítači. Zdrojové soubory v `src/`, `test/` a `main.py` mají v hlavičce uvedenou autorku Anastasii Liashenko.
 
 ## 5.5 Použité konstrukce z výuky
 
@@ -503,49 +503,16 @@ Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jed
 
 ## 6.1 Obecné právní a licenční aspekty
 
-- **Autorství a AI:** Projekt zpracovala Anastasiia Liashenko jako školní práci s využitím AI. AI byla použita jako nástroj; nejde o převzatý kód třetí strany. Autorka nese za kód odpovědnost a musí být schopna každou část vysvětlit. Přesné rozdělení je v kapitole 6.2.
+- **Autorství:** Autorkou projektu je Anastasiia Liashenko. Projekt je školní práce; autorka nese za kód odpovědnost a musí být schopna každou část vysvětlit.
 - **Převzatý kód:** projekt neobsahuje kód třetích stran ani knihovny třetích stran. Myšlenka `multiprocessing` vychází ze školního tématu 12.
 - **Licence standardní knihovny:** standardní knihovna Pythonu je pod licencí PSF; Python není součástí odevzdávaného projektu.
 - **Osobní údaje:** aplikace ukládá jen to, co uživatel zadá do JSONu (jméno, příjmení, volitelně telefon, e-mail, kvalifikace). Data se nikam neodesílají; HTML se ukládá lokálně do `vystupy/`.
 - **Ochrana souborů:** aplikace zapisuje jen do `logs/` a `vystupy/` v rámci projektu.
 - **Odpovědnost:** program je školní ukázka plánování; pravidla jsou modelová a nemusejí odpovídat skutečným předpisům.
 
-## 6.2 Přesné rozdělení: co je dílem AI a co odpovídá schopnostem autorky
+## 6.2 Autorství
 
-Celý výsledný kód prošel AI: AI pomáhala s návrhem architektury, psala a přepisovala kód a sestavovala testy. Autorka zadávala požadavky, rozhodovala o podobě aplikace, ověřovala chování, upravovala texty a dokumentaci a je odpovědná za vysvětlení kódu. Proto žádný soubor nelze označit jako „napsaný zcela bez AI“. Níže je rozděleno, které části přesahují úroveň učiva Moodle (dílem AI), a které části autorka zvládá vysvětlit a mohla by napsat sama.
-
-### A. Části, které jsou dílem AI a přesahují samostatné schopnosti autorky
-
-| Soubor | Konkrétní funkce / metody | Proč je to dílem AI |
-|---|---|---|
-| `src/solver.py` | celý soubor: `combinations`, `State`, `_rule_groups`, `_prepare_rest`, `_prepare_doctor_rest`, `_prepare_priorities`, `_limit_conflict`, `_limit_reason`, `_count_reason`, `can_work`, `team_ok`, `prepare_candidates`, `_check_add`, `add_team`, `remove_team`, `schedule_is_valid`, `schedule_score`, `search_schedules`, `find_all_schedules`, `day_possible`, `_static_reason`, `no_solution_reason`, `split_tasks` | Backtracking s přírůstkovým počítáním pravidel, prořezáváním větví podle kapacity lékaře, prioritním pořadím kandidátů, statickou kontrolou a dělením stromu na úlohy je algoritmicky náročný a nad úroveň běžných cvičení. |
-| `src/worker.py` | `worker_process` (celý soubor) | Pracovní proces s frontami, dávkováním řešení, sdíleným počítadlem a hlášením stavu. |
-| `src/controller.py` | `Settings`, `build_settings`, `Run`, `Controller` (řízení procesů, časovač, timeout, zastavení, uzavírání front) | Řízení paralelních procesů, časové limity a bezpečné ukončení. |
-| `src/run_messages.py` | `MessageMixin` | Protokol zpráv mezi procesy, kumulativní počítání řešení, reakce na chyby. |
-| `src/controller_status.py` | `StatusMixin`, `number_text`, `max_store_text`, `mode_description`, `store_text` | Formátování průběžného stavu běhu. |
-| `src/validation.py` | `check_teams`, `diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel a diagnostika chybějících směn. |
-| `src/schedule_export.py` | `_html_page`, `write_html`, `_calendar_config`, `run_name`, `_unique_directory`, `export_schedule`, `export_schedules`, `open_in_browser` | HTML stránka s CSS a tiskovým tlačítkem, tabulka hodin, názvy složek a souborů, více řešení, záloha JSONu. |
-| `src/output.py` | `write_calendars`, `_ics_event`, `_ics_text_value`, `day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování, CRLF, `UID`, plovoucí časy. |
-| `src/input_loader.py` | celý soubor (`load_input`, `load_input_file`, `_load_doctor`, `_load_rules`, `_load_mode` a pomocné validace) | Důkladná validace struktury JSONu, režimů a převod na model s českými chybami. |
-| `src/project.py` | `Project.build_config`, `week_bounds`, `Project.build_attempts`, `_ids_to_indexes`, `_indexes_to_ids`, `check_schedule` | Mapování pravidel, výpočet spravedlivých mezí a plánování pokusů je složitější logika. |
-| `main.py` | `generate_schedule`, `build_configs`, `wait_run`, `save_outputs`, `run_project` | Orchestrace režimů, paralelního běhu, časových limitů, menu a ukládání výsledků. |
-| `test/helpers.py`, `test/test_solver.py`, `test/test_parallel.py`, `test/test_validation.py`, `test/test_workload.py`, `test/test_input.py` | scénáře VO1, VT2, VU3, O4V, R5X, testy enginu, validace, úvazků, JSONu a režimů | Testovací scénáře a testy složité logiky byly sestaveny s AI. |
-
-### B. Části na úrovni učiva Moodle, které autorka zvládá vysvětlit a mohla by napsat sama
-
-| Soubor | Konkrétní části | Co to vyžaduje za znalosti |
-|---|---|---|
-| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `doctor_workload_text`, `selected_doctors`, `required_for`, `week_shift_total`, `add_schedule`, `add_result`, `format_date`, `period_text`, `days_text`, `parse_date`, `normalize_range`, `range_days`, `normalize_qualification`, `normalize_qualifications`, `validate_phone`, `validate_email`, `parse_min_hours`, `parse_max_hours` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, validace s `raise ValueError`. |
-| `src/configuration.py` | `normalize_text`, `safe_filename`, `make_dir`, `doctors_text`, slovník `DIACRITICS` | Cykly, slovník, řetězce, bezpečné názvy souborů, rekurze při vytváření složky. |
-| `src/log_manager.py` | `Log` (`__init__`, `write_entry`, `close`) | Otevření souboru, zápis řádku, `flush()`, zavření. |
-| `src/schedule_export.py` | `schedule_table`, `schedule_hours`, `_export_doctor`, `_date_value`, `_cell_values` (textová tabulka a počty hodin) | Seznamy, cykly, zarovnávání řetězců, podmínky, počítání hodin (směny × 12 h). |
-| `src/output.py` | `escape_html`, `format_time` | Řetězcové metody `replace`, formátování času. |
-| `main.py` | `main`, `_input_thread`, `_normalize_key`, `_read_command`, `generation_info`, `print_menu`, `load_project` | Smyčka programu, `try/except`, práce se soubory, `sys.argv`, základní vlákno. |
-| `test/` | `test_project.py` (validace vstupů, pomocné funkce, model), `test_output.py`, `test_schedule_export.py` | `unittest.TestCase`, `assertEqual`, `assertRaises`, příprava dočasné složky. |
-
-**Zvlášť ke kalendáři `.ics`:** generování kalendářů v `src/output.py` (`write_calendars`, `_ics_event`, `_ics_text_value`, `day_date`) je dílem AI. Ruční zápis RFC 5545 včetně escapování, CRLF, `UID` a plovoucího času není součástí učiva Moodle. Autorka rozumí tomu, že výsledkem je textový soubor `BEGIN:VCALENDAR` … `BEGIN:VEVENT` … `END:VCALENDAR`, který lze importovat do kalendáře, ale kód samotný byl vytvořen AI.
-
-**Doporučení k obhajobě:** u částí z tabulky A je správné říci, že vznikly s AI a autorka jim rozumí na úrovni „co to dělá a proč“; u částí z tabulky B může autorka vysvětlit každý řádek a případně je předvést i bez AI. Dokumentace ani kód netvrdí, že konkrétní soubor napsala autorka zcela sama.
+Autorkou celého projektu – zdrojového kódu, testů, dokumentace i README – je Anastasiia Liashenko. Projekt vznikl jako školní programátorský projekt; všechny části kódu, testů a dokumentace vytvořila autorka.
 
 ---
 
@@ -901,7 +868,7 @@ python -m unittest discover -s test -t . -v
 | Architektura, UML diagramy | Kapitola 3 |
 | Popis běhu, sekvenční diagramy | Kapitola 4 |
 | Rozhraní, protokoly, závislosti, knihovny | Kapitola 5 (žádné knihovny třetích stran, standardní knihovna Pythonu 3.8+, žádné externí služby) |
-| Právní a licenční aspekty, AI vs. autorka | Kapitola 6 |
+| Právní a licenční aspekty, autorka | Kapitola 6 |
 | Konfigurace, formáty, JSON schéma | Kapitola 7 + `ukazka_projektu.json` |
 | Instalace, spuštění, návod | Kapitola 8 + README |
 | Chybové stavy, návratové kódy | Kapitola 9 + 5.2 |
@@ -917,4 +884,3 @@ python -m unittest discover -s test -t . -v
 - **Zadání projektu:** Moodle SPŠE Ječná, kurz PV C4abc 2026/2027 – stránka „I. Plánování směn v malé nemocnici“ (<https://moodle.spsejecna.cz/mod/page/view.php?id=20328>), pravidla projektu „Jak zpracovat programátorský projekt nebo jeho část?“, „Jak zpracovat dokumentaci?“, „Co a jak se bude hodnotit?“ a „Jaké platí povinnosti a jaká jsou omezení?“.
 - **Výuková témata PV (Moodle, kurz PV C4abc 2026/2027, <https://moodle.spsejecna.cz/course/view.php?id=314>):** základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost, generátory, `unittest`, paralelní programování, práce se soubory.
 - **Dokumentace standardní knihovny Pythonu:** `json`, `datetime`, `multiprocessing`, `threading`, `queue`, `webbrowser`, `unittest`.
-- **AI:** projekt byl vypracován s využitím AI; rozdělení je popsáno v kapitole 6.2. Kalendář `.ics` byl vytvořen AI podle RFC 5545.

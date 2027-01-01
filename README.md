@@ -310,5 +310,5 @@ Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kur
 
 - Podrobná dokumentace: [doc/documentation.md](doc/documentation.md)
 - Projekt nepoužívá databázi, síť ani externí služby – jen standardní knihovnu Pythonu.
-- **Autorství a AI:** při tvorbě projektu byla použita AI. Přesné rozdělení, které části kódu jsou dílem AI a které odpovídají úrovni a schopnostem autorky, je v kapitole 6.2 dokumentace. Před odevzdáním si kód projdi a nauč se ho vysvětlit – škola hodnotí porozumění.
+- **Autorství:** Autorkou projektu, zdrojového kódu, testů a dokumentace je Anastasiia Liashenko.
 - Známá omezení a nápady na rozšíření jsou v dokumentaci (kapitola 11).

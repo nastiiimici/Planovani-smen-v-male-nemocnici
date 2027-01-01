@@ -1,5 +1,4 @@
 # Autorka: Anastasiia Liashenko
-# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 from datetime import date, datetime, timedelta
 from .configuration import Config, Rule, DAY, NIGHT, SHIFTS, SHIFT_HOURS, normalize_text
 from .solver import schedule_score

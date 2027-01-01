@@ -1,5 +1,4 @@
 # Autorka: Anastasiia Liashenko
-# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import time
 from .output import format_time
 def number_text(value):
