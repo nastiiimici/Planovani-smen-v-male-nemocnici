@@ -8,20 +8,20 @@ set PYTHONIOENCODING=utf-8
 set PYTHONUTF8=1
 
 where py >nul 2>nul
-if not errorlevel 1 goto pouzij_py
+if not errorlevel 1 goto use_py
 where python >nul 2>nul
-if errorlevel 1 goto chyba
+if errorlevel 1 goto error
 python main.py %*
-goto konec
+goto end
 
-:pouzij_py
+:use_py
 py -3 main.py %*
-goto konec
+goto end
 
-:chyba
+:error
 echo Python 3 nebyl nalezen. Nainstalujte Python 3.8 nebo novejsi a zkuste to znovu.
 pause
 exit /b 1
 
-:konec
+:end
 endlocal

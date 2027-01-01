@@ -6,10 +6,10 @@
 - **Škola:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Kontakt:** GitHub [nastiiimici](https://github.com/nastiiimici)
 - **Repozitář:** <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici>
-- **Rok:** 2026–2027, verze 2.1
+- **Rok:** 2026–2027, verze 2.2
 - **Jazyk:** Python 3.8 nebo novější, pouze standardní knihovna (žádné knihovny třetích stran)
 
-Podrobná dokumentace je v souboru [doc/dokumentace.md](doc/dokumentace.md).
+Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
 
 ## Jak aplikace funguje
 
@@ -20,7 +20,7 @@ Aplikace je konzolová, ovládá se **krátkými příkazy** (jedno písmeno / �
 3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
 4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. Rozpis lze zobrazit, **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
 5. **Export (R → E)** – vytvoří HTML přehled s tlačítkem **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF), CSV tabulku a kalendáře **`.ics`** pro každého lékaře.
-6. **Projekt (S)** – více projektů (různé nemocnice): uložit jako, načíst jiný, vytvořit nový prázdný. Data se automaticky ukládají do `data/projekt.json` (JSON se necommituje do Gitu).
+6. **Projekt (S)** – více projektů (různé nemocnice): uložit jako, načíst jiný, vytvořit nový prázdný. Data se automaticky ukládají do `data/project.json` (JSON se necommituje do Gitu).
 
 Když úplný rozpis neexistuje (např. někdo chybí), aplikace vypíše **konkrétní dny a směny, kde lékaři chybí** – kdo je k dispozici, kolik lékařů chybí a proč (nedostupnost, kvalifikace, max. 1 služba na den…).
 
@@ -47,7 +47,7 @@ nebo `python3 main.py`.
 ### V PyCharmu (jen pro vývoj a ladění)
 
 - Otevři celou složku projektu a spusť **`main.py`** (pravé tlačítko → Run 'main'), případně použij připravenou konfiguraci **Spustit aplikaci** vpravo nahoře.
-- Lze spustit i `src/aplikace.py` přímo (cesty k datům, logům a výstupům se počítají od kořene projektu).
+- Lze spustit i `src/app.py` přímo (cesty k datům, logům a výstupům se počítají od kořene projektu).
 - **Nespouštěj `src/__init__.py`** – to je jen pomocný soubor balíčku.
 - Při ladění je potřeba spouštět celý soubor, ne jednotlivé řádky v Python Console (pracovní procesy potřebují normální spuštění souboru).
 
@@ -75,21 +75,18 @@ L → P   Barbora / Svobodová / 777 654 321 / barbora@email.cz / Enter (žádn�
 L → U   1 → Enter (jméno) → Enter (příjmení) → Enter (telefon) → Enter (e-mail) → Enter (kvalifikace)
         → Enter (Ano, upravit dostupnost) → 3 (vypne středu denní) → 8-14 (vypne celou noční) → Enter (uložit)
 L → Z
-R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit) → 1 (první rozpis)
+R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit generování)
 R → V   1 (zobrazit)
 R → U   1 → O (odebrat lékaře) → 1 → d → 1 → a (ponechat i s upozorněním)
-R → E   1 → n (neotvírat prohlížeč) – soubory vzniknou ve vystupy/rozpis-1/
+R → E   1 → n (neotvírat prohlížeč) – soubory vzniknou ve outputs/schedule-1/
 K       konec
 ```
 
-## Způsoby hledání rozpisu
+## Jak se rozpis hledá
 
-Při vytváření nového rozpisu (R → N) se volí:
+Při vytváření nového rozpisu (R → N) se uživatel **na žádnou technologii neptá**. Aplikace po potvrzení sama automaticky spustí hledání prvního platného rozpisu (rychlé a pro běžného uživatele srozumitelné). Pokud žádný rozpis neexistuje, vypíše důvody a chybějící směny.
 
-1. **První platný rozpis** (LIMIT 1) – výchozí a nejrychlejší.
-2. **N různých rozpisů** (LIMIT N) – najde nejvýše N řešení; první se uloží, další lze uložit jako samostatné rozpisy.
-3. **Všechny rozpisy** (BEZ OMEZENÍ) – prohledá všechny větve; lze nastavit, kolik řešení nejvýš ukládat (`100` nebo `vsechny`).
-4. **Časový limit** (TIMEOUT X sekund) – hledá jen zadaný počet sekund.
+Režimy hledání (LIMIT / BEZ OMEZENÍ / TIMEOUT) zůstávají jen jako vnitřní možnost pro testy a odborné použití, v menu se neobjevují.
 
 Během generování (běží skutečné paralelní pracovní procesy) lze psát krátké příkazy:
 
@@ -113,40 +110,42 @@ Během generování (běží skutečné paralelní pracovní procesy) lze psát 
 ```text
 main.py                  vstupní bod aplikace
 src/
-  aplikace.py            interaktivní menu, krátké příkazy, ovládání generování
-  projekt.py             lékaři, dostupnost, pravidla, rozpisy, ukládání do JSON
-  kontrola.py            detailní kontrola rozpisu a diagnostika chybějících směn
-  export_rozpisu.py      HTML (tisk/PDF), CSV, kalendáře .ics
-  konfigurace.py         interní datový model Konfigurace a parser pro testy
-  hledac.py              backtracking, pravidla, rozdělení hledání na úkoly
-  pracovnik.py           pracovní proces (multiprocessing.Process)
-  ridici.py              řízení běhu, fronty, režimy, časovač, logy, výsledky
-  logovani.py            zápis logů a hledání nedokončených běhů
-  vystup.py              pomocné výstupy a generování .ics
-data/                    prázdné – sem se ukládají tvoje projekty (data/*.json)
+  app.py                 interaktivní menu, krátké příkazy, ovládání generování
+  project.py             lékaři, dostupnost, pravidla, rozpisy, ukládání do JSON
+  validation.py          detailní kontrola rozpisu a diagnostika chybějících směn
+  schedule_export.py     HTML (tisk/PDF), CSV, kalendáře .ics
+  configuration.py       interní datový model Configuration a parser pro testy
+  solver.py              backtracking, pravidla, rozdělení hledání na úkoly
+  worker.py              pracovní proces (multiprocessing.Process)
+  controller.py          řízení běhu, fronty, časovač, logy, výsledky
+  log_manager.py         zápis logů a hledání nedokončených běhů
+  output.py              pomocné výstupy a generování .ics
+data/                    sem se ukládají tvoje projekty (data/*.json; výchozí data/project.json)
 test/                    automatické testy (unittest); test/data = fixtures jen pro testy
-doc/dokumentace.md       podrobná dokumentace projektu
-bin/                     run.bat/run.sh, testy.bat/testy.sh
+doc/documentation.md     podrobná dokumentace projektu
+bin/                     run.bat/run.sh, test.bat/test.sh
 .run/                    připravená run konfigurace pro PyCharm
-logy/                    vytváří se za běhu – logy jednotlivých běhů
-vystupy/                 vytváří se za běhu – exporty rozpisů (HTML, CSV, .ics)
+logs/                    vytváří se za běhu – logy jednotlivých běhů
+outputs/                 vytváří se za běhu – exporty rozpisů (HTML, CSV, .ics)
 ```
+
+Všechny názvy tříd, funkcí, proměnných, souborů a složek v kódu jsou anglicky; texty a hlášky aplikace jsou česky.
 
 ## Logy a výstupy
 
-- **Logy** jsou v `logy/beh-<datum>-<cas>-<PID>/`: `hlavni.log` (řídicí proces) a `pracovnik-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě, takže jde dohledat průběh i po pádu nebo restartu PC. Při dalším spuštění aplikace upozorní na běhy bez řádku `KONEC`.
-- **Exporty** příkaz R → E ukládá do `vystupy/rozpis-<ID>/`:
-  - `prehled.html` – přehledný rozpis s oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“,
-  - `rozpis.csv` – tabulka pro Excel (středník, UTF-8 s BOM, sloupce `telefony` a `emaily` zvlášť),
-  - `kalendar/Jmeno_Prijmeni.ics` – kalendář pro každého lékaře.
+- **Logy** jsou v `logs/run-<datum>-<cas>-<PID>/`: `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě, takže jde dohledat průběh i po pádu nebo restartu PC. Při dalším spuštění aplikace upozorní na běhy bez řádku `KONEC`.
+- **Exporty** příkaz R → E ukládá do `outputs/schedule-<ID>/`:
+  - `overview.html` – přehledný rozpis s oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“,
+  - `schedule.csv` – tabulka pro Excel (středník, UTF-8 s BOM, sloupce `telefony` a `emaily` zvlášť),
+  - `calendar/Jmeno_Prijmeni.ics` – kalendář pro každého lékaře.
 
 ## Testy
 
 Automatické testy používají vestavěný modul `unittest` (žádná knihovna navíc). Spustíš je:
 
 ```text
-bin\testy.bat          (Windows)
-bin/testy.sh           (macOS/Linux)
+bin\test.bat           (Windows)
+bin/test.sh            (macOS/Linux)
 ```
 
 nebo ručně:
@@ -155,11 +154,11 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové konfigurace pro testy jsou ve složce `test/data/`, aby v `data/` nezůstala žádná předvyplněná data.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové konfigurace pro testy jsou ve složce `test/data/`, aby v `data/` nezůstala žádná předvyplněná data.
 
 ## Dokumentace, licence a známé chyby
 
-- Podrobná dokumentace: [doc/dokumentace.md](doc/dokumentace.md)
+- Podrobná dokumentace: [doc/documentation.md](doc/documentation.md)
 - Projekt nepoužívá databázi, síť ani externí služby – jen standardní knihovnu Pythonu.
 - Kód je vlastním dílem autorky; právní a licenční informace jsou v dokumentaci.
 - Známá omezení a nápady na rozšíření jsou v dokumentaci (kapitola 11).

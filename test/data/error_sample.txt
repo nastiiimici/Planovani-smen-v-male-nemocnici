@@ -1,5 +1,5 @@
 # Ukázka chybné konfigurace - na řádku 13 je neznámý lékař Petr.
-# Po příkazu 'nacti data/chyba_ukazka.txt' se vypíše chyba i s číslem řádku.
+# Po příkazu 'nacti data/error_sample.txt' se vypíše chyba i s číslem řádku.
 
 obdobi 2026-01-05 2
 

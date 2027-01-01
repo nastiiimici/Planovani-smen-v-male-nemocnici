@@ -8,20 +8,20 @@ set PYTHONIOENCODING=utf-8
 set PYTHONUTF8=1
 
 where py >nul 2>nul
-if not errorlevel 1 goto pouzij_py
+if not errorlevel 1 goto use_py
 where python >nul 2>nul
-if errorlevel 1 goto chyba
+if errorlevel 1 goto error
 python -m unittest discover -s test -t . -v
-goto konec
+goto end
 
-:pouzij_py
+:use_py
 py -3 -m unittest discover -s test -t . -v
-goto konec
+goto end
 
-:chyba
+:error
 echo Python 3 nebyl nalezen.
 pause
 exit /b 1
 
-:konec
+:end
 endlocal

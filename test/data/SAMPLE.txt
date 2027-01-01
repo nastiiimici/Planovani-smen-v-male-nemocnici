@@ -1,4 +1,4 @@
-# UKAZKA - Demonstrace paralelního hledání
+# SAMPLE - Demonstrace paralelního hledání
 # Šest lékařů, jeden týden, každý den dvě denní a jedna noční služba.
 # Rozpisů je velmi mnoho, proto je nastavený časový limit 20 sekund
 # a ukládají se jen první 200 nalezených řešení (počítají se ale všechna).

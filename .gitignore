@@ -9,8 +9,8 @@ venv/
 .DS_Store
 
 # Výstupy běhu aplikace (vytvářejí se až za běhu)
-logy/
-vystupy/
+logs/
+outputs/
 *.log
 
 # Uživatelská data projektu (vznikají až při práci v aplikaci)
