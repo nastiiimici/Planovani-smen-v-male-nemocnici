@@ -1,7 +1,5 @@
-import json
-import os
 from datetime import date, datetime, timedelta
-from .configuration import Config, Rule, DAY, NIGHT, SHIFTS, SHIFT_HOURS, med_strip, med_mkdir
+from .configuration import Config, Rule, DAY, NIGHT, SHIFTS, SHIFT_HOURS, med_strip
 from .solver import med_score
 from .validation import med_check_teams
 QUALIFICATION_CATALOG = (
@@ -17,9 +15,6 @@ QUALIFICATION_CATALOG = (
     "neurologie",
 )
 DAY_ABBREVIATIONS = ("po", "út", "st", "čt", "pá", "so", "ne")
-TYPE_NAMES = {"vse": "všechny služby", "DENNI": "denní služby", "NOCNI": "noční služby"}
-AREA_NAMES = {"celkem": "za celé období", "tyden": "v každém týdnu"}
-RANGE_NAMES = {"vse": "všechny dny", "vsedni": "všední dny", "vikend": "víkend"}
 def med_date(date_value):
     return date_value.strftime("%d.%m.%Y")
 def med_period(start, day_count):
@@ -34,6 +29,10 @@ def med_days(count):
         return "%d dny" % count
     return "%d dní" % count
 def med_to_date(text):
+    if isinstance(text, date):
+        return text
+    if not isinstance(text, str):
+        raise ValueError("Neplatné datum '%s'. Použij např. 2026-01-05." % text)
     text = text.strip()
     try:
         if "-" in text:
@@ -91,14 +90,15 @@ def med_qual(text):
     t = text.strip()
     if not t:
         raise ValueError("Prázdný název kvalifikace.")
-    for qualifications in QUALIFICATION_CATALOG:
-        if med_strip(t) == med_strip(qualifications):
-            return qualifications
+    for qualification in QUALIFICATION_CATALOG:
+        if med_strip(t) == med_strip(qualification):
+            return qualification
     raise ValueError(
-        "Kvalifikace '%s' není v katalogu. Povolené jsou jen kvalifikace z číselného seznamu." % text
+        "Kvalifikace '%s' není v katalogu. Povolené jsou: %s." % (
+            text, ", ".join(QUALIFICATION_CATALOG))
     )
-def med_catalog():
-    return "\n".join("  %2d) %s" % (i, k) for i, k in enumerate(QUALIFICATION_CATALOG, start=1))
+def _normalize_key(text):
+    return med_strip((text or "").strip()).lower()
 def med_numbers(text, count, default_all=False):
     t = _normalize_key(text)
     if not t:
@@ -116,10 +116,10 @@ def med_numbers(text, count, default_all=False):
             parts = token.split("-")
             if len(parts) != 2 or not parts[0].strip().isdigit() or not parts[1].strip().isdigit():
                 raise ValueError("Neplatný rozsah '%s'." % token)
-            date_from, date_to = int(parts[0]), int(parts[1])
-            if date_from > date_to:
+            number_from, number_to = int(parts[0]), int(parts[1])
+            if number_from > number_to:
                 raise ValueError("Rozsah '%s' je pozpátku." % token)
-            numbers = list(range(date_from, date_to + 1))
+            numbers = list(range(number_from, number_to + 1))
         else:
             if not token.isdigit():
                 raise ValueError("Neplatné číslo '%s'." % token)
@@ -131,8 +131,6 @@ def med_numbers(text, count, default_all=False):
     if not result_value:
         raise ValueError("Nic není vybráno.")
     return sorted(set(result_value))
-def _normalize_key(text):
-    return med_strip((text or "").strip()).lower()
 def med_quals(value):
     if value is None:
         return []
@@ -155,8 +153,8 @@ def med_quals(value):
                         item, len(QUALIFICATION_CATALOG)))
             else:
                 result_value.add(med_qual(item))
-        return [k for k in QUALIFICATION_CATALOG if k in result_value]
-    raise ValueError("Kvalifikace musí být zadané čísly z katalogu.")
+        return [q for q in QUALIFICATION_CATALOG if q in result_value]
+    raise ValueError("Kvalifikace musí být seznam názvů z katalogu.")
 def _safe_quals(entries):
     result_value = []
     for item in entries or []:
@@ -166,7 +164,7 @@ def _safe_quals(entries):
             continue
         if qualification not in result_value:
             result_value.append(qualification)
-    return [k for k in QUALIFICATION_CATALOG if k in result_value]
+    return [q for q in QUALIFICATION_CATALOG if q in result_value]
 _PHONE_CHARS = set("+0123456789 -()")
 def med_phone(text):
     phone = (text or "").strip()
@@ -194,15 +192,6 @@ def med_email(text):
     if not valid:
         raise ValueError("Neplatný e-mail '%s'. Použij tvar jmeno@example.cz." % email)
     return email
-def med_file(text, default_value="projekt"):
-    characters = []
-    for character in text.strip():
-        if character.isalnum() or character in ("-", "_"):
-            characters.append(character)
-        elif character.isspace():
-            characters.append("_")
-    name = "".join(characters).strip("._")
-    return name or default_value
 def med_min_hours(value):
     if isinstance(value, bool):
         raise ValueError("Minimum hodin týdně musí být násobek 12 (0 až 168; 0 = bez minima).")
@@ -217,13 +206,13 @@ def med_max_hours(value):
     if value is None or value == "":
         return None
     if isinstance(value, bool):
-        raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo prázdné = bez maxima.")
+        raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo null = bez maxima.")
     try:
         hours = int(value)
     except (TypeError, ValueError):
-        raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo prázdné = bez maxima.")
+        raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo null = bez maxima.")
     if hours < SHIFT_HOURS or hours > 168 or hours % SHIFT_HOURS != 0:
-        raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo prázdné = bez maxima.")
+        raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo null = bez maxima.")
     return hours
 def med_week_bounds(total_shifts, min_shifts, caps):
     doctor_count = len(caps)
@@ -273,16 +262,7 @@ class Doctor:
             self.availability = [set(availability[0]), set(availability[1])]
         self.days_off = []
         for item in days_off or []:
-            date_from = item["od"]
-            date_to = item["do"]
-            if isinstance(date_from, str):
-                date_from = med_to_date(date_from)
-            if isinstance(date_to, str):
-                date_to = med_to_date(date_to)
-            shift = item.get("smena")
-            if shift is not None:
-                shift = int(shift)
-            self.days_off.append({"od": date_from, "do": date_to, "smena": shift})
+            self.days_off.append({"od": item["od"], "do": item["do"], "smena": item.get("smena")})
     @property
     def name(self):
         return ("%s %s" % (self.first_name, self.last_name)).strip()
@@ -307,66 +287,32 @@ class Doctor:
         return True
     def availability_text(self):
         if self.availability[DAY] == set(range(7)) and self.availability[NIGHT] == set(range(7)):
-            base_config = "všechny dny (denní i noční)"
+            base_text = "všechny dny (denní i noční)"
         else:
-            base_config = "denní: %s | noční: %s" % (
+            base_text = "denní: %s | noční: %s" % (
                 med_day_names(self.availability[DAY]),
                 med_day_names(self.availability[NIGHT]),
             )
         if self.days_off:
-            days_off_text = []
-            for v in self.days_off:
-                if v["smena"] is None:
+            parts = []
+            for item in self.days_off:
+                if item["smena"] is None:
                     shift = "vše"
                 else:
-                    shift = "denní" if v["smena"] == DAY else "noční"
-                if v["od"] == v["do"]:
-                    period = med_date(v["od"])
+                    shift = "denní" if item["smena"] == DAY else "noční"
+                if item["od"] == item["do"]:
+                    period = med_date(item["od"])
                 else:
-                    period = "%s – %s" % (med_date(v["od"]), med_date(v["do"]))
-                days_off_text.append("%s (%s)" % (period, shift))
-            base_config += " | volno: " + ", ".join(days_off_text)
-        return base_config
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "jmeno": self.first_name,
-            "prijmeni": self.last_name,
-            "telefon": self.phone,
-            "email": self.email,
-            "kvalifikace": list(self.qualifications),
-            "min_hodiny": self.min_hours,
-            "max_hodiny": self.max_hours,
-            "dostupnost": [sorted(self.availability[DAY]), sorted(self.availability[NIGHT])],
-            "volna": [
-                {"od": v["od"].strftime("%Y-%m-%d"), "do": v["do"].strftime("%Y-%m-%d"), "smena": v["smena"]}
-                for v in self.days_off
-            ],
-        }
-    @classmethod
-    def from_dict(cls, data, default_min_hours=24):
-        return cls(
-            data["id"], data.get("jmeno", ""), data.get("prijmeni", ""),
-            data.get("telefon", ""), data.get("email", ""), data.get("kvalifikace", []),
-            data.get("dostupnost"), data.get("volna", []), data.get("max_hodiny"),
-            data.get("min_hodiny", default_min_hours),
-        )
+                    period = "%s – %s" % (med_date(item["od"]), med_date(item["do"]))
+                parts.append("%s (%s)" % (period, shift))
+            base_text += " | volno: " + ", ".join(parts)
+        return base_text
 class Schedule:
     def __init__(self, id, name, created_at, start, day_count, selected_ids, teams,
                  problems=None, score=0, source="vygenerováno", notes=None):
         self.id = int(id)
         self.name = name
-        if isinstance(created_at, str):
-            try:
-                date_part, time_part = created_at.split("T")
-                year, month, day = [int(x) for x in date_part.split("-")]
-                hour, minute, second = [int(x) for x in time_part.split(":")]
-                created_at = datetime(year, month, day, hour, minute, second)
-            except ValueError:
-                created_at = datetime.now()
         self.created_at = created_at
-        if isinstance(start, str):
-            start = med_to_date(start)
         self.start = start
         self.day_count = int(day_count)
         self.selected_ids = [int(i) for i in selected_ids]
@@ -384,28 +330,6 @@ class Schedule:
     @property
     def period_text(self):
         return med_period(self.start, self.day_count)
-    def to_dict(self):
-        return {
-            "id": self.id,
-            "nazev": self.name,
-            "vytvoreno": self.created_at.strftime("%Y-%m-%dT%H:%M:%S"),
-            "start": self.start.strftime("%Y-%m-%d"),
-            "pocet_dni": self.day_count,
-            "vybrani_ids": list(self.selected_ids),
-            "tymy": [list(t) for t in self.teams],
-            "problemy": list(self.problems),
-            "poznamky": list(self.notes),
-            "skore": self.score,
-            "zdroj": self.source,
-        }
-    @classmethod
-    def from_dict(cls, data):
-        return cls(
-            data["id"], data.get("nazev", ""), data.get("vytvoreno", datetime.now()),
-            data["start"], data["pocet_dni"], data.get("vybrani_ids", []),
-            data.get("tymy", []), data.get("problemy", []), data.get("skore", 0),
-            data.get("zdroj", "vygenerováno"), data.get("poznamky", []),
-        )
 class Project:
     def __init__(self, name="Moje nemocnice"):
         self.name = name
@@ -431,11 +355,6 @@ class Project:
             if doctor.id == doctor_id:
                 return doctor
         return None
-    def find_schedule(self, schedule_id):
-        for schedule in self.schedules:
-            if schedule.id == schedule_id:
-                return schedule
-        return None
     def _validate_names(self, first_name, last_name, excluded_id=None):
         first_name = first_name.strip()
         last_name = last_name.strip()
@@ -443,14 +362,14 @@ class Project:
             raise ValueError("Jméno nesmí být prázdné.")
         if not last_name:
             raise ValueError("Příjmení nesmí být prázdné.")
-        new_items = med_strip(("%s %s" % (first_name, last_name)).strip()).lower()
+        new_name = med_strip(("%s %s" % (first_name, last_name)).strip()).lower()
         for doctor in self.doctors:
             if doctor.id == excluded_id:
                 continue
-            existing = med_strip(doctor.name).lower()
-            if existing == new_items:
-                raise ValueError("Lékař '%s %s' už v projektu je. Použij jiné jméno (třeba střední jméno)." % (
-                    first_name, last_name))
+            if med_strip(doctor.name).lower() == new_name:
+                raise ValueError(
+                    "Lékař '%s %s' už v projektu je. Použij jiné jméno (třeba střední jméno)." % (
+                        first_name, last_name))
         return first_name, last_name
     def _check_hours_pair(self, min_hours, max_hours):
         if max_hours is not None and min_hours > 0 and max_hours < min_hours:
@@ -492,61 +411,6 @@ class Project:
         self.next_doctor_id += 1
         self.doctors.append(doctor)
         return doctor
-    def update_doctor(self, doctor_id, first_name=None, last_name=None, phone=None, email=None,
-                      qualifications=None):
-        doctor = self.find_doctor(doctor_id)
-        if doctor is None:
-            raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
-        new_first_name = doctor.first_name if first_name is None else first_name
-        new_last_name = doctor.last_name if last_name is None else last_name
-        new_first_name, new_last_name = self._validate_names(new_first_name, new_last_name, excluded_id=doctor_id)
-        new_phone = doctor.phone if phone is None else med_phone(phone)
-        new_email = doctor.email if email is None else med_email(email)
-        new_quals = doctor.qualifications if qualifications is None else med_quals(qualifications)
-        doctor.first_name = new_first_name
-        doctor.last_name = new_last_name
-        doctor.phone = new_phone
-        doctor.email = new_email
-        doctor.qualifications = list(new_quals)
-        return doctor
-    def doctor_schedules(self, doctor_id):
-        return [r for r in self.schedules if any(doctor_id in team for team in r.teams)]
-    def delete_doctor(self, doctor_id):
-        doctor = self.find_doctor(doctor_id)
-        if doctor is None:
-            raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
-        usage = self.doctor_schedules(doctor_id)
-        if usage:
-            raise ValueError(
-                "Lékař je použit v rozpisu č. %s. Nejdřív tyto rozpisy smaž (R → S)." %
-                ", ".join(str(r.id) for r in usage)
-            )
-        deleted = 0
-        for entries in (self.shift_counts, self.series, self.pairs, self.companions, self.preferences):
-            new_value = []
-            for rule in entries:
-                if rule.get("doktor") == doctor_id or rule.get("doktor1") == doctor_id \
-                        or rule.get("doktor2") == doctor_id:
-                    deleted += 1
-                    continue
-                if "spolecnici" in rule and doctor_id in rule["spolecnici"]:
-                    rule["spolecnici"] = [i for i in rule["spolecnici"] if i != doctor_id]
-                    if not rule["spolecnici"]:
-                        deleted += 1
-                        continue
-                new_value.append(rule)
-            if entries is self.shift_counts:
-                self.shift_counts = new_value
-            elif entries is self.series:
-                self.series = new_value
-            elif entries is self.pairs:
-                self.pairs = new_value
-            elif entries is self.companions:
-                self.companions = new_value
-            else:
-                self.preferences = new_value
-        self.doctors.remove(doctor)
-        return deleted
     def set_availability(self, doctor_id, day_shift, night_shift):
         doctor = self.find_doctor(doctor_id)
         if doctor is None:
@@ -555,12 +419,10 @@ class Project:
         night_shift = set(night_shift)
         for days in (day_shift, night_shift):
             for day in days:
-                if not isinstance(day, int) or day < 0 or day > 6:
+                if isinstance(day, bool) or not isinstance(day, int) or day < 0 or day > 6:
                     raise ValueError("Neplatný den v týdnu (0 = pondělí až 6 = neděle).")
         if not day_shift and not night_shift:
-            raise ValueError(
-                "Musíš vybrat alespoň jeden den alespoň pro denní nebo noční směnu."
-            )
+            raise ValueError("Musíš vybrat alespoň jeden den alespoň pro denní nebo noční směnu.")
         doctor.availability[DAY] = day_shift
         doctor.availability[NIGHT] = night_shift
         return doctor
@@ -578,18 +440,12 @@ class Project:
         if doctor is None:
             raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
         if date_to < date_from:
-            raise ValueError("Konec volna (%s) je před začátkem (%s)." % (med_date(date_to), med_date(date_from)))
+            raise ValueError("Konec volna (%s) je před začátkem (%s)." % (
+                med_date(date_to), med_date(date_from)))
         if shift is not None and shift not in (DAY, NIGHT):
             raise ValueError("Neplatný typ směny.")
         doctor.days_off.append({"od": date_from, "do": date_to, "smena": shift})
         return doctor.days_off[-1]
-    def delete_day_off(self, doctor_id, order):
-        doctor = self.find_doctor(doctor_id)
-        if doctor is None:
-            raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
-        if order < 1 or order > len(doctor.days_off):
-            raise ValueError("Volno s číslem %d neexistuje." % order)
-        return doctor.days_off.pop(order - 1)
     def selected_doctors(self, selected_ids):
         set_value = set(selected_ids)
         selected = [d for d in self.doctors if d.id in set_value]
@@ -773,7 +629,7 @@ class Project:
         selected = self.selected_doctors(selected_ids)
         return [[selected[i].id for i in team] for team in team_indexes]
     def add_schedule(self, start, day_count, selected_ids, team_ids, score=0,
-                      source="vygenerováno", name=None, notes=None):
+                     source="vygenerováno", name=None, notes=None):
         if name is None:
             name = "Rozpis č. %d" % self.next_schedule_id
         schedule = Schedule(
@@ -789,11 +645,6 @@ class Project:
         team_ids = self._indexes_to_ids(team_indexes, selected_ids)
         return self.add_schedule(
             start, day_count, selected_ids, team_ids, score=score, source=source, notes=notes)
-    def delete_schedule(self, schedule_id):
-        schedule = self.find_schedule(schedule_id)
-        if schedule is None:
-            raise ValueError("Rozpis s číslem %s neexistuje." % schedule_id)
-        self.schedules.remove(schedule)
     def med_check(self, schedule):
         try:
             k = self.build_config(schedule.start, schedule.day_count, schedule.selected_ids)
@@ -814,93 +665,3 @@ class Project:
         schedule.problems = problems
         schedule.score = med_score(k, team_indexes)
         return problems
-    def to_dict(self):
-        return {
-            "nazev": self.name,
-            "dalsi_id_doktora": self.next_doctor_id,
-            "dalsi_id_rozpisu": self.next_schedule_id,
-            "doktori": [d.to_dict() for d in self.doctors],
-            "max_denne": self.max_per_day,
-            "po_noci": self.after_night,
-            "obsazeni": self.staffing,
-            "pocty": self.shift_counts,
-            "serie": self.series,
-            "dvojice": self.pairs,
-            "spolecnici": self.companions,
-            "pozadavky": self.requirements,
-            "preference": self.preferences,
-            "procesy": self.processes,
-            "rozpisy": [r.to_dict() for r in self.schedules],
-        }
-    @classmethod
-    def from_dict(cls, data):
-        if not isinstance(data, dict):
-            raise ValueError("Soubor projektu nemá správný formát.")
-        project = cls(name=data.get("nazev", "Moje nemocnice"))
-        default_min_hours = med_min_hours(data.get("min_hodiny", 24))
-        project.doctors = [
-            Doctor.from_dict(doctor_data, default_min_hours)
-            for doctor_data in data.get("doktori", [])
-        ]
-        project.next_doctor_id = max(
-            int(data.get("dalsi_id_doktora", 1)),
-            max((d.id for d in project.doctors), default=0) + 1,
-        )
-        project.schedules = [Schedule.from_dict(r) for r in data.get("rozpisy", [])]
-        project.next_schedule_id = max(
-            int(data.get("dalsi_id_rozpisu", 1)),
-            max((r.id for r in project.schedules), default=0) + 1,
-        )
-        project.max_per_day = int(data.get("max_denne", 1))
-        project.after_night = bool(data.get("po_noci", True))
-        staffing = data.get("obsazeni", {})
-        for shift in ("DENNI", "NOCNI"):
-            for weekday in ("vsedni", "vikend"):
-                value = 1
-                if isinstance(staffing.get(shift), dict):
-                    value = int(staffing[shift].get(weekday, 1))
-                project.staffing[shift][weekday] = value
-        project.shift_counts = list(data.get("pocty", []))
-        project.series = list(data.get("serie", []))
-        project.pairs = list(data.get("dvojice", []))
-        project.companions = list(data.get("spolecnici", []))
-        project.requirements = []
-        for requirement in data.get("pozadavky", []):
-            requirement = dict(requirement)
-            try:
-                requirement["kvalifikace"] = med_qual(requirement.get("kvalifikace", ""))
-            except ValueError:
-                continue
-            project.requirements.append(requirement)
-        project.preferences = list(data.get("preference", []))
-        project.processes = max(1, min(128, int(data.get("procesy", project.processes))))
-        for schedule in project.schedules:
-            project.med_check(schedule)
-        return project
-    def save(self, path_value):
-        folder = os.path.dirname(os.path.abspath(path_value))
-        med_mkdir(folder)
-        with open(path_value, "w", encoding="utf-8") as file_name:
-            json.dump(self.to_dict(), file_name, ensure_ascii=False, indent=2)
-            file_name.write("\n")
-    @classmethod
-    def load(cls, path_value):
-        try:
-            with open(path_value, "r", encoding="utf-8") as file_name:
-                data = json.load(file_name)
-        except FileNotFoundError:
-            raise ValueError("Soubor projektu '%s' neexistuje." % path_value)
-        except (OSError, json.JSONDecodeError) as error:
-            raise ValueError("Soubor projektu '%s' se nepodařilo načíst: %s" % (path_value, error))
-        try:
-            return cls.from_dict(data)
-        except (KeyError, TypeError, ValueError, AttributeError, IndexError) as error:
-            raise ValueError("Soubor projektu '%s' je poškozený: %s" % (path_value, error))
-def med_projects(folder):
-    if not os.path.isdir(folder):
-        return []
-    return sorted(
-        os.path.join(folder, name)
-        for name in os.listdir(folder)
-        if name.lower().endswith(".json") and os.path.isfile(os.path.join(folder, name))
-    )

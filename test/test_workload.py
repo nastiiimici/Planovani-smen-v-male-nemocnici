@@ -1,7 +1,5 @@
-import json
 import unittest
 from datetime import date
-from test.helpers import create_temp_dir, remove_temp_dir
 from src.project import Project, med_min_hours, med_max_hours, med_week_bounds
 from src.solver import med_candidates, med_find_all, med_reason, med_tasks
 class TestWorkloadHelpers(unittest.TestCase):
@@ -58,43 +56,6 @@ class TestWorkloadHelpers(unittest.TestCase):
         self.assertIsNone(a.max_hours)
         with self.assertRaises(ValueError):
             p.set_max_hours(999, 48)
-    def test_json_roundtrip_min_max_notes(self):
-        p = Project("Test")
-        a = p.add_doctor("Adam", "A", "777 111 111", "a@x.cz", max_hours=48, min_hours=36)
-        b = p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz")
-        schedule = p.add_schedule(
-            date(2026, 1, 5), 7, [a.id, b.id], [[] for _ in range(14)],
-            notes=["Spravedlivé rozdělení se nepodařilo přesně dodržet."],
-        )
-        tmp = create_temp_dir()
-        self.addCleanup(remove_temp_dir, tmp)
-        path_value = tmp + "/project.json"
-        p.save(path_value)
-        loaded = Project.load(path_value)
-        self.assertEqual(loaded.doctors[0].min_hours, 36)
-        self.assertEqual(loaded.doctors[1].min_hours, 24)
-        self.assertEqual(loaded.doctors[0].max_hours, 48)
-        self.assertIsNone(loaded.doctors[1].max_hours)
-        self.assertEqual(loaded.schedules[0].notes, ["Spravedlivé rozdělení se nepodařilo přesně dodržet."])
-        self.assertIn("poznamky", loaded.schedules[0].to_dict())
-        self.assertIn("min_hodiny", loaded.doctors[0].to_dict())
-        self.assertIn("max_hodiny", loaded.doctors[0].to_dict())
-        self.assertNotIn("min_hodiny", loaded.to_dict())
-    def test_legacy_global_min_migrates_to_doctors(self):
-        data = {
-            "nazev": "Stary projekt",
-            "min_hodiny": 36,
-            "doktori": [
-                {"id": 1, "jmeno": "Adam", "prijmeni": "A"},
-                {"id": 2, "jmeno": "Barbora", "prijmeni": "B", "min_hodiny": 12},
-            ],
-        }
-        loaded = Project.from_dict(data)
-        self.assertEqual(loaded.doctors[0].min_hours, 36)
-        self.assertEqual(loaded.doctors[1].min_hours, 12)
-        self.assertNotIn("min_hodiny", loaded.to_dict())
-        self.assertEqual(loaded.to_dict()["doktori"][0]["min_hodiny"], 36)
-        self.assertEqual(loaded.to_dict()["doktori"][1]["min_hodiny"], 12)
     def test_static_reason_min_max_conflict(self):
         p = Project("Test")
         a = p.add_doctor("Adam", "X", "777 111 111", "adam@x.cz")
@@ -198,28 +159,6 @@ class TestWorkloadGeneration(unittest.TestCase):
         self.assertTrue(all(value >= 2 for value in counts.values()))
         created = p.add_result(date(2026, 1, 5), 7, ids, schedule, notes=[attempts[1][1]])
         self.assertEqual(created.problems, [attempts[1][1]])
-    def test_load_revalidates_schedule_after_file_max_change(self):
-        p, doctors = self.make_project(["Adam", "Barbora"], after_night=False)
-        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
-        a, b = doctors
-        teams = []
-        for day in range(7):
-            teams.extend([[a.id if day < 5 else b.id], []])
-        schedule = p.add_schedule(date(2026, 1, 5), 7, [a.id, b.id], teams)
-        self.assertEqual(schedule.problems, [])
-        tmp = create_temp_dir()
-        self.addCleanup(remove_temp_dir, tmp)
-        path_value = tmp + "/project.json"
-        p.save(path_value)
-        data = p.to_dict()
-        data["doktori"][0]["max_hodiny"] = 48
-        with open(path_value, "w", encoding="utf-8") as file_name:
-            json.dump(data, file_name, ensure_ascii=False)
-        loaded = Project.load(path_value)
-        self.assertTrue(any(
-            "maximum je 48 h/týden" in problem
-            for problem in loaded.schedules[0].problems
-        ))
     def test_per_doctor_minima_and_caps_are_used(self):
         p, doctors = self.make_project(
             ["Adam", "Barbora", "Cyril", "David"],

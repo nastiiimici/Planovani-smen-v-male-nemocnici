@@ -242,7 +242,7 @@ class Controller(MessageMixin, StatusMixin):
         return "\n".join(lines)
     def start_run(self):
         if self.config is None:
-            return "Není připravený žádný výpočet. Vytvoř rozpis přes R → N."
+            return "Není připravený žádný výpočet."
         if self.config.candidates is None:
             med_candidates(self.config)
         run_id = self._create_run_id()
@@ -350,7 +350,7 @@ class Controller(MessageMixin, StatusMixin):
         return message
     def restart(self):
         if self.config is None:
-            return "Není připravený žádný výpočet. Vytvoř rozpis přes R → N."
+            return "Není připravený žádný výpočet."
         was_active = self.state in ("BEZI", "PAUZA")
         if was_active:
             self.stop_active(note="restart", reason="PRERUSENO")

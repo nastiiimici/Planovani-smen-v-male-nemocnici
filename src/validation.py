@@ -258,6 +258,6 @@ def med_diagnose(config):
         result_value.append(
             "Každá směna i den zvlášť vypadají pokrytelně, ale úplný rozpis nejde sestavit "
             "kvůli kombinaci pravidel (např. počty služeb, návaznosti nebo kvalifikace). "
-            "Zkus uvolnit nějaké pravidlo v menu P nebo dostupnost v menu D."
+            "Zkus uvolnit nějaké pravidlo nebo dostupnost v JSONu."
         )
     return result_value

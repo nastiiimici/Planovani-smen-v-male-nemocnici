@@ -1,13 +1,9 @@
-import os
 import unittest
 from datetime import date
-from test.helpers import PROJECT_DIR
-from test.helpers import create_temp_dir, remove_temp_dir
 from src.project import (
-    Project, med_to_date, med_day_names, med_range,
-    med_quals, med_numbers, med_qual, med_catalog,
-    med_phone, med_email, med_date, med_period, med_days,
-    med_file, med_projects, QUALIFICATION_CATALOG,
+    Project, med_to_date, med_day_names, med_range, med_quals,
+    med_numbers, med_qual, med_phone, med_email, med_date,
+    med_period, med_days, QUALIFICATION_CATALOG,
 )
 from src.configuration import DAY, NIGHT, med_doctors
 from src.solver import med_candidates, med_find_all
@@ -55,8 +51,6 @@ class TestProject(unittest.TestCase):
         self.assertEqual(med_qual("Chirurgie"), "chirurgie")
         with self.assertRaises(ValueError):
             med_qual("nesmysl")
-        self.assertIn("1) chirurgie", med_catalog())
-        self.assertIn("2) intenzivní medicína", med_catalog())
         self.assertGreaterEqual(len(QUALIFICATION_CATALOG), 8)
         self.assertEqual(med_numbers("1,3-4", 5), [0, 2, 3])
         self.assertEqual(med_numbers("", 3, default_all=True), [0, 1, 2])
@@ -79,8 +73,6 @@ class TestProject(unittest.TestCase):
         self.assertEqual(med_days(1), "1 den")
         self.assertEqual(med_days(2), "2 dny")
         self.assertEqual(med_days(5), "5 dní")
-        self.assertEqual(med_file("Moje nemocnice 2026!"), "Moje_nemocnice_2026")
-        self.assertEqual(med_file("///"), "projekt")
         self.assertEqual(med_doctors(1), "1 lékař")
         self.assertEqual(med_doctors(3), "3 lékaři")
         self.assertEqual(med_doctors(5), "5 lékařů")
@@ -94,11 +86,8 @@ class TestProject(unittest.TestCase):
         self.assertEqual(self.a.qualifications, ["chirurgie"])
         self.assertEqual(self.b.qualifications, [])
         self.assertEqual(self.b.quals_text, "-")
-        self.assertEqual(self.b.phone, "777 123 456")
-        self.assertEqual(self.b.email, "barbora@email.cz")
         self.assertEqual(self.a.availability, [set(range(7)), set(range(7))])
         self.assertEqual(self.a.availability_text(), "všechny dny (denní i noční)")
-        self.assertNotIn("instagram", (self.a.phone + self.a.email).lower())
     def test_duplicate_name_and_invalid_phone_email(self):
         with self.assertRaises(ValueError):
             self.p.add_doctor("Adam", "Novák", "777 111 222", "jiny@email.cz", "")
@@ -116,28 +105,6 @@ class TestProject(unittest.TestCase):
             self.p.add_doctor("Nový", "Lékař", "777 111 222", "nesmysl", "")
         with self.assertRaises(ValueError):
             self.p.add_doctor("Nový", "Lékař", "777 111 222", "novy@email.cz", "chirurgie")
-    def test_edit_doctor(self):
-        self.p.update_doctor(
-            self.a.id, first_name="Adam", last_name="Novák-Hořejší",
-            phone="+420 111 222 333", email="novy@email.cz", qualifications="2,3")
-        self.assertEqual(self.a.name, "Adam Novák-Hořejší")
-        self.assertEqual(self.a.phone, "+420 111 222 333")
-        self.assertEqual(self.a.email, "novy@email.cz")
-        self.assertEqual(self.a.qualifications, ["intenzivní medicína", "anesteziologie"])
-        self.p.update_doctor(self.a.id, qualifications=[])
-        self.assertEqual(self.a.qualifications, [])
-        self.p.update_doctor(self.a.id, qualifications=["chirurgie", "kardiologie"])
-        self.assertEqual(self.a.qualifications, ["chirurgie", "kardiologie"])
-        with self.assertRaises(ValueError):
-            self.p.update_doctor(self.a.id, first_name="Barbora", last_name="Svobodová")
-        with self.assertRaises(ValueError):
-            self.p.update_doctor(self.a.id, email="nesmysl")
-        with self.assertRaises(ValueError):
-            self.p.update_doctor(self.a.id, phone="abc")
-        with self.assertRaises(ValueError):
-            self.p.update_doctor(self.a.id, qualifications="neco")
-        with self.assertRaises(ValueError):
-            self.p.update_doctor(999, first_name="X", last_name="Y")
     def test_availability_and_days_off(self):
         self.p.set_shift(self.a.id, DAY, {0, 1, 2, 3, 4})
         self.p.set_shift(self.a.id, NIGHT, set())
@@ -157,11 +124,6 @@ class TestProject(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.p.add_day_off(self.a.id, date(2026, 1, 10), date(2026, 1, 11), 5)
         self.assertEqual(len(self.a.days_off), 2)
-        deleted = self.p.delete_day_off(self.a.id, 1)
-        self.assertEqual(deleted["od"], date(2026, 1, 6))
-        self.assertEqual(len(self.a.days_off), 1)
-        with self.assertRaises(ValueError):
-            self.p.delete_day_off(self.a.id, 5)
         with self.assertRaises(ValueError):
             self.p.set_availability(self.a.id, set(), set())
         self.p.set_availability(self.a.id, {0, 2, 4}, set())
@@ -169,33 +131,6 @@ class TestProject(unittest.TestCase):
         self.assertEqual(self.a.availability[NIGHT], set())
         with self.assertRaises(ValueError):
             self.p.set_shift(self.a.id, DAY, set())
-    def test_delete_doctor_and_rules(self):
-        self.p.shift_counts.append({"doktor": self.a.id, "druh": "max", "cislo": 3, "oblast": "tyden", "typ": "vse"})
-        self.p.series.append({"doktor": self.a.id, "druh": "max_noci", "cislo": 1})
-        self.p.pairs.append({"doktor1": self.a.id, "doktor2": self.b.id, "druh": "nesmi_spolu"})
-        self.p.companions.append({"doktor": self.b.id, "spolecnici": [self.a.id, self.c.id]})
-        self.p.preferences.append({"doktor": self.a.id, "smena": "NOCNI", "dny": "vse"})
-        deleted = self.p.delete_doctor(self.a.id)
-        self.assertEqual(deleted, 4)
-        self.assertNotIn(self.a, self.p.doctors)
-        self.assertEqual(self.p.shift_counts, [])
-        self.assertEqual(self.p.series, [])
-        self.assertEqual(self.p.pairs, [])
-        self.assertEqual(self.p.preferences, [])
-        self.assertEqual(self.p.companions, [{"doktor": self.b.id, "spolecnici": [self.c.id]}])
-        self.p.delete_doctor(self.c.id)
-        self.assertEqual(self.p.companions, [])
-        with self.assertRaises(ValueError):
-            self.p.delete_doctor(999)
-    def test_cannot_delete_doctor_in_schedule(self):
-        schedule = self.p.add_schedule(
-            date(2026, 1, 5), 1, [self.a.id, self.b.id],
-            [[self.a.id], [self.b.id]], name="Testovací",
-        )
-        self.assertIsNotNone(schedule)
-        with self.assertRaises(ValueError) as context:
-            self.p.delete_doctor(self.a.id)
-        self.assertIn("rozpisu", str(context.exception))
     def test_build_configuration_and_rules(self):
         self.p.staffing = {
             "DENNI": {"vsedni": 2, "vikend": 1},
@@ -286,7 +221,7 @@ class TestProject(unittest.TestCase):
         self.assertIn("Stav: v pořádku", text)
         self.assertIn("05.01.2026", text)
         self.assertIn("Adam Novák", text)
-    def test_manual_edit_and_validate_schedule(self):
+    def test_schedule_edit_and_validate(self):
         schedule = self._create_schedule()
         schedule.teams[0] = []
         problems = self.p.med_check(schedule)
@@ -315,12 +250,6 @@ class TestProject(unittest.TestCase):
         problems = self.p.med_check(schedule)
         self.assertTrue(any("maximum je 0" in p for p in problems), problems)
         self.assertFalse(schedule.is_valid)
-    def test_delete_schedule(self):
-        schedule = self._create_schedule()
-        self.p.delete_schedule(schedule.id)
-        self.assertEqual(self.p.schedules, [])
-        with self.assertRaises(ValueError):
-            self.p.delete_schedule(999)
     def test_diagnostics_r5x(self):
         p = Project("R5X")
         doctors = [p.add_doctor(j, "Test", "777 111 222", "%s@test.cz" % j.lower())
@@ -354,60 +283,5 @@ class TestProject(unittest.TestCase):
         med_candidates(k)
         problems = med_diagnose(k)
         self.assertTrue(any("kombinaci pravidel" in x for x in problems), problems)
-    def test_json_roundtrip(self):
-        schedule = self._create_schedule()
-        self.p.staffing["DENNI"]["vsedni"] = 2
-        self.p.after_night = False
-        self.p.processes = 4
-        self.p.set_shift(self.a.id, NIGHT, {0, 2})
-        self.p.add_day_off(self.a.id, date(2026, 1, 6), date(2026, 1, 8), None)
-        self.p.shift_counts.append({"doktor": self.a.id, "druh": "max", "cislo": 4, "oblast": "tyden", "typ": "DENNI"})
-        self.p.series.append({"doktor": self.b.id, "druh": "max_dni", "cislo": 3})
-        self.p.pairs.append({"doktor1": self.a.id, "doktor2": self.b.id, "druh": "spolu_jen", "dny": "vikend"})
-        self.p.companions.append({"doktor": self.c.id, "spolecnici": [self.a.id, self.b.id]})
-        self.p.requirements.append({"smena": "DENNI", "dny": "vsedni", "kvalifikace": "chirurgie", "minimum": 1})
-        self.p.preferences.append({"doktor": self.b.id, "smena": "NOCNI", "dny": "vse"})
-        self.p.med_check(schedule)
-        tmp = create_temp_dir()
-        self.addCleanup(remove_temp_dir, tmp)
-        path_value = os.path.join(tmp, "project.json")
-        self.p.save(path_value)
-        loaded = Project.load(path_value)
-        self.assertEqual(loaded.to_dict(), self.p.to_dict())
-        self.assertEqual(loaded.name, "Nemocnice Test")
-        self.assertEqual(len(loaded.doctors), 3)
-        self.assertEqual(loaded.doctors[0].phone, "+420 777 123 456")
-        self.assertEqual(loaded.doctors[0].email, "adam@email.cz")
-        self.assertEqual(loaded.doctors[0].qualifications, ["chirurgie"])
-        self.assertEqual(loaded.doctors[0].days_off[0]["od"], date(2026, 1, 6))
-        self.assertEqual(loaded.schedules[0].teams, schedule.teams)
-        self.assertEqual(loaded.schedules[0].start, date(2026, 1, 5))
-        self.assertEqual(med_projects(tmp), [path_value])
-        with self.assertRaises(ValueError):
-            Project.load(os.path.join(tmp, "neexistuje.json"))
-        with open(os.path.join(tmp, "rozbity.json"), "w", encoding="utf-8") as f:
-            f.write("{tohle neni json")
-        with self.assertRaises(ValueError):
-            Project.load(os.path.join(tmp, "rozbity.json"))
-        with open(os.path.join(tmp, "spatny.json"), "w", encoding="utf-8") as f:
-            f.write('{"doktori": "neco"}')
-        with self.assertRaises(ValueError):
-            Project.load(os.path.join(tmp, "spatny.json"))
-    def test_new_id_after_load(self):
-        tmp = create_temp_dir()
-        self.addCleanup(remove_temp_dir, tmp)
-        path_value = os.path.join(tmp, "p.json")
-        self.p.save(path_value)
-        loaded = Project.load(path_value)
-        new_value = loaded.add_doctor("David", "Nový", "777 000 111", "david@email.cz")
-        self.assertEqual(new_value.id, 4)
-        self.assertEqual(loaded.next_doctor_id, 5)
-    def test_data_folder_has_no_samples(self):
-        data_dir = os.path.join(PROJECT_DIR, "data")
-        if os.path.isdir(data_dir):
-            txt = [n for n in os.listdir(data_dir) if n.lower().endswith(".txt")]
-            self.assertEqual(txt, [], "V data/ nemaji byt predvyplnene ukazkove konfigurace.")
-            for name in ("VO1.txt", "VT2.txt", "VU3.txt", "O4V.txt", "R5X.txt"):
-                self.assertFalse(os.path.exists(os.path.join(data_dir, name)))
 if __name__ == "__main__":
     unittest.main()
