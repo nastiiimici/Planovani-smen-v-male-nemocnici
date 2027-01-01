@@ -5,7 +5,7 @@ from test.helpers import create_temp_dir, remove_temp_dir
 from src.configuration import med_mkdir
 from datetime import date
 from src.project import Project
-from src.schedule_export import med_table, med_write_html, med_write_csv, med_export
+from src.schedule_export import med_table, med_hours, med_write_html, med_write_csv, med_export
 class TestExportSchedule(unittest.TestCase):
     def setUp(self):
         self.p = Project("Nemocnice U Sv. Anny")
@@ -29,6 +29,24 @@ class TestExportSchedule(unittest.TestCase):
         self.assertIn("pondělí", text)
         self.assertIn("úterý", text)
         self.assertNotIn("CHYBÍ", text)
+        self.assertIn("Počet hodin:", text)
+        self.assertIn("Adam Novák: 24 h (denní 12 h, noční 12 h)", text)
+        self.assertIn("Barbora Svobodová: 12 h (denní 0 h, noční 12 h)", text)
+        self.assertIn("Cyril Dvořák: 12 h (denní 12 h, noční 0 h)", text)
+    def test_doctor_hours(self):
+        rows = med_hours(self.p, self.schedule)
+        hours = {doctor.name: (day_hours, night_hours) for doctor, day_hours, night_hours in rows}
+        self.assertEqual(hours, {
+            "Adam Novák": (12, 12),
+            "Barbora Svobodová": (0, 12),
+            "Cyril Dvořák": (12, 0),
+        })
+        self.schedule.teams[0] = []
+        self.schedule.teams[1] = [self.b.id, self.b.id]
+        rows = med_hours(self.p, self.schedule)
+        hours = {doctor.name: (day_hours, night_hours) for doctor, day_hours, night_hours in rows}
+        self.assertEqual(hours["Adam Novák"], (0, 12))
+        self.assertEqual(hours["Barbora Svobodová"], (0, 24))
     def test_text_table_missing(self):
         self.schedule.teams[0] = []
         self.p.med_check(self.schedule)
@@ -58,6 +76,11 @@ class TestExportSchedule(unittest.TestCase):
         self.assertIn("barbora@email.cz", html_text_value)
         self.assertIn("05.01.2026", html_text_value)
         self.assertIn("Stav:", html_text_value)
+        self.assertIn("<h2>Počet hodin</h2>", html_text_value)
+        self.assertIn("<th>Lékař</th><th>Denní hodiny</th><th>Noční hodiny</th><th>Celkem hodin</th>", html_text_value)
+        self.assertIn("<tr><td>Adam Novák</td><td>12 h</td><td>12 h</td><td><strong>24 h</strong></td></tr>", html_text_value)
+        self.assertIn("<tr><td>Barbora Svobodová</td><td>0 h</td><td>12 h</td><td><strong>12 h</strong></td></tr>", html_text_value)
+        self.assertIn("<tr><td>Cyril Dvořák</td><td>12 h</td><td>0 h</td><td><strong>12 h</strong></td></tr>", html_text_value)
         self.assertNotIn("CHYBÍ", html_text_value)
         self.assertNotIn("Upozornění k rozpisu", html_text_value)
         self.assertNotIn("instagram", html_text_value.lower())
@@ -119,6 +142,8 @@ class TestExportSchedule(unittest.TestCase):
         self.assertIn("adam&amp;syn@email.cz", text)
         self.assertIn("CHYBÍ – chybí 1", text)
         self.assertIn("Upozornění k rozpisu", text)
+        self.assertIn("<tr><td>Adam &lt;Novák&gt;</td><td>12 h</td><td>0 h</td><td><strong>12 h</strong></td></tr>", text)
+        self.assertIn("<tr><td>Barbora Svobodová</td><td>0 h</td><td>0 h</td><td><strong>0 h</strong></td></tr>", text)
         csv_path = os.path.join(tmp, "x.csv")
         med_write_csv(csv_path, p, schedule)
         with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:

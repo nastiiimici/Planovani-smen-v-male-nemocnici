@@ -5,6 +5,7 @@ import webbrowser
 from datetime import datetime, timedelta
 from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFTS, med_mkdir
 from .output import med_calendar, med_html
+SHIFT_HOURS = 12
 def _export_doctor(project, doctor_id):
     doctor = project.find_doctor(doctor_id)
     return doctor.name if doctor is not None else "Neznámý lékař #%s" % doctor_id
@@ -27,6 +28,21 @@ def _cell_values(project, schedule, index):
         if missing:
             text += "  [CHYBÍ %d]" % missing
     return name_list, required, missing, text
+def med_hours(project, schedule):
+    included = set(schedule.selected_ids)
+    for team in schedule.teams:
+        included.update(team)
+    rows = []
+    for doctor in project.doctors:
+        if doctor.id not in included:
+            continue
+        day_hours = 0
+        night_hours = 0
+        for day in range(schedule.day_count):
+            day_hours += schedule.teams[2 * day].count(doctor.id) * SHIFT_HOURS
+            night_hours += schedule.teams[2 * day + 1].count(doctor.id) * SHIFT_HOURS
+        rows.append((doctor, day_hours, night_hours))
+    return rows
 def med_table(project, schedule):
     lines = []
     state = "v pořádku" if schedule.is_valid else "s upozorněními (%d)" % len(schedule.problems)
@@ -51,6 +67,11 @@ def med_table(project, schedule):
     lines.append("-+-".join("-" * widths[i] for i in range(5)))
     for line in data:
         lines.append(" | ".join(line[i].ljust(widths[i]) for i in range(5)))
+    lines.append("")
+    lines.append("Počet hodin:")
+    for doctor, day_hours, night_hours in med_hours(project, schedule):
+        lines.append("  %s: %d h (denní %d h, noční %d h)" % (
+            doctor.name, day_hours + night_hours, day_hours, night_hours))
     return "\n".join(lines)
 def _html_page(project, schedule, export_time):
     esc = med_html
@@ -153,6 +174,13 @@ def _html_page(project, schedule, export_time):
             cells.append('<td class="%s">%s</td>' % (class_name, "".join(content)))
         parts.append("<tr><td class=\"den\">%d</td><td class=\"datum\">%s</td><td>%s</td>%s%s</tr>" % (
             day + 1, date_value.strftime("%d.%m.%Y"), esc(DAY_NAMES[date_value.weekday()]), cells[0], cells[1]))
+    parts.append("</tbody></table>")
+    parts.append("<h2>Počet hodin</h2>")
+    parts.append("<table><thead><tr><th>Lékař</th><th>Denní hodiny</th><th>Noční hodiny</th>"
+                 "<th>Celkem hodin</th></tr></thead><tbody>")
+    for doctor, day_hours, night_hours in med_hours(project, schedule):
+        parts.append("<tr><td>%s</td><td>%d h</td><td>%d h</td><td><strong>%d h</strong></td></tr>" % (
+            esc(doctor.name), day_hours, night_hours, day_hours + night_hours))
     parts.append("</tbody></table>")
     parts.append("<h2>Lékaři a kontakty</h2>")
     parts.append("<table><thead><tr><th>Lékař</th><th>Telefon</th><th>E-mail</th>"
