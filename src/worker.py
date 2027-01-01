@@ -1,11 +1,13 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 import queue
 import time
-from .solver import med_search, med_score
+from .solver import search_schedules, schedule_score
 from .log_manager import Log
 BATCH_SIZE = 200
 BATCH_INTERVAL = 0.15
-def med_worker(config, tasks, result_values, pause_event, end, slot, log_dir, run_id, worker_id):
+def worker_process(config, tasks, result_values, pause_event, end, slot, log_dir, run_id, worker_id):
     log_path = os.path.join(log_dir, "worker-%d.log" % worker_id)
     log = Log(log_path, "worker-%d" % worker_id)
     log.write_entry("START", "pracovnik %d, beh %s" % (worker_id, run_id))
@@ -50,7 +52,7 @@ def med_worker(config, tasks, result_values, pause_event, end, slot, log_dir, ru
             sent_in_batches = 0
             last_sent = time.time()
             slot_full = False
-            for schedule in med_search(
+            for schedule in search_schedules(
                 config,
                 prefix=prefix,
                 end=end,
@@ -61,7 +63,7 @@ def med_worker(config, tasks, result_values, pause_event, end, slot, log_dir, ru
                 count_in_task += 1
                 total_solutions += 1
                 if slot is None or slot.value != 0:
-                    batch.append((schedule, med_score(config, schedule)))
+                    batch.append((schedule, schedule_score(config, schedule)))
                 elif not slot_full:
                     slot_full = True
                     log.write_entry(

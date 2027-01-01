@@ -1,12 +1,15 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import json
-from .configuration import DAY, NIGHT, med_strip
+from .configuration import DAY, NIGHT, normalize_text
 from .project import (
-    Project, Doctor, med_to_date, med_phone, med_email, med_quals,
-    med_min_hours, med_max_hours, med_range, med_qual,
+    Project, Doctor, parse_date, validate_phone, validate_email, normalize_qualifications,
+    parse_min_hours, parse_max_hours, normalize_range, normalize_qualification,
 )
 TOP_KEYS = {
     "nazev", "obdobi", "vybrani_doktori", "vystup", "procesy", "obsazeni",
     "max_sluzeb_denne", "zakaz_denni_po_nocni", "doktori", "pravidla",
+    "rezim", "spravedlive_rozdeleni", "max_ulozit",
 }
 DOCTOR_KEYS = {
     "id", "jmeno", "prijmeni", "telefon", "email", "kvalifikace",
@@ -82,9 +85,9 @@ def _load_doctor(project, data, index, used_ids):
     if "prijmeni" not in data:
         _fail(label, "chybí 'prijmeni'.")
     last_name = _string(data["prijmeni"], label + ".prijmeni")
-    new_name = med_strip(("%s %s" % (first_name, last_name)).strip()).lower()
+    new_name = normalize_text(("%s %s" % (first_name, last_name)).strip()).lower()
     for doctor in project.doctors:
-        if med_strip(doctor.name).lower() == new_name:
+        if normalize_text(doctor.name).lower() == new_name:
             _fail(label, "lékař '%s %s' už v projektu je. Použij jiné jméno." % (
                 first_name, last_name))
     phone_value = data.get("telefon", "")
@@ -93,7 +96,7 @@ def _load_doctor(project, data, index, used_ids):
     phone_value = _string(phone_value, label + ".telefon", allow_empty=True)
     if phone_value:
         try:
-            phone = med_phone(phone_value)
+            phone = validate_phone(phone_value)
         except ValueError as error:
             _fail(label + ".telefon", str(error))
     else:
@@ -104,19 +107,19 @@ def _load_doctor(project, data, index, used_ids):
     email_value = _string(email_value, label + ".email", allow_empty=True)
     if email_value:
         try:
-            email = med_email(email_value)
+            email = validate_email(email_value)
         except ValueError as error:
             _fail(label + ".email", str(error))
     else:
         email = ""
     qualifications_value = data.get("kvalifikace", [])
     try:
-        qualifications = med_quals(qualifications_value)
+        qualifications = normalize_qualifications(qualifications_value)
     except ValueError as error:
         _fail(label + ".kvalifikace", str(error))
     try:
-        min_hours = med_min_hours(data.get("minimum_hodin_tydne", 24))
-        max_hours = med_max_hours(data.get("maximum_hodin_tydne"))
+        min_hours = parse_min_hours(data.get("minimum_hodin_tydne", 0))
+        max_hours = parse_max_hours(data.get("maximum_hodin_tydne"))
         if max_hours is not None and min_hours > 0 and max_hours < min_hours:
             _fail(label, "maximum lékaře (%d h/týden) je menší než jeho minimum (%d h/týden)." % (
                 max_hours, min_hours))
@@ -143,8 +146,8 @@ def _load_doctor(project, data, index, used_ids):
         if "od" not in item:
             _fail(item_path, "chybí 'od'.")
         try:
-            date_from = med_to_date(item["od"])
-            date_to = med_to_date(item.get("do", item["od"]))
+            date_from = parse_date(item["od"])
+            date_to = parse_date(item.get("do", item["od"]))
         except ValueError as error:
             _fail(item_path, str(error))
         if date_to < date_from:
@@ -194,7 +197,7 @@ def _load_rules(project, data, doctor_ids):
         kind = _choice(rule.get("druh"), path + ".druh", {"nesmi_spolu", "spolu_jen"})
         days = rule.get("dny", "vse")
         try:
-            days = med_range(days)
+            days = normalize_range(days)
         except ValueError as error:
             _fail(path + ".dny", str(error))
         item = {"doktor1": doctor1, "doktor2": doctor2, "druh": kind}
@@ -225,11 +228,11 @@ def _load_rules(project, data, doctor_ids):
         _check_keys(rule, {"smena", "dny", "kvalifikace", "minimum"}, path)
         shift_name = _choice(rule.get("smena"), path + ".smena", {"denni", "nocni"})
         try:
-            days = med_range(rule.get("dny", "vse"))
+            days = normalize_range(rule.get("dny", "vse"))
         except ValueError as error:
             _fail(path + ".dny", str(error))
         try:
-            qualification = med_qual(rule.get("kvalifikace"))
+            qualification = normalize_qualification(rule.get("kvalifikace"))
         except ValueError as error:
             _fail(path + ".kvalifikace", str(error))
         minimum = _int_value(rule.get("minimum"), path + ".minimum", 0, 366)
@@ -244,7 +247,7 @@ def _load_rules(project, data, doctor_ids):
         doctor_id = _doctor_id(rule, path, doctor_ids)
         shift_name = _choice(rule.get("smena"), path + ".smena", {"denni", "nocni"})
         try:
-            days = med_range(rule.get("dny", "vse"))
+            days = normalize_range(rule.get("dny", "vse"))
         except ValueError as error:
             _fail(path + ".dny", str(error))
         project.preferences.append({
@@ -257,7 +260,23 @@ def _doctor_id(rule, path, doctor_ids, key="doktor"):
     if doctor_id not in doctor_ids:
         _fail("%s.%s" % (path, key), "lékař s id %d neexistuje." % doctor_id)
     return doctor_id
-def med_load_input(data):
+def _load_mode(data):
+    mode_data = data.get("rezim", {"typ": "LIMIT", "limit": 1})
+    mode_data = _object(mode_data, "rezim")
+    _check_keys(mode_data, {"typ", "limit", "timeout"}, "rezim")
+    mode_type = _choice(mode_data.get("typ", "LIMIT"), "rezim.typ", {"bez", "limit", "timeout"}).upper()
+    if mode_type == "LIMIT":
+        limit = _int_value(mode_data.get("limit", 1), "rezim.limit", 1, 1000000)
+        return ("LIMIT", limit)
+    if mode_type == "TIMEOUT":
+        timeout = mode_data.get("timeout")
+        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or timeout <= 0:
+            _fail("rezim.timeout", "musí to být kladné číslo (sekundy).")
+        if timeout > 86400:
+            _fail("rezim.timeout", "musí být nejvýše 86400 sekund.")
+        return ("TIMEOUT", float(timeout))
+    return ("BEZ", None)
+def load_input(data):
     _object(data, "nejvyšší úroveň")
     _check_keys(data, TOP_KEYS, "nejvyšší úroveň")
     name = _string(data.get("nazev", "Moje nemocnice"), "nazev")
@@ -268,7 +287,7 @@ def med_load_input(data):
     if "od" not in period:
         _fail("obdobi.od", "chybí datum začátku.")
     try:
-        start = med_to_date(period["od"])
+        start = parse_date(period["od"])
     except ValueError as error:
         _fail("obdobi.od", str(error))
     if "dni" not in period:
@@ -279,11 +298,16 @@ def med_load_input(data):
     _check_keys(output, {"ics", "otevrit_html"}, "vystup")
     ics = _bool_value(output.get("ics", False), "vystup.ics")
     open_html = _bool_value(output.get("otevrit_html", True), "vystup.otevrit_html")
+    mode = _load_mode(data)
+    fair = _bool_value(data.get("spravedlive_rozdeleni", False), "spravedlive_rozdeleni")
+    max_store = _int_value(data.get("max_ulozit", 100), "max_ulozit", 1, 100000)
+    if mode[0] == "LIMIT":
+        max_store = None
     project = Project(name)
     project.processes = processes
     project.max_per_day = _int_value(data.get("max_sluzeb_denne", 1), "max_sluzeb_denne", 1, 10)
     project.after_night = _bool_value(
-        data.get("zakaz_denni_po_nocni", True), "zakaz_denni_po_nocni")
+        data.get("zakaz_denni_po_nocni", False), "zakaz_denni_po_nocni")
     staffing = _object(data.get("obsazeni", {}), "obsazeni")
     _check_keys(staffing, {"vsedni", "vikend"}, "obsazeni")
     for period_name in ("vsedni", "vikend"):
@@ -323,9 +347,12 @@ def med_load_input(data):
         "selected_ids": selected_ids,
         "ics": ics,
         "open_html": open_html,
+        "mode": mode,
+        "fair": fair,
+        "max_store": max_store,
     }
     return project, settings
-def med_load_input_file(path_value):
+def load_input_file(path_value):
     try:
         with open(path_value, "r", encoding="utf-8") as file_name:
             data = json.load(file_name)
@@ -334,4 +361,4 @@ def med_load_input_file(path_value):
             "Soubor projektu '%s' neexistuje. Vytvoř ho podle vzoru ukazka_projektu.json nebo návodu v README." % path_value)
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError("Soubor projektu '%s' se nepodařilo načíst: %s" % (path_value, error))
-    return med_load_input(data)
+    return load_input(data)

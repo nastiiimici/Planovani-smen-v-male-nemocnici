@@ -1,33 +1,23 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 from datetime import date, datetime, timedelta
-from .configuration import Config, Rule, DAY, NIGHT, SHIFTS, SHIFT_HOURS, med_strip
-from .solver import med_score
-from .validation import med_check_teams
-QUALIFICATION_CATALOG = (
-    "chirurgie",
-    "intenzivní medicína",
-    "anesteziologie",
-    "vnitřní lékařství",
-    "všeobecné lékařství",
-    "pediatrie",
-    "gynekologie a porodnictví",
-    "ortopedie a traumatologie",
-    "kardiologie",
-    "neurologie",
-)
-def med_date(date_value):
+from .configuration import Config, Rule, DAY, NIGHT, SHIFTS, SHIFT_HOURS, normalize_text
+from .solver import schedule_score
+from .validation import check_teams
+def format_date(date_value):
     return date_value.strftime("%d.%m.%Y")
-def med_period(start, day_count):
+def period_text(start, day_count):
     end = start + timedelta(days=day_count - 1)
     if day_count == 1:
-        return med_date(start)
-    return "%s – %s" % (med_date(start), med_date(end))
-def med_days(count):
+        return format_date(start)
+    return "%s – %s" % (format_date(start), format_date(end))
+def days_text(count):
     if count == 1:
         return "1 den"
     if 2 <= count <= 4:
         return "%d dny" % count
     return "%d dní" % count
-def med_to_date(text):
+def parse_date(text):
     if isinstance(text, date):
         return text
     if not isinstance(text, str):
@@ -56,8 +46,8 @@ def med_to_date(text):
         return date(year, month, day)
     except ValueError:
         raise ValueError("Neplatné datum '%s'. Použij např. 2026-01-05 nebo 5.1.2026." % text)
-def med_range(text):
-    t = med_strip(text).strip()
+def normalize_range(text):
+    t = normalize_text(text).strip()
     if t in ("", "v", "vse", "vsechny", "vsechno", "all"):
         return "vse"
     if t in ("vs", "vsedni", "vsednich", "pracovni"):
@@ -65,7 +55,7 @@ def med_range(text):
     if t in ("vi", "vikend", "vikendy", "so", "ne"):
         return "vikend"
     raise ValueError("Nerozumím rozsahu '%s'. Použij: vse, vsedni nebo vikend." % text)
-def med_range_days(config, range_value):
+def range_days(config, range_value):
     result_value = set()
     for day in range(config.day_count):
         date_value = config.start + timedelta(days=day)
@@ -76,30 +66,26 @@ def med_range_days(config, range_value):
         elif range_value == "vikend" and date_value.weekday() >= 5:
             result_value.add(day)
     return result_value
-def med_qual(text):
+def normalize_qualification(text):
     if not isinstance(text, str):
-        raise ValueError("Kvalifikace musí být název z katalogu.")
-    t = text.strip()
+        raise ValueError("Kvalifikace musí být text.")
+    t = " ".join(text.split())
     if not t:
-        raise ValueError("Prázdný název kvalifikace.")
-    for qualification in QUALIFICATION_CATALOG:
-        if med_strip(t) == med_strip(qualification):
-            return qualification
-    raise ValueError(
-        "Kvalifikace '%s' není v katalogu. Povolené jsou: %s." % (
-            text, ", ".join(QUALIFICATION_CATALOG))
-    )
-def med_quals(value):
+        raise ValueError("Kvalifikace nesmí být prázdná.")
+    return t.lower()
+def normalize_qualifications(value):
     if value is None:
         return []
     if not isinstance(value, (list, tuple, set)):
-        raise ValueError("Kvalifikace musí být seznam názvů z katalogu, např. [\"chirurgie\"].")
-    result_value = set()
+        raise ValueError("Kvalifikace musí být seznam textů, např. [\"chirurgie\"].")
+    result_value = []
     for item in value:
-        result_value.add(med_qual(item))
-    return [q for q in QUALIFICATION_CATALOG if q in result_value]
+        qualification = normalize_qualification(item)
+        if qualification not in result_value:
+            result_value.append(qualification)
+    return result_value
 _PHONE_CHARS = set("+0123456789 -()")
-def med_phone(text):
+def validate_phone(text):
     phone = (text or "").strip()
     if not phone:
         raise ValueError("Telefon nesmí být prázdný.")
@@ -109,7 +95,7 @@ def med_phone(text):
     if number_of_digits < 6 or number_of_digits > 15:
         raise ValueError("Telefon musí mít 6 až 15 číslic (např. +420 777 123 456).")
     return phone
-def med_email(text):
+def validate_email(text):
     email = (text or "").strip()
     if not email:
         raise ValueError("E-mail nesmí být prázdný.")
@@ -125,7 +111,7 @@ def med_email(text):
     if not valid:
         raise ValueError("Neplatný e-mail '%s'. Použij tvar jmeno@example.cz." % email)
     return email
-def med_min_hours(value):
+def parse_min_hours(value):
     if isinstance(value, bool):
         raise ValueError("Minimum hodin týdně musí být násobek 12 (0 až 168; 0 = bez minima).")
     try:
@@ -135,7 +121,7 @@ def med_min_hours(value):
     if hours < 0 or hours > 168 or hours % SHIFT_HOURS != 0:
         raise ValueError("Minimum hodin týdně musí být násobek 12 (0 až 168; 0 = bez minima).")
     return hours
-def med_max_hours(value):
+def parse_max_hours(value):
     if value is None or value == "":
         return None
     if isinstance(value, bool):
@@ -147,7 +133,7 @@ def med_max_hours(value):
     if hours < SHIFT_HOURS or hours > 168 or hours % SHIFT_HOURS != 0:
         raise ValueError("Maximum hodin týdně musí být násobek 12 (12 až 168), nebo null = bez maxima.")
     return hours
-def med_week_bounds(total_shifts, min_shifts, caps):
+def week_bounds(total_shifts, min_shifts, caps):
     doctor_count = len(caps)
     if isinstance(min_shifts, (list, tuple)):
         mins = [int(value) for value in min_shifts]
@@ -186,9 +172,9 @@ class Doctor:
         self.last_name = last_name
         self.phone = phone or ""
         self.email = email or ""
-        self.qualifications = med_quals(qualifications or [])
-        self.min_hours = med_min_hours(min_hours)
-        self.max_hours = med_max_hours(max_hours)
+        self.qualifications = normalize_qualifications(qualifications or [])
+        self.min_hours = parse_min_hours(min_hours)
+        self.max_hours = parse_max_hours(max_hours)
         if availability is None:
             self.availability = [set(range(7)), set(range(7))]
         else:
@@ -240,14 +226,14 @@ class Schedule:
         return not self.problems
     @property
     def period_text(self):
-        return med_period(self.start, self.day_count)
+        return period_text(self.start, self.day_count)
 class Project:
     def __init__(self, name="Moje nemocnice"):
         self.name = name
         self.next_schedule_id = 1
         self.doctors = []
         self.max_per_day = 1
-        self.after_night = True
+        self.after_night = False
         self.staffing = {
             "DENNI": {"vsedni": 1, "vikend": 1},
             "NOCNI": {"vsedni": 1, "vikend": 1},
@@ -292,7 +278,7 @@ class Project:
         if day_count < 1 or day_count > 366:
             raise ValueError("Počet dní musí být 1 až 366.")
         selected = self.selected_doctors(selected_ids)
-        description = "Projekt: %s | %s" % (self.name, med_period(start, day_count))
+        description = "Projekt: %s | %s" % (self.name, period_text(start, day_count))
         k = Config(description, start, day_count)
         k.doctor_list = [d.name for d in selected]
         k.qualifications = [set(d.qualifications) for d in selected]
@@ -338,7 +324,7 @@ class Project:
             if rule["druh"] == "nesmi_spolu":
                 rules.append(Rule("nesmi_spolu", doctor1=i1, doctor2=i2))
             else:
-                days = med_range_days(k, rule.get("dny", "vse"))
+                days = range_days(k, rule.get("dny", "vse"))
                 rules.append(Rule("spolu_jen", doctor1=i1, doctor2=i2, days=days))
         for rule in self.companions:
             if rule["doktor"] not in index_by_id:
@@ -349,7 +335,7 @@ class Project:
             ))
         for rule in self.requirements:
             shift = DAY if rule["smena"] == "DENNI" else NIGHT
-            days = med_range_days(k, rule.get("dny", "vse"))
+            days = range_days(k, rule.get("dny", "vse"))
             k.requirements.append({
                 "smena": shift, "dny": days, "kvalifikace": rule["kvalifikace"],
                 "minimum": int(rule["minimum"]),
@@ -358,7 +344,7 @@ class Project:
             if rule["doktor"] not in index_by_id:
                 continue
             shift = DAY if rule["smena"] == "DENNI" else NIGHT
-            days = med_range_days(k, rule.get("dny", "vse"))
+            days = range_days(k, rule.get("dny", "vse"))
             rules.append(Rule(
                 "preference", doctor=index_by_id[rule["doktor"]], shift=shift, days=days,
             ))
@@ -416,7 +402,7 @@ class Project:
         warning = "Spravedlivé rozdělení podle úvazků se nepodařilo přesně dodržet – zkontroluj tabulku Počet hodin."
         attempts = []
         if not any(mins):
-            bounds = med_week_bounds(week_shifts, mins, caps)
+            bounds = week_bounds(week_shifts, mins, caps)
             if bounds is not None:
                 attempts.append((self.build_config(
                     start, day_count, selected_ids, processes, fair_bounds=bounds), None))
@@ -424,12 +410,12 @@ class Project:
                 start, day_count, selected_ids, processes, include_min=False), warning))
             return attempts
         if min_possible:
-            bounds = med_week_bounds(week_shifts, mins, caps)
+            bounds = week_bounds(week_shifts, mins, caps)
             if bounds is not None:
                 attempts.append((self.build_config(
                     start, day_count, selected_ids, processes, fair_bounds=bounds), None))
             attempts.append((self.build_config(start, day_count, selected_ids, processes), warning))
-        bounds_zero = med_week_bounds(week_shifts, [0] * len(selected), caps)
+        bounds_zero = week_bounds(week_shifts, [0] * len(selected), caps)
         if bounds_zero is not None:
             attempts.append((self.build_config(
                 start, day_count, selected_ids, processes, include_min=False,
@@ -464,14 +450,14 @@ class Project:
         )
         self.next_schedule_id += 1
         self.schedules.append(schedule)
-        self.med_check(schedule)
+        self.check_schedule(schedule)
         return schedule
     def add_result(self, start, day_count, selected_ids, team_indexes, score=0, source="vygenerováno",
                    notes=None):
         team_ids = self._indexes_to_ids(team_indexes, selected_ids)
         return self.add_schedule(
             start, day_count, selected_ids, team_ids, score=score, source=source, notes=notes)
-    def med_check(self, schedule):
+    def check_schedule(self, schedule):
         try:
             k = self.build_config(schedule.start, schedule.day_count, schedule.selected_ids)
             team_indexes, missing = self._ids_to_indexes(schedule.teams, schedule.selected_ids)
@@ -484,10 +470,10 @@ class Project:
         problems = []
         if missing:
             problems.append("Rozpis obsahuje neexistujícího lékaře (ID %s)." % ", ".join(map(str, sorted(missing))))
-        problems.extend(med_check_teams(k, team_indexes))
+        problems.extend(check_teams(k, team_indexes))
         for note in schedule.notes:
             if note not in problems:
                 problems.append(note)
         schedule.problems = problems
-        schedule.score = med_score(k, team_indexes)
+        schedule.score = schedule_score(k, team_indexes)
         return problems

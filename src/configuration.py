@@ -1,3 +1,5 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 SHIFTS = ("DENNI", "NOCNI")
 DAY = 0
@@ -34,15 +36,15 @@ DIACRITICS = {
     "ň": "n", "ó": "o", "ř": "r", "š": "s", "ť": "t", "ú": "u",
     "ů": "u", "ý": "y", "ž": "z", "ä": "a", "ö": "o", "ü": "u",
 }
-def med_strip(text):
+def normalize_text(text):
     result = []
     for character in str(text).lower():
         result.append(DIACRITICS.get(character, character))
     return "".join(result)
-def med_file(text, default_value="projekt"):
+def safe_filename(text, default_value="projekt"):
     characters = []
     for character in str(text).strip():
-        lower = med_strip(character)
+        lower = normalize_text(character)
         if lower.isalnum() or character == "-":
             characters.append(character if character.isascii() and character.isalnum() else lower)
         else:
@@ -52,14 +54,14 @@ def med_file(text, default_value="projekt"):
         name = name.replace("__", "_")
     name = name.strip("_")
     return name or default_value
-def med_mkdir(path_value):
+def make_dir(path_value):
     if not path_value or os.path.isdir(path_value):
         return
     parent = os.path.dirname(path_value)
     if parent and not os.path.isdir(parent):
-        med_mkdir(parent)
+        make_dir(parent)
     os.mkdir(path_value)
-def med_doctors(count):
+def doctors_text(count):
     count = int(count)
     if count == 1:
         return "1 lékař"

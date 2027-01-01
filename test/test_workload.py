@@ -1,35 +1,37 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import unittest
 from datetime import date
 from test.helpers import add_test_doctor, set_availability
-from src.project import Project, med_min_hours, med_max_hours, med_week_bounds
-from src.solver import med_candidates, med_find_all, med_reason, med_tasks
+from src.project import Project, parse_min_hours, parse_max_hours, week_bounds
+from src.solver import prepare_candidates, find_all_schedules, no_solution_reason, split_tasks
 class TestWorkloadHelpers(unittest.TestCase):
     def test_week_bounds_fair_distribution(self):
-        self.assertEqual(med_week_bounds(14, 2, [2, 4, 3, None]), [(2, 2), (4, 4), (3, 3), (5, 6)])
-        self.assertEqual(med_week_bounds(16, 2, [2, 4, 3, None]), [(2, 2), (4, 4), (3, 3), (7, 8)])
-        self.assertEqual(med_week_bounds(12, 2, [2, 4, 3, None]), [(2, 2), (3, 4), (3, 3), (3, 4)])
-        self.assertEqual(med_week_bounds(5, 0, [2, 4, 3, None]), [(1, 2), (1, 2), (1, 2), (1, 2)])
-        self.assertEqual(med_week_bounds(12, 2, [None, None]), [(6, 7), (6, 7)])
-        self.assertEqual(med_week_bounds(10, [1, 2, 5], [None, None, None]),
+        self.assertEqual(week_bounds(14, 2, [2, 4, 3, None]), [(2, 2), (4, 4), (3, 3), (5, 6)])
+        self.assertEqual(week_bounds(16, 2, [2, 4, 3, None]), [(2, 2), (4, 4), (3, 3), (7, 8)])
+        self.assertEqual(week_bounds(12, 2, [2, 4, 3, None]), [(2, 2), (3, 4), (3, 3), (3, 4)])
+        self.assertEqual(week_bounds(5, 0, [2, 4, 3, None]), [(1, 2), (1, 2), (1, 2), (1, 2)])
+        self.assertEqual(week_bounds(12, 2, [None, None]), [(6, 7), (6, 7)])
+        self.assertEqual(week_bounds(10, [1, 2, 5], [None, None, None]),
                          [(2, 3), (2, 3), (5, 5)])
-        self.assertEqual(med_week_bounds(10, [1, 2, 5], [2, None, None]),
+        self.assertEqual(week_bounds(10, [1, 2, 5], [2, None, None]),
                          [(2, 2), (3, 4), (5, 5)])
     def test_week_bounds_impossible(self):
-        self.assertIsNone(med_week_bounds(14, 2, [2, 2, 2, 2]))
-        self.assertIsNone(med_week_bounds(3, 2, [None, None]))
-        self.assertIsNone(med_week_bounds(7, 0, [2, 3]))
+        self.assertIsNone(week_bounds(14, 2, [2, 2, 2, 2]))
+        self.assertIsNone(week_bounds(3, 2, [None, None]))
+        self.assertIsNone(week_bounds(7, 0, [2, 3]))
     def test_hours_validation(self):
-        self.assertEqual(med_min_hours(0), 0)
-        self.assertEqual(med_min_hours("24"), 24)
+        self.assertEqual(parse_min_hours(0), 0)
+        self.assertEqual(parse_min_hours("24"), 24)
         for bad_value in (-12, 20, 180, "abc", True):
             with self.assertRaises(ValueError):
-                med_min_hours(bad_value)
-        self.assertIsNone(med_max_hours(None))
-        self.assertIsNone(med_max_hours(""))
-        self.assertEqual(med_max_hours("48"), 48)
+                parse_min_hours(bad_value)
+        self.assertIsNone(parse_max_hours(None))
+        self.assertIsNone(parse_max_hours(""))
+        self.assertEqual(parse_max_hours("48"), 48)
         for bad_value in (0, -12, 13, 180, "abc", True):
             with self.assertRaises(ValueError):
-                med_max_hours(bad_value)
+                parse_max_hours(bad_value)
     def test_static_reason_min_max_conflict(self):
         p = Project("Test")
         a = add_test_doctor(p, "Adam", "X", "777 111 111", "adam@x.cz")
@@ -40,21 +42,21 @@ class TestWorkloadHelpers(unittest.TestCase):
         })
         start = date(2026, 1, 5)
         cfg = p.build_config(start, 7, [a.id])
-        med_candidates(cfg)
-        reason = med_reason(cfg)
+        prepare_candidates(cfg)
+        reason = no_solution_reason(cfg)
         self.assertIn("Lékař Adam X musí v 1. týdnu", reason)
         self.assertIn("alespoň 2 směny", reason)
         self.assertIn("nejvýše 1 směnu", reason)
         attempts = p.build_attempts(start, 7, [a.id])
         self.assertEqual(len(attempts), 4)
         for config, warning in attempts[:3]:
-            med_candidates(config)
-            reason = med_reason(config)
+            prepare_candidates(config)
+            reason = no_solution_reason(config)
             self.assertIn("musí v 1. týdnu", reason)
             self.assertIn("nejvýše 1 směnu", reason)
-            self.assertEqual(med_find_all(config, limit=1), [])
-        med_candidates(attempts[3][0])
-        self.assertNotIn("musí v 1. týdnu", med_reason(attempts[3][0]))
+            self.assertEqual(find_all_schedules(config, limit=1), [])
+        prepare_candidates(attempts[3][0])
+        self.assertNotIn("musí v 1. týdnu", no_solution_reason(attempts[3][0]))
         p2 = Project("Test2")
         b = add_test_doctor(p2, "Barbora", "Y", "777 111 112", "b@x.cz", min_hours=24)
         p2.after_night = False
@@ -66,8 +68,8 @@ class TestWorkloadHelpers(unittest.TestCase):
             "doktor": b.id, "druh": "max", "cislo": 2, "oblast": "tyden", "typ": "DENNI",
         })
         cfg2 = p2.build_config(start, 7, [b.id])
-        med_candidates(cfg2)
-        reason2 = med_reason(cfg2)
+        prepare_candidates(cfg2)
+        reason2 = no_solution_reason(cfg2)
         self.assertIn("musí v 1. týdnu", reason2)
         self.assertIn("alespoň 3 směny", reason2)
         self.assertIn("nejvýše 2 směny", reason2)
@@ -98,7 +100,7 @@ class TestWorkloadGeneration(unittest.TestCase):
         ids = [d.id for d in doctors]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertIsNone(attempts[0][1])
-        schedule = med_find_all(attempts[0][0], limit=1)[0]
+        schedule = find_all_schedules(attempts[0][0], limit=1)[0]
         self.assertEqual(self.counts(attempts[0][0], schedule), {0: 2, 1: 4, 2: 3, 3: 5})
         created = p.add_result(date(2026, 1, 5), 7, ids, schedule)
         self.assertTrue(created.is_valid)
@@ -109,7 +111,7 @@ class TestWorkloadGeneration(unittest.TestCase):
         ids = [d.id for d in doctors]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertTrue(all(warning for config, warning in attempts))
-        schedule = med_find_all(attempts[0][0], limit=1)[0]
+        schedule = find_all_schedules(attempts[0][0], limit=1)[0]
         counts = self.counts(attempts[0][0], schedule)
         self.assertEqual(sum(counts.values()), 7)
         self.assertEqual(sorted(counts.values()), [1, 2, 2, 2])
@@ -125,9 +127,9 @@ class TestWorkloadGeneration(unittest.TestCase):
         ids = [a.id, b.id]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertIsNone(attempts[0][1])
-        self.assertEqual(med_find_all(attempts[0][0], limit=1), [])
+        self.assertEqual(find_all_schedules(attempts[0][0], limit=1), [])
         self.assertIsNotNone(attempts[1][1])
-        schedule = med_find_all(attempts[1][0], limit=1)[0]
+        schedule = find_all_schedules(attempts[1][0], limit=1)[0]
         counts = self.counts(attempts[1][0], schedule)
         self.assertEqual(sum(counts.values()), 14)
         self.assertTrue(all(value >= 2 for value in counts.values()))
@@ -143,7 +145,7 @@ class TestWorkloadGeneration(unittest.TestCase):
         ids = [d.id for d in doctors]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertIsNone(attempts[0][1])
-        schedule = med_find_all(attempts[0][0], limit=1)[0]
+        schedule = find_all_schedules(attempts[0][0], limit=1)[0]
         counts = self.counts(attempts[0][0], schedule)
         self.assertEqual(counts[0], 2)
         self.assertEqual(counts[1], 3)
@@ -184,7 +186,7 @@ class TestWorkloadGeneration(unittest.TestCase):
         schedule = p.add_schedule(date(2026, 1, 5), 8, ids, teams)
         self.assertEqual(schedule.problems, [])
         schedule.teams[3] = [a.id]
-        self.assertTrue(any("maximum je 24 h/týden" in problem for problem in p.med_check(schedule)))
+        self.assertTrue(any("maximum je 24 h/týden" in problem for problem in p.check_schedule(schedule)))
         p2, doctors2 = self.make_project(["Adam", "Barbora"], max_per_day=2)
         a2, b2 = doctors2
         ids2 = [a2.id, b2.id]
@@ -207,13 +209,13 @@ class TestWorkloadGeneration(unittest.TestCase):
         })
         start = date(2026, 1, 5)
         cfg = p.build_config(start, 8, [a.id, b.id], processes=2)
-        med_candidates(cfg)
-        tasks, completed, reason = med_tasks(cfg, target_tasks=4)
+        prepare_candidates(cfg)
+        tasks, completed, reason = split_tasks(cfg, target_tasks=4)
         self.assertEqual(tasks, [])
         self.assertEqual(completed, [])
         self.assertIn("nejvýše 1 směnu", reason)
         self.assertIn("pravidlo vyžaduje alespoň 2", reason)
-        self.assertEqual(med_find_all(cfg, limit=1), [])
+        self.assertEqual(find_all_schedules(cfg, limit=1), [])
     def test_limited_availability_seven_doctors_found_quickly(self):
         names = ["Adam", "Barbora", "Cyril", "David", "Eva", "Filip", "Gabriela"]
         p, doctors = self.make_project(names, after_night=True, min_hours=24)
@@ -224,11 +226,11 @@ class TestWorkloadGeneration(unittest.TestCase):
         ids = [d.id for d in doctors]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertIsNone(attempts[0][1])
-        schedule = med_find_all(attempts[0][0], limit=1)[0]
+        schedule = find_all_schedules(attempts[0][0], limit=1)[0]
         self.assertEqual(self.counts(attempts[0][0], schedule), {index: 3 for index in range(7)})
         attempts14 = p.build_attempts(date(2026, 1, 5), 14, ids)
         self.assertIsNone(attempts14[0][1])
-        schedule14 = med_find_all(attempts14[0][0], limit=1)[0]
+        schedule14 = find_all_schedules(attempts14[0][0], limit=1)[0]
         self.assertEqual(len(schedule14), 28)
 if __name__ == "__main__":
     unittest.main()

@@ -1,9 +1,11 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 import shutil
 import webbrowser
 from datetime import datetime, timedelta
-from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFT_HOURS, med_mkdir, med_file
-from .output import med_calendar, med_html
+from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFT_HOURS, make_dir, safe_filename
+from .output import write_calendars, escape_html
 def _export_doctor(project, doctor_id):
     doctor = project.find_doctor(doctor_id)
     return doctor.name if doctor is not None else "Neznámý lékař #%s" % doctor_id
@@ -26,7 +28,7 @@ def _cell_values(project, schedule, index):
         if missing:
             text += "  [CHYBÍ %d]" % missing
     return name_list, required, missing, text
-def med_hours(project, schedule):
+def schedule_hours(project, schedule):
     included = set(schedule.selected_ids)
     for team in schedule.teams:
         included.update(team)
@@ -53,7 +55,7 @@ def med_hours(project, schedule):
             night_hours += schedule.teams[2 * day + 1].count(doctor.id) * SHIFT_HOURS
         rows.append((doctor, weeks, rest_hours, day_hours, night_hours, day_hours + night_hours))
     return rows
-def med_table(project, schedule):
+def schedule_table(project, schedule):
     lines = []
     state = "v pořádku" if schedule.is_valid else "s upozorněními (%d)" % len(schedule.problems)
     lines.append("Rozpis č. %d – %s" % (schedule.id, schedule.period_text))
@@ -79,7 +81,7 @@ def med_table(project, schedule):
         lines.append(" | ".join(line[i].ljust(widths[i]) for i in range(5)))
     lines.append("")
     lines.append("Počet hodin:")
-    for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule):
+    for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in schedule_hours(project, schedule):
         parts = ["%d. týden %d h" % (index + 1, hours) for index, hours in enumerate(weeks)]
         if schedule.day_count % 7:
             parts.append("zbytek %d h" % rest_hours)
@@ -93,7 +95,7 @@ def med_table(project, schedule):
         lines.append(line)
     return "\n".join(lines)
 def _html_page(project, schedule, export_time):
-    esc = med_html
+    esc = escape_html
     state_text_value = "V pořádku – všechna pravidla jsou splněna." if schedule.is_valid else \
         "Nutná kontrola – rozpis má %d upozornění (viz níže)." % len(schedule.problems)
     parts = []
@@ -211,7 +213,7 @@ def _html_page(project, schedule, export_time):
         hours_header += "<th>Zbylé dny</th>"
     hours_header += "<th>Denní celkem</th><th>Noční celkem</th><th>Celkem hodin</th></tr>"
     parts.append("<table><thead>" + hours_header + "</thead><tbody>")
-    for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule):
+    for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in schedule_hours(project, schedule):
         min_hours = doctor.min_hours
         cells = []
         cells.append("<td>%s</td>" % esc(doctor.name))
@@ -245,7 +247,7 @@ def _html_page(project, schedule, export_time):
     parts.append("</div>")
     parts.append("</body></html>")
     return "\n".join(parts)
-def med_write_html(path_value, project, schedule):
+def write_html(path_value, project, schedule):
     with open(path_value, "w", encoding="utf-8", newline="\n") as file_name:
         file_name.write(_html_page(project, schedule, datetime.now()))
     return path_value
@@ -257,46 +259,60 @@ def _calendar_config(project, schedule):
     for team in schedule.teams:
         teams.append(tuple(index_by_id[i] for i in team if i in index_by_id))
     return k, tuple(teams)
-def med_run_name(project, schedule):
+def run_name(project, schedule):
     end = schedule.start + timedelta(days=schedule.day_count - 1)
     return "%s_%s_%s" % (
-        med_file(project.name, "projekt"),
+        safe_filename(project.name, "projekt"),
         schedule.start.strftime("%Y-%m-%d"),
         end.strftime("%Y-%m-%d"),
     )
 def _unique_directory(outputs_dir, base_name):
-    med_mkdir(outputs_dir)
+    make_dir(outputs_dir)
     name = base_name
     number = 2
     while os.path.exists(os.path.join(outputs_dir, name)):
         name = "%s_%d" % (base_name, number)
         number += 1
     directory = os.path.join(outputs_dir, name)
-    med_mkdir(directory)
+    make_dir(directory)
     return name, directory
-def med_export(project, schedule, outputs_dir, with_calendars=True, source_path=None):
-    name, directory = _unique_directory(outputs_dir, med_run_name(project, schedule))
+def export_schedules(project, schedules, outputs_dir, with_calendars=True, source_path=None):
+    if not schedules:
+        raise ValueError("Není co exportovat.")
+    best = schedules[0]
+    name, directory = _unique_directory(outputs_dir, run_name(project, best))
     html_path = os.path.join(directory, name + ".html")
-    med_write_html(html_path, project, schedule)
+    write_html(html_path, project, best)
+    other_files = []
+    for index, schedule in enumerate(schedules[1:], start=2):
+        other_path = os.path.join(directory, "%s_%d.html" % (name, index))
+        write_html(other_path, project, schedule)
+        other_files.append(other_path)
     json_path = None
     if source_path:
         json_path = os.path.join(directory, name + ".json")
         shutil.copy2(source_path, json_path)
     calendars = []
     if with_calendars and project.doctors:
-        k, teams = _calendar_config(project, schedule)
-        calendars = med_calendar(
-            k, teams, directory, number=schedule.id,
-            run_id="project-schedule-%d" % schedule.id, prefix=name,
+        k, teams = _calendar_config(project, best)
+        calendars = write_calendars(
+            k, teams, directory, number=best.id,
+            run_id="project-schedule-%d" % best.id, prefix=name,
         )
     return {
         "directory": directory,
         "name": name,
         "html": html_path,
         "json": json_path,
+        "others": other_files,
         "calendars": calendars,
     }
-def med_open(path_value):
+def export_schedule(project, schedule, outputs_dir, with_calendars=True, source_path=None):
+    return export_schedules(
+        project, [schedule], outputs_dir,
+        with_calendars=with_calendars, source_path=source_path,
+    )
+def open_in_browser(path_value):
     absolute = os.path.abspath(path_value)
     if os.name == "nt":
         address = "file:///" + absolute.replace("\\", "/")

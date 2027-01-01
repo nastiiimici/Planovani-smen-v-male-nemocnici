@@ -1,3 +1,5 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 import shutil
 import sys
@@ -22,7 +24,7 @@ if PROJECT_DIR not in sys.path:
     sys.path.insert(0, PROJECT_DIR)
 from src.configuration import DAY, NIGHT
 from src.project import Project, Doctor
-from src.solver import med_candidates, med_check
+from src.solver import prepare_candidates, schedule_is_valid
 DEFAULT_START = date(2026, 1, 5)
 def add_test_doctor(project, first_name, last_name="Test", phone="", email="",
                     qualifications=None, availability=None, days_off=None,
@@ -86,7 +88,7 @@ def build_config(project, days=1, start=DEFAULT_START, processes=2,
                  mode=("BEZ", None), max_store=None):
     config = project.build_config(start, days, [d.id for d in project.doctors], processes=processes)
     config.settings = {"rezim": mode, "procesy": processes, "max_ulozit": max_store}
-    med_candidates(config)
+    prepare_candidates(config)
     return config
 def add_count(project, name, kind, number, area="tyden", type_value="vse"):
     project.shift_counts.append({
@@ -192,4 +194,4 @@ def wait_for_condition(controller, condition_value, timeout=20):
         time.sleep(0.01)
     return False
 def all_valid(config, stored):
-    return all(med_check(config, schedule) for schedule, _ in stored)
+    return all(schedule_is_valid(config, schedule) for schedule, _ in stored)

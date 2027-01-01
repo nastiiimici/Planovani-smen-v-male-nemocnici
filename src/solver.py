@@ -1,12 +1,14 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import time
 from datetime import timedelta
 from .configuration import DAY, NIGHT, SHIFTS, DAY_NAMES
-def med_combinations(items, size):
+def combinations(items, size):
     if size == 0:
         yield ()
         return
     for index in range(len(items) - size + 1):
-        for rest in med_combinations(items[index + 1:], size - 1):
+        for rest in combinations(items[index + 1:], size - 1):
             yield (items[index],) + rest
 class State:
     def __init__(self, config):
@@ -68,8 +70,8 @@ def _prepare_doctor_rest(config):
     day_caps = [[[0, 0, 0] for _ in range(day_count)] for _ in range(doctor_count)]
     for doctor in range(doctor_count):
         for day in range(day_count):
-            allowed_day = 1 if med_can_work(config, doctor, day, DAY) else 0
-            allowed_night = 1 if med_can_work(config, doctor, day, NIGHT) else 0
+            allowed_day = 1 if can_work(config, doctor, day, DAY) else 0
+            allowed_night = 1 if can_work(config, doctor, day, NIGHT) else 0
             day_caps[doctor][day][0] = min(allowed_day + allowed_night, max_per_day_value)
             day_caps[doctor][day][1] = allowed_day
             day_caps[doctor][day][2] = allowed_night
@@ -152,7 +154,7 @@ def _prepare_priorities(config):
             priorities.append(scores)
     config._doctor_priorities = priorities
     return priorities
-def med_can_work(config, doctor, day, shift):
+def can_work(config, doctor, day, shift):
     groups = _rule_groups(config)
     for rule in groups.get("zakaz_smena", []):
         if (rule.data_values["doctor"] == doctor
@@ -160,13 +162,13 @@ def med_can_work(config, doctor, day, shift):
                 and day in rule.data_values["days"]):
             return False
     return True
-def med_team_ok(config, index, team):
+def team_ok(config, index, team):
     if len(set(team)) != len(team):
         return False
     day = index // 2
     shift = index % 2
     for doctor in team:
-        if not med_can_work(config, doctor, day, shift):
+        if not can_work(config, doctor, day, shift):
             return False
     for requirement in config.requirements:
         if requirement["smena"] == shift and day in requirement["dny"]:
@@ -196,7 +198,7 @@ def med_team_ok(config, index, team):
             if not found:
                 return False
     return True
-def med_candidates(config):
+def prepare_candidates(config):
     _rule_groups(config)
     _prepare_rest(config)
     _prepare_doctor_rest(config)
@@ -214,12 +216,12 @@ def med_candidates(config):
             continue
         suitable = [
             doctor for doctor in range(doctor_count)
-            if med_can_work(config, doctor, day, shift)
+            if can_work(config, doctor, day, shift)
         ]
         teams = []
         if len(suitable) >= required:
-            for team in med_combinations(suitable, required):
-                if med_team_ok(config, index, team):
+            for team in combinations(suitable, required):
+                if team_ok(config, index, team):
                     teams.append(team)
         scores = priorities[week * 2 + shift]
         teams.sort(key=lambda team: sum(scores[doctor] for doctor in team), reverse=True)
@@ -285,7 +287,7 @@ def _check_add(config, state, index, team, week):
         if series > data_values["maximum"]:
             return True
     return False
-def med_add_team(config, state, index, team):
+def add_team(config, state, index, team):
     day = index // 2
     shift = index % 2
     week = day // 7
@@ -309,9 +311,9 @@ def med_add_team(config, state, index, team):
         _remove_changes(config, state, index, team)
         return False
     return True
-def med_remove_team(config, state, index, team):
+def remove_team(config, state, index, team):
     _remove_changes(config, state, index, team)
-def med_check(config, schedule):
+def schedule_is_valid(config, schedule):
     day_count = config.day_count
     number_of_shifts = 2 * day_count
     doctor_count = len(config.doctor_list)
@@ -324,7 +326,7 @@ def med_check(config, schedule):
         shift = index % 2
         if len(team) != config.shift_counts[day][shift]:
             return False
-        if not med_team_ok(config, index, team):
+        if not team_ok(config, index, team):
             return False
     number_of_weeks = (day_count + 6) // 7
     days_value = [[0] * day_count for _ in range(doctor_count)]
@@ -395,7 +397,7 @@ def med_check(config, schedule):
             else:
                 series = 0
     return True
-def med_score(config, schedule):
+def schedule_score(config, schedule):
     groups = _rule_groups(config)
     preferences = groups.get("preference", [])
     score = 0
@@ -412,13 +414,13 @@ def _load_state(config, prefix):
     if len(prefix) > 2 * config.day_count:
         return None
     for index, team in enumerate(prefix):
-        if not med_add_team(config, state, index, team):
+        if not add_team(config, state, index, team):
             return None
     return state
-def med_search(config, prefix=(), end=None, pause_event=None,
+def search_schedules(config, prefix=(), end=None, pause_event=None,
                   state_callback=None, state_interval=2000, check_ends=False):
     if config.candidates is None:
-        med_candidates(config)
+        prepare_candidates(config)
     if _static_reason(config) is not None:
         return
     number_of_shifts = 2 * config.day_count
@@ -451,7 +453,7 @@ def med_search(config, prefix=(), end=None, pause_event=None,
         if index == number_of_shifts:
             schedule = tuple(state.schedule)
             if check_ends:
-                if med_check(config, schedule):
+                if schedule_is_valid(config, schedule):
                     yield schedule
             else:
                 yield schedule
@@ -459,28 +461,28 @@ def med_search(config, prefix=(), end=None, pause_event=None,
         for team in config.candidates[index]:
             if not check_controls():
                 return
-            if not med_add_team(config, state, index, team):
+            if not add_team(config, state, index, team):
                 continue
             for result_value in search_action(index + 1):
                 yield result_value
-            med_remove_team(config, state, index, team)
+            remove_team(config, state, index, team)
             if check_step[0] == 0 and end is not None and end.is_set():
                 return
     for result_value in search_action(len(prefix)):
         yield result_value
     if state_callback is not None and (end is None or not end.is_set()):
         state_callback(number_of_shifts, nodes[0])
-def med_find_all(config, prefix=(), limit=None, timeout=None):
+def find_all_schedules(config, prefix=(), limit=None, timeout=None):
     result_values = []
     start = time.time()
-    for schedule in med_search(config, prefix=prefix):
+    for schedule in search_schedules(config, prefix=prefix):
         result_values.append(schedule)
         if limit is not None and len(result_values) >= limit:
             break
         if timeout is not None and time.time() - start >= timeout:
             break
     return result_values
-def med_day_possible(config, day):
+def day_possible(config, day):
     per_day = config.candidates[2 * day]
     night_shift = config.candidates[2 * day + 1]
     if not per_day or not night_shift:
@@ -641,7 +643,7 @@ def _static_reason(config):
             break
     if result_value is None:
         for day in range(config.day_count):
-            if not med_day_possible(config, day):
+            if not day_possible(config, day):
                 date_value = config.start + timedelta(days=day)
                 result_value = (
                     "Pro den %d (%s, %s) neexistuje žádná kombinace denní a noční sestavy, "
@@ -654,14 +656,14 @@ def _static_reason(config):
         result_value = _count_reason(config)
     config._reason_cache = result_value
     return result_value
-def med_reason(config):
+def no_solution_reason(config):
     reason = _static_reason(config)
     if reason is not None:
         return reason
     return "Žádný rozpis nevyhovuje všem pravidlům (všechny větve hledání byly neúspěšné)."
-def med_tasks(config, target_tasks=16, max_expansions=None):
+def split_tasks(config, target_tasks=16, max_expansions=None):
     if config.candidates is None:
-        med_candidates(config)
+        prepare_candidates(config)
     static_reason = _static_reason(config)
     if static_reason is not None:
         return [], [], static_reason
@@ -680,19 +682,19 @@ def med_tasks(config, target_tasks=16, max_expansions=None):
             continue
         children = []
         for team in config.candidates[index]:
-            if not med_add_team(config, state, index, team):
+            if not add_team(config, state, index, team):
                 continue
             new_prefix = prefix + (team,)
             if index + 1 == number_of_shifts:
                 schedule = tuple(state.schedule)
-                if med_check(config, schedule):
+                if schedule_is_valid(config, schedule):
                     completed.append(schedule)
             else:
                 children.append(new_prefix)
-            med_remove_team(config, state, index, team)
+            remove_team(config, state, index, team)
         input_queue.extend(children)
     tasks = list(input_queue)
     reason = None
     if not tasks and not completed:
-        reason = med_reason(config)
+        reason = no_solution_reason(config)
     return tasks, completed, reason

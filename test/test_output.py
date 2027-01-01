@@ -1,18 +1,20 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 import unittest
 from test.helpers import create_temp_dir, remove_temp_dir, vo1_config
-from src.solver import med_find_all
-from src.output import med_time, med_calendar
+from src.solver import find_all_schedules
+from src.output import format_time, write_calendars
 class TestOutput(unittest.TestCase):
     def setUp(self):
         self.k = vo1_config()
-        self.schedule = med_find_all(self.k, limit=1)[0]
+        self.schedule = find_all_schedules(self.k, limit=1)[0]
     def test_format_time(self):
-        self.assertEqual(med_time(1.2356), "1,236 s")
+        self.assertEqual(format_time(1.2356), "1,236 s")
     def test_calendar(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        files = med_calendar(self.k, self.schedule, tmp, number=1, run_id="test")
+        files = write_calendars(self.k, self.schedule, tmp, number=1, run_id="test")
         self.assertEqual(len(files), 2)
         self.assertEqual(sorted(os.path.basename(x) for x in files), ["Adam_Test.ics", "Barbora_Test.ics"])
         uids = set()

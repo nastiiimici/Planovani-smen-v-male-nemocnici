@@ -1,15 +1,20 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import builtins
 import copy
 import json
 import os
 import queue
+import threading
+import time
 import unittest
 from datetime import date
 from test.helpers import PROJECT_DIR, create_temp_dir, remove_temp_dir
 import main
-from src.configuration import med_file
-from src.input_loader import med_load_input, med_load_input_file
+from src.configuration import safe_filename
+from src.input_loader import load_input, load_input_file
 from src.project import Project
+from src.solver import find_all_schedules
 RUN_BASE = "Nemocnice_Test_2026-01-05_2026-01-11"
 def base_input():
     return {
@@ -18,6 +23,9 @@ def base_input():
         "vybrani_doktori": "vse",
         "vystup": {"ics": False, "otevrit_html": False},
         "procesy": 1,
+        "rezim": {"typ": "LIMIT", "limit": 1},
+        "spravedlive_rozdeleni": False,
+        "max_ulozit": 100,
         "obsazeni": {
             "vsedni": {"denni": 1, "nocni": 1},
             "vikend": {"denni": 1, "nocni": 1},
@@ -63,7 +71,7 @@ def base_input():
     }
 class TestInputLoader(unittest.TestCase):
     def test_valid_input_mapping(self):
-        project, settings = med_load_input(base_input())
+        project, settings = load_input(base_input())
         self.assertIsInstance(project, Project)
         self.assertEqual(project.name, "Nemocnice Test")
         self.assertEqual(project.processes, 1)
@@ -107,6 +115,9 @@ class TestInputLoader(unittest.TestCase):
         self.assertEqual(settings["selected_ids"], [1, 2])
         self.assertFalse(settings["ics"])
         self.assertFalse(settings["open_html"])
+        self.assertEqual(settings["mode"], ("LIMIT", 1))
+        self.assertFalse(settings["fair"])
+        self.assertIsNone(settings["max_store"])
     def test_defaults_and_selected_doctors(self):
         data = base_input()
         del data["nazev"]
@@ -116,6 +127,9 @@ class TestInputLoader(unittest.TestCase):
         del data["max_sluzeb_denne"]
         del data["zakaz_denni_po_nocni"]
         del data["pravidla"]
+        del data["rezim"]
+        del data["spravedlive_rozdeleni"]
+        del data["max_ulozit"]
         data["vybrani_doktori"] = [2]
         data["doktori"][0].pop("telefon")
         data["doktori"][0].pop("email")
@@ -124,18 +138,21 @@ class TestInputLoader(unittest.TestCase):
         data["doktori"][0].pop("maximum_hodin_tydne")
         data["doktori"][0].pop("dostupnost")
         data["doktori"][0].pop("volno")
-        project, settings = med_load_input(data)
+        project, settings = load_input(data)
         self.assertEqual(project.name, "Moje nemocnice")
         self.assertEqual(project.processes, 2)
-        self.assertTrue(project.after_night)
+        self.assertFalse(project.after_night)
         self.assertEqual(project.max_per_day, 1)
         self.assertEqual(project.staffing["DENNI"]["vsedni"], 1)
         self.assertEqual(project.shift_counts, [])
         self.assertEqual(settings["selected_ids"], [2])
         self.assertFalse(settings["ics"])
         self.assertTrue(settings["open_html"])
+        self.assertEqual(settings["mode"], ("LIMIT", 1))
+        self.assertFalse(settings["fair"])
+        self.assertIsNone(settings["max_store"])
         doctor = project.doctors[0]
-        self.assertEqual(doctor.min_hours, 24)
+        self.assertEqual(doctor.min_hours, 0)
         self.assertIsNone(doctor.max_hours)
         self.assertEqual(doctor.phone, "")
         self.assertEqual(doctor.email, "")
@@ -162,7 +179,13 @@ class TestInputLoader(unittest.TestCase):
         add_case("empty first name", lambda d: d["doktori"][0].update({"jmeno": " "}))
         add_case("bad phone", lambda d: d["doktori"][0].update({"telefon": "abc"}))
         add_case("bad email", lambda d: d["doktori"][0].update({"email": "nesmysl"}))
-        add_case("bad qualification", lambda d: d["doktori"][0].update({"kvalifikace": ["nesmysl"]}))
+        add_case("bad qualification", lambda d: d["doktori"][0].update({"kvalifikace": [""]}))
+        add_case("bad mode type", lambda d: d["rezim"].update({"typ": "neco"}))
+        add_case("bad mode limit", lambda d: d["rezim"].update({"limit": 0}))
+        add_case("bad mode timeout", lambda d: d.update({"rezim": {"typ": "TIMEOUT", "timeout": 0}}))
+        add_case("bad mode keys", lambda d: d["rezim"].update({"neco": 1}))
+        add_case("bad fair", lambda d: d.update({"spravedlive_rozdeleni": "ano"}))
+        add_case("bad max ulozit", lambda d: d.update({"max_ulozit": 0}))
         add_case("bad min", lambda d: d["doktori"][0].update({"minimum_hodin_tydne": 13}))
         add_case("bad max", lambda d: d["doktori"][0].update({"maximum_hodin_tydne": 12}))
         add_case("bad availability", lambda d: d["doktori"][0]["dostupnost"].update({"denni": [7]}))
@@ -180,32 +203,70 @@ class TestInputLoader(unittest.TestCase):
         add_case("empty companion", lambda d: d["pravidla"]["spolecnici"][0].update({"spolecnici": []}))
         add_case("self companion", lambda d: d["pravidla"]["spolecnici"][0].update({"spolecnici": [1]}))
         add_case("bad qualification requirement", lambda d: d["pravidla"]["pozadavky"][0].update({
-            "kvalifikace": "nesmysl"}))
+            "kvalifikace": ""}))
         for label, data in cases:
             with self.subTest(label=label):
                 with self.assertRaises(ValueError):
-                    med_load_input(data)
+                    load_input(data)
     def test_ukazka_file_is_valid_and_safe_names(self):
-        project, settings = med_load_input_file(os.path.join(PROJECT_DIR, "ukazka_projektu.json"))
+        project, settings = load_input_file(os.path.join(PROJECT_DIR, "ukazka_projektu.json"))
         self.assertEqual(len(project.doctors), 3)
         self.assertEqual(settings["day_count"], 7)
         self.assertEqual(settings["selected_ids"], [1, 2, 3])
+        self.assertEqual(settings["mode"], ("LIMIT", 1))
+        self.assertFalse(settings["fair"])
+        self.assertIsNone(settings["max_store"])
         self.assertEqual(project.shift_counts[0]["cislo"], 4)
         self.assertEqual(project.requirements[0]["kvalifikace"], "chirurgie")
-        self.assertEqual(med_file("Moje nemocnice"), "Moje_nemocnice")
-        self.assertEqual(med_file("Novák"), "Novak")
-        self.assertEqual(med_file("Nemocnice U Sv. Anny"), "Nemocnice_U_Sv_Anny")
-        self.assertEqual(med_file("///"), "projekt")
+        self.assertEqual(safe_filename("Moje nemocnice"), "Moje_nemocnice")
+        self.assertEqual(safe_filename("Novák"), "Novak")
+        self.assertEqual(safe_filename("Nemocnice U Sv. Anny"), "Nemocnice_U_Sv_Anny")
+        self.assertEqual(safe_filename("///"), "projekt")
+    def test_mode_parsing(self):
+        cases = [
+            ({"typ": "LIMIT", "limit": 5}, ("LIMIT", 5), None),
+            ({"typ": "BEZ"}, ("BEZ", None), 100),
+            ({"typ": "TIMEOUT", "timeout": 2.5}, ("TIMEOUT", 2.5), 100),
+            ({"typ": "BEZ"}, ("BEZ", None), 7),
+        ]
+        for mode_data, expected_mode, expected_store in cases:
+            data = base_input()
+            data["rezim"] = mode_data
+            if expected_store == 7:
+                data["max_ulozit"] = 7
+            project, settings = load_input(data)
+            self.assertEqual(settings["mode"], expected_mode)
+            self.assertEqual(settings["max_store"], expected_store)
+    def test_default_rules_do_not_change_vo1_result(self):
+        data = {
+            "obdobi": {"od": "2026-01-05", "dni": 2},
+            "obsazeni": {
+                "vsedni": {"denni": 1, "nocni": 1},
+                "vikend": {"denni": 1, "nocni": 1},
+            },
+            "max_sluzeb_denne": 1,
+            "doktori": [
+                {"id": 1, "jmeno": "Adam", "prijmeni": "T"},
+                {"id": 2, "jmeno": "Barbora", "prijmeni": "T"},
+            ],
+        }
+        project, settings = load_input(data)
+        self.assertFalse(project.after_night)
+        self.assertEqual(project.doctors[0].min_hours, 0)
+        config = project.build_config(
+            settings["start"], settings["day_count"], settings["selected_ids"],
+            processes=project.processes)
+        self.assertEqual(len(find_all_schedules(config)), 4)
     def test_missing_or_broken_file(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         with self.assertRaises(ValueError):
-            med_load_input_file(os.path.join(tmp, "neexistuje.json"))
+            load_input_file(os.path.join(tmp, "neexistuje.json"))
         bad_path = os.path.join(tmp, "rozbity.json")
         with open(bad_path, "w", encoding="utf-8") as file_name:
             file_name.write("{tohle neni json")
         with self.assertRaises(ValueError):
-            med_load_input_file(bad_path)
+            load_input_file(bad_path)
 class TestMainFlow(unittest.TestCase):
     def setUp(self):
         self.output_lines = []
@@ -223,6 +284,46 @@ class TestMainFlow(unittest.TestCase):
     def write_input(self, data):
         with open(self.path, "w", encoding="utf-8") as file_name:
             json.dump(data, file_name, ensure_ascii=False)
+    def run_commands(self, *commands, wait_for=None):
+        input_queue = queue.Queue()
+        if wait_for is None:
+            for command in commands:
+                input_queue.put(command)
+        else:
+            input_queue.put(commands[0])
+            rest = list(commands[1:])
+            def feed_queue():
+                deadline = time.time() + 30
+                while time.time() < deadline:
+                    if wait_for in "\n".join(self.output_lines):
+                        for command in rest:
+                            input_queue.put(command)
+                        return
+                    time.sleep(0.02)
+            threading.Thread(target=feed_queue, daemon=True).start()
+        return main.run_project(self.path, self.logs_dir, self.outputs_dir, input_queue)
+    def test_menu_waits_for_users_g_command(self):
+        data = base_input()
+        data["pravidla"] = {}
+        self.write_input(data)
+        code = self.run_commands("k")
+        self.assertEqual(code, 0)
+        self.assertFalse(os.path.exists(self.outputs_dir))
+        text = "\n".join(self.output_lines)
+        self.assertIn("HLAVNÍ MENU", text)
+        self.assertIn("[G] spustit generování", text)
+        self.assertIn("[N] znovu načíst JSON", text)
+        self.assertIn("[K] konec", text)
+        self.assertNotIn("Spouštím generování", text)
+    def test_menu_n_reloads_json(self):
+        data = base_input()
+        data["pravidla"] = {}
+        self.write_input(data)
+        code = self.run_commands("n", "k")
+        self.assertEqual(code, 0)
+        text = "\n".join(self.output_lines)
+        self.assertIn("Načítám JSON znovu", text)
+        self.assertNotIn("Spouštím generování", text)
     def test_run_project_generates_html_and_ics(self):
         data = base_input()
         data["doktori"][0].update({
@@ -233,7 +334,7 @@ class TestMainFlow(unittest.TestCase):
         data["pravidla"] = {}
         data["vystup"] = {"ics": True, "otevrit_html": False}
         self.write_input(data)
-        code = main.run_project(self.path, self.logs_dir, self.outputs_dir, queue.Queue())
+        code = self.run_commands("g", "k", wait_for="Výstup a záloha")
         self.assertEqual(code, 0)
         directory = os.path.join(self.outputs_dir, RUN_BASE)
         html_path = os.path.join(directory, RUN_BASE + ".html")
@@ -254,7 +355,48 @@ class TestMainFlow(unittest.TestCase):
         self.assertIn("Adam Novák", html_text)
         self.assertIn("Barbora Svobodová", html_text)
         self.assertIn("Vytisknout / uložit jako PDF", html_text)
-    def test_run_project_without_solution_returns_one(self):
+    def test_limit_mode_prints_best_and_saves_other_solutions(self):
+        data = base_input()
+        data["obdobi"] = {"od": "2026-01-05", "dni": 2}
+        data["pravidla"] = {}
+        data["rezim"] = {"typ": "LIMIT", "limit": 3}
+        data["doktori"][0].update({
+            "dostupnost": {"denni": [0, 1, 2, 3, 4, 5, 6], "nocni": [0, 1, 2, 3, 4, 5, 6]},
+            "volno": [],
+        })
+        self.write_input(data)
+        code = self.run_commands("g", "k", wait_for="Výstup a záloha")
+        self.assertEqual(code, 0)
+        base = "Nemocnice_Test_2026-01-05_2026-01-06"
+        directory = os.path.join(self.outputs_dir, base)
+        for suffix in ("", "_2", "_3"):
+            self.assertTrue(os.path.isfile(os.path.join(directory, base + suffix + ".html")))
+        text = "\n".join(self.output_lines)
+        self.assertIn("Nalezeno celkem 3 řešení, uloženo 3.", text)
+        self.assertIn("Nejlepší řešení", text)
+        self.assertEqual(text.count("Stav:"), 1)
+        self.assertIn("Další uložená řešení (2):", text)
+    def test_bez_mode_finds_all_and_saves_them(self):
+        data = base_input()
+        data["obdobi"] = {"od": "2026-01-05", "dni": 2}
+        data["pravidla"] = {}
+        data["rezim"] = {"typ": "BEZ"}
+        data["max_ulozit"] = 10
+        data["doktori"][0].update({
+            "dostupnost": {"denni": [0, 1, 2, 3, 4, 5, 6], "nocni": [0, 1, 2, 3, 4, 5, 6]},
+            "volno": [],
+        })
+        self.write_input(data)
+        code = self.run_commands("g", "k", wait_for="Výstup a záloha")
+        self.assertEqual(code, 0)
+        base = "Nemocnice_Test_2026-01-05_2026-01-06"
+        directory = os.path.join(self.outputs_dir, base)
+        for suffix in ("", "_2", "_3", "_4"):
+            self.assertTrue(os.path.isfile(os.path.join(directory, base + suffix + ".html")))
+        text = "\n".join(self.output_lines)
+        self.assertIn("Nalezeno celkem 4 řešení, uloženo 4.", text)
+        self.assertIn("Další uložená řešení (3):", text)
+    def test_run_project_without_solution_returns_to_menu(self):
         data = base_input()
         data["doktori"] = [data["doktori"][0]]
         data["doktori"][0].update({
@@ -270,23 +412,27 @@ class TestMainFlow(unittest.TestCase):
         data["vybrani_doktori"] = "vse"
         data["pravidla"] = {}
         self.write_input(data)
-        code = main.run_project(self.path, self.logs_dir, self.outputs_dir, queue.Queue())
-        self.assertEqual(code, 1)
+        code = self.run_commands("g", "k", wait_for="Rozpis nejde sestavit")
+        self.assertEqual(code, 0)
         text = "\n".join(self.output_lines)
         self.assertIn("Rozpis nejde sestavit", text)
         self.assertIn("součet maxim", text)
-    def test_run_project_invalid_json_returns_one(self):
+        self.assertFalse(os.path.exists(self.outputs_dir))
+    def test_run_project_invalid_json_then_exit(self):
         with open(self.path, "w", encoding="utf-8") as file_name:
             file_name.write("{}")
-        code = main.run_project(self.path, self.logs_dir, self.outputs_dir, queue.Queue())
-        self.assertEqual(code, 1)
+        code = self.run_commands("g", "k")
+        self.assertEqual(code, 0)
         text = "\n".join(self.output_lines)
         self.assertIn("CHYBA:", text)
         self.assertIn("chybí část 'obdobi'", text)
+        self.assertIn("Projekt není načtený", text)
     def test_main_usage_and_missing_file(self):
         self.assertEqual(main.main(["a", "b"]), 2)
+        input_queue = queue.Queue()
+        input_queue.put("k")
         self.assertEqual(main.run_project(os.path.join(self.tmp_path, "neznamy.json"),
-                                          self.logs_dir, self.outputs_dir, queue.Queue()), 1)
+                                          self.logs_dir, self.outputs_dir, input_queue), 0)
         self.assertIn("neexistuje", "\n".join(self.output_lines))
 if __name__ == "__main__":
     unittest.main()

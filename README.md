@@ -13,18 +13,29 @@ Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
 
 ## Jak aplikace funguje
 
-Všechna data se zapisují do **JSON souboru** – žádné dlouhé menu v konzoli. Program postupuje takto:
+Všechna data se zapisují do **JSON souboru**. Po spuštění aplikace se **nic nepočítá automaticky** – aplikace načte JSON, vypíše malé menu a čeká na příkaz uživatele:
 
-1. načte JSON soubor s lékaři, dostupnostmi, úvazky, obsazením směn a pravidly,
-2. zkontroluje data a vypíše srozumitelnou českou chybu, když v JSONu něco chybí nebo nesedí,
-3. spustí **paralelní hledání** rozpisu (více pracovních procesů najednou),
-4. vypíše nalezený rozpis a tabulku počtu hodin,
+```text
+[G] spustit generování
+[N] znovu načíst JSON
+[K] konec
+```
+
+Po zvolení `G` program:
+
+1. zkontroluje data a parametry režimu,
+2. spustí **paralelní hledání** rozpisů (více pracovních procesů najednou),
+3. vypíše **jen nejlepší** nalezený rozpis (podle skóre preferencí),
+4. ostatní nalezená řešení uloží do stejné výstupní složky,
 5. uloží **výstup i zálohu** do nové složky v `vystupy/`:
    - `<nazev>_<od>_<do>.json` – přesná kopie vstupního JSONu, ze kterého se rozpis generoval,
-   - `<nazev>_<od>_<do>.html` – rozpis s tlačítkem **Vytisknout / uložit jako PDF** (HTML se automaticky otevře v prohlížeči, pokud není v JSONu vypnuté),
-   - `<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – kalendáře pro jednotlivé lékaře, když je `"ics": true`.
+   - `<nazev>_<od>_<do>.html` – nejlepší rozpis s tlačítkem **Vytisknout / uložit jako PDF** (HTML se automaticky otevře v prohlížeči, pokud není v JSONu vypnuté),
+   - `<nazev>_<od>_<do>_2.html`, `..._3.html`, … – další uložená řešení (pokud jich bylo nalezeno více),
+   - `<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – kalendáře nejlepšího řešení pro jednotlivé lékaře, když je `"ics": true`.
 
-**Ruční úprava rozpisu ani interaktivní menu nejsou součástí této zjednodušené verze.** Při generování lze ale do konzole pořád psát příkazy `s`, `p`, `o`, `r`, `x`, `k`.
+Po dokončení výpočtu se aplikace vrátí do menu, takže lze znovu zkusit generování, načíst upravený JSON nebo skončit.
+
+**Ruční úprava rozpisu není součástí této zjednodušené verze.**
 
 ## Rychlé spuštění
 
@@ -33,8 +44,8 @@ Není potřeba nic instalovat (kromě Pythonu 3.8+). Žádné `pip install`, dat
 ### Příprava vstupního souboru
 
 - **`data/muj_projekt.json`** – tvůj aktivní projekt, načítá se při spuštění bez parametru.
-- **`ukazka_projektu.json`** – ukázkový projekt v kořeni (můžeš ho spustit přímo nebo si ho zkopírovat jako `data/muj_projekt.json`).
-- **`data/stary_projekt_puvodni_format.json`** – archiv původního formátu, aplikace ho nepoužívá.
+- **`ukazka_projektu.json`** – ukázkový projekt v kořeni (můžeš ho spustit přímo nebo si ho zkopírovat jako `data/muj_projekt.json`). Když `data/muj_projekt.json` neexistuje, aplikace automaticky použije `ukazka_projektu.json`.
+- **`data/stary_projekt_puvodni_format.json`** – lokální archiv původního formátu, aplikace ho nepoužívá.
 
 Spuštění s výchozím `data/muj_projekt.json`:
 
@@ -99,10 +110,14 @@ vystupy/
   Moje_nemocnice_2027-01-04_2027-01-10/
     Moje_nemocnice_2027-01-04_2027-01-10.json
     Moje_nemocnice_2027-01-04_2027-01-10.html
+    Moje_nemocnice_2027-01-04_2027-01-10_2.html
+    Moje_nemocnice_2027-01-04_2027-01-10_3.html
     Moje_nemocnice_2027-01-04_2027-01-10_Jan_Zabal.ics
     Moje_nemocnice_2027-01-04_2027-01-10_Eva_Farna.ics
     ...
 ```
+
+Když je nalezeno více řešení, v konzoli se vypíše jen **nejlepší** (nejvyšší skóre preferencí). Ostatní se uloží jako `..._2.html`, `..._3.html` atd. Kalendáře `.ics` se vytvoří pro nejlepší řešení.
 
 JSON uvnitř složky je záloha vstupu – dá se z něj kdykoli znovu spustit generování:
 
@@ -121,6 +136,9 @@ Ukázka je v souboru [`ukazka_projektu.json`](ukazka_projektu.json). Hlavní č�
   "vybrani_doktori": "vse",
   "vystup": { "ics": false, "otevrit_html": true },
   "procesy": 2,
+  "rezim": { "typ": "LIMIT", "limit": 1 },
+  "spravedlive_rozdeleni": false,
+  "max_ulozit": 100,
   "obsazeni": {
     "vsedni": { "denni": 1, "nocni": 1 },
     "vikend": { "denni": 1, "nocni": 1 }
@@ -165,13 +183,18 @@ Ukázka je v souboru [`ukazka_projektu.json`](ukazka_projektu.json). Hlavní č�
 | `vystup.ics` | `true` = HTML + kalendáře `.ics`; `false` = jen HTML/PDF. |
 | `vystup.otevrit_html` | `true` = po exportu automaticky otevřít HTML v prohlížeči. |
 | `procesy` | Počet paralelních pracovních procesů (1–128, výchozí 2). |
+| `rezim.typ` | `"LIMIT"`, `"BEZ"` nebo `"TIMEOUT"`; výchozí `LIMIT 1`. |
+| `rezim.limit` | Pro `LIMIT`: počet různých řešení (výchozí 1). |
+| `rezim.timeout` | Pro `TIMEOUT`: maximální čas v sekundách. |
+| `spravedlive_rozdeleni` | `true` = zapnout pomocné spravedlivé rozdělení podle úvazků; výchozí `false` (neomezuje množinu přípustných řešení). |
+| `max_ulozit` | Pro `BEZ`/`TIMEOUT`: kolik nalezených řešení se má uložit (výchozí 100); celkový počet se počítá dál. |
 | `obsazeni` | Počet lékařů na denní/noční směně ve všední den a o víkendu. |
 | `max_sluzeb_denne` | Maximum služeb jednoho lékaře v jeden den (výchozí 1). |
-| `zakaz_denni_po_nocni` | `true` = po noční nesmí lékař následující den na denní směnu. |
+| `zakaz_denni_po_nocni` | `true` = po noční nesmí lékař následující den na denní směnu; výchozí `false`. |
 | `doktori` | Seznam lékařů; povinné je `id`, `jmeno`, `prijmeni`; ostatní údaje jsou nepovinné nebo mají výchozí hodnoty. |
 | `doktori[].telefon`, `email` | Nepovinné kontakty (když jsou uvedené, validují se; objeví se v HTML). |
-| `doktori[].kvalifikace` | Seznam názvů z katalogu kvalifikací (viz dokumentace). |
-| `doktori[].minimum_hodin_tydne` | Výchozí 24 h, násobek 12, `0` = bez minima. |
+| `doktori[].kvalifikace` | Seznam libovolných názvů kvalifikací, např. `["chirurgie", "urologie"]` (malá/velká písmena se sjednotí). |
+| `doktori[].minimum_hodin_tydne` | Výchozí 0 h (bez minima), násobek 12, `0` = bez minima. |
 | `doktori[].maximum_hodin_tydne` | Nepovinné maximum, násobek 12, `null` = bez maxima; nesmí být menší než minimum. |
 | `doktori[].dostupnost.denni`, `nocni` | Seznamy dnů `0` = pondělí … `6` = neděle, které lékař může pracovat. Když `dostupnost` vynecháš, může všechny dny. |
 | `doktori[].volno` | Seznam období `{"od": "...", "do": "...", "smena": "vse" / "denni" / "nocni"}`. |
@@ -188,16 +211,27 @@ Když je v JSONu překlep nebo neplatná hodnota, aplikace vypíše např.:
 CHYBA: Chyba v JSONu – doktor 2 (Edik Shiran): maximum lékaře (12 h/týden) je menší než jeho minimum (24 h/týden).
 ```
 
-## Jak se rozpis hledá
+## Režimy a ovládání
 
-- **Úvazek** (minimum a maximum hodin týdně) se nastavuje u každého lékaře zvlášť a platí jen pro plné 7denní týdny.
-- V každém plném týdnu se nejdřív naplní minima, pak se zbylé směny spravedlivě rozdělují do maxim a zbytek dostanou lékaři bez maxima.
-- Když minimum nejde splnit všem, aplikace zkusí spravedlivé rozdělení bez minim, uloží rozpis s upozorněním a vypíše ho červeně v HTML.
-- Když součet maxim všech lékařů nestačí na pokrytí směn v týdnu, vypíše důvod a rozpis nevytvoří.
-- Před spuštěním se staticky ověří, jestli někdo vůbec může splnit minima podle dostupnosti a zda si minima a maxima neodporují (např. minimum 3 směny proti pravidlu `pocty` max. 2 směny).
-- Hledání používá skutečné paralelní procesy; první pokus má časový limit 3 s, záložní 8 s aktivního času.
+Režim se nastavuje v JSONu:
 
-Režimy `LIMIT`, `BEZ OMEZENÍ` a `TIMEOUT` zůstávají jen jako vnitřní možnost pro testy; interaktivní aplikace vždy hledá první platný rozpis.
+```json
+"rezim": { "typ": "LIMIT", "limit": 10 }
+```
+
+```json
+"rezim": { "typ": "BEZ" }
+```
+
+```json
+"rezim": { "typ": "TIMEOUT", "timeout": 30 }
+```
+
+- `LIMIT N` – najde N různých přípustných řešení (nebo všechna existující).
+- `BEZ` – najde všechna přípustná řešení; celkový počet vypíše, uloží prvních `max_ulozit`.
+- `TIMEOUT X` – hledá maximálně X sekund, pak se zastaví.
+
+**Spravedlivé rozdělení** (`spravedlive_rozdeleni`): výchozí je `false`. Když je `true`, aplikace se při hledání řídí i pomocnými cílovými mezemi podle úvazků (minima → spravedlivě do maxim → zbytek lékařům bez maxima), což je vhodné pro „hezký“ rozpis, ale může omezit množinu nalezených řešení. Pro přesné počty podle zadání nech `false`.
 
 Během generování můžeš psát:
 
@@ -207,14 +241,17 @@ Během generování můžeš psát:
 | `p` | pauza |
 | `o` | pokračuj |
 | `r` | restart výpočtu od začátku |
-| `x` | přerušit generování |
+| `x` | přerušit generování a vrátit se do menu |
 | `k` | okamžitě ukončit celou aplikaci i všechny procesy |
+
+Po dokončení nebo přerušení se vracíš do menu `G / N / K`. Příkazem `N` se znovu načte JSON (např. po ruční úpravě souboru).
 
 ## Výstupy a logy
 
 - `vystupy/<nazev>_<od>_<do>/<nazev>_<od>_<do>.json` – záloha vstupního JSONu.
-- `vystupy/<nazev>_<od>_<do>/<nazev>_<od>_<do>.html` – přehledný rozpis s tabulkou **Počet hodin** (minimum/maximum týdně, hodiny po týdnech, zbylé dny, denní/noční celkem, celkem; pod minimem / nad maximem červeně), kontakty na lékaře a tlačítkem **Vytisknout / uložit jako PDF**.
-- `vystupy/<nazev>_<od>_<do>/<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – jen když je `"ics": true`; denní služba 07:00–19:00, noční 19:00–07:00.
+- `vystupy/<nazev>_<od>_<do>/<nazev>_<od>_<do>.html` – nejlepší rozpis s tabulkou **Počet hodin** (minimum/maximum týdně, hodiny po týdnech, zbylé dny, denní/noční celkem, celkem; pod minimem / nad maximem červeně), kontakty na lékaře a tlačítkem **Vytisknout / uložit jako PDF**.
+- `vystupy/<nazev>_<od>_<do>/<nazev>_<od>_<do>_2.html`, `..._3.html`, … – další uložená řešení (seřazená podle skóre).
+- `vystupy/<nazev>_<od>_<do>/<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – jen když je `"ics": true`; kalendáře nejlepšího řešení; denní služba 07:00–19:00, noční 19:00–07:00.
 - `logs/run-<datum>-<cas>/main.log` a `worker-N.log` – průběh běhu a pracovních procesů.
 
 CSV se neexportuje.
@@ -263,7 +300,7 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu, JSON načítání a chyby v JSONu, týdenní úvazky a spravedlivé rozdělení směn, pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), názvy výstupů a zálohu JSONu, skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý průběh `main.py` od JSONu po export. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`. Aktuálně je v sadě **83 testů**.
+Testy ověřují model projektu, JSON načítání a chyby v JSONu, výchozí hodnoty, režimy `LIMIT`/`BEZ`/`TIMEOUT`, menu `G/N/K`, týdenní úvazky a volitelné spravedlivé rozdělení, pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), více řešení, názvy výstupů a zálohu JSONu, skutečné paralelní procesy, pauzu/pokračování/restart, logy a živý průběh `main.py` od JSONu po export. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`. Aktuálně je v sadě **89 testů**.
 
 ## Použité konstrukce z výuky
 

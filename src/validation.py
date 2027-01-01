@@ -1,7 +1,9 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 from datetime import timedelta
-from .configuration import DAY, NIGHT, DAY_NAMES, SHIFT_HOURS, med_doctors
-from .solver import med_can_work, med_candidates, med_day_possible
-def med_shift_text(config, index):
+from .configuration import DAY, NIGHT, DAY_NAMES, SHIFT_HOURS, doctors_text
+from .solver import can_work, prepare_candidates, day_possible
+def shift_text(config, index):
     day = index // 2
     shift = index % 2
     date_value = config.start + timedelta(days=day)
@@ -27,7 +29,7 @@ def _services_text(count):
     if 2 <= count <= 4:
         return "%d služby" % count
     return "%d služeb" % count
-def med_check_teams(config, teams):
+def check_teams(config, teams):
     errors = []
     day_count = config.day_count
     number_of_shifts = 2 * day_count
@@ -41,7 +43,7 @@ def med_check_teams(config, teams):
         clean_teams.append(team)
         day = index // 2
         shift = index % 2
-        description = med_shift_text(config, index)
+        description = shift_text(config, index)
         required = config.shift_counts[day][shift]
         valid_items = [i for i in team if 0 <= i < doctor_count]
         for i in team:
@@ -49,14 +51,14 @@ def med_check_teams(config, teams):
                 errors.append("%s: neplatný lékař (index %s)." % (description, i))
         if len(team) < required:
             errors.append("%s: chybí %s (požadováno %d, přiřazeno %d)." % (
-                description, med_doctors(required - len(team)), required, len(team)))
+                description, doctors_text(required - len(team)), required, len(team)))
         elif len(team) > required:
             errors.append("%s: příliš mnoho lékařů (požadováno %d, přiřazeno %d)." % (
                 description, required, len(team)))
         if len(set(team)) != len(team):
             errors.append("%s: stejný lékař je na směně uveden vícekrát." % description)
         for i in valid_items:
-            if not med_can_work(config, i, day, shift):
+            if not can_work(config, i, day, shift):
                 errors.append("%s: %s na tuto směnu nemůže (nedostupnost nebo zákaz)." % (
                     description, config.doctor_list[i]))
         for requirement in config.requirements:
@@ -182,9 +184,9 @@ def med_check_teams(config, teams):
             else:
                 series = 0
     return errors
-def med_diagnose(config):
+def diagnose(config):
     if config.candidates is None:
-        med_candidates(config)
+        prepare_candidates(config)
     maximum = config._max_day
     day_count = config.day_count
     doctor_count = len(config.doctor_list)
@@ -200,14 +202,14 @@ def med_diagnose(config):
             if not config.candidates[index]:
                 suitable = [
                     i for i in range(doctor_count)
-                    if med_can_work(config, i, day, shift)
+                    if can_work(config, i, day, shift)
                 ]
-                description = med_shift_text(config, index)
+                description = shift_text(config, index)
                 if len(suitable) < required:
                     missing = required - len(suitable)
                     problems.append(
                         "%s: chybí %s (požadováno %d, dostupných %d: %s)." % (
-                            description, med_doctors(missing), required, len(suitable), _names(config, suitable)))
+                            description, doctors_text(missing), required, len(suitable), _names(config, suitable)))
                 else:
                     reasons = []
                     for requirement in config.requirements:
@@ -224,15 +226,15 @@ def med_diagnose(config):
                     problems.append("%s: z dostupných lékařů (%s) nelze sestavit tým – %s." % (
                         description, _names(config, suitable), "; ".join(reasons)))
         if (config.candidates[2 * day] and config.candidates[2 * day + 1]
-                and not med_day_possible(config, day)):
+                and not day_possible(config, day)):
             required_total = config.shift_counts[day][DAY] + config.shift_counts[day][NIGHT]
             suitable_day = {
                 i for i in range(doctor_count)
-                if med_can_work(config, i, day, DAY)
+                if can_work(config, i, day, DAY)
             }
             suitable_night = {
                 i for i in range(doctor_count)
-                if med_can_work(config, i, day, NIGHT)
+                if can_work(config, i, day, NIGHT)
             }
             everyone = suitable_day | suitable_night
             if maximum == 1:
@@ -241,7 +243,7 @@ def med_diagnose(config):
                     problems.append(
                         "%s: na obě směny chybí %s (potřeba %d, k dispozici %d: %s; "
                         "max. 1 služba na den)." % (
-                            day_description, med_doctors(missing), required_total, len(everyone),
+                            day_description, doctors_text(missing), required_total, len(everyone),
                             _names(config, everyone)))
                 else:
                     problems.append(

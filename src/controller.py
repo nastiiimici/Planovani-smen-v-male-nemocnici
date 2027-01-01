@@ -1,14 +1,15 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import multiprocessing
 import os
 import time
 from datetime import datetime
-from .configuration import med_mkdir
-from .solver import med_candidates, med_tasks, med_score
+from .configuration import make_dir
+from .solver import prepare_candidates, split_tasks, schedule_score
 from .log_manager import Log
-from .worker import med_worker
-from .output import med_time
+from .worker import worker_process
+from .output import format_time
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PEN_GUINE_MODE = "LIMIT 1"
 class Settings:
     def __init__(self, mode="BEZ", limit=None, timeout=None, processes=None, max_store=None):
         self.mode = mode
@@ -20,7 +21,7 @@ class Settings:
         self.max_store = max_store
     def copy_items(self):
         return Settings(self.mode, self.limit, self.timeout, self.processes, self.max_store)
-def med_settings(config):
+def build_settings(config):
     settings = Settings()
     data_values = config.settings
     if "rezim" in data_values:
@@ -67,7 +68,7 @@ class Run:
         self.reason = None
         self.reason_text = ""
         self.note = ""
-        self.med_reason = None
+        self.no_solution_reason = None
         self.limit_announced = False
         self.limit_reached = False
         self.timer_expired = False
@@ -76,11 +77,8 @@ class Run:
         self.done = False
         self.terminated = False
         self.disconnected = False
-    @property
-    def nocturnalCounter(self):
-        return self.found_total
 from .run_messages import MessageMixin
-from .controller_status import StatusMixin, med_text, med_max_text, med_mode_text
+from .controller_status import StatusMixin, number_text, max_store_text, mode_description
 class Controller(MessageMixin, StatusMixin):
     def __init__(self, logs_dir=None):
         self.logs_dir = logs_dir if logs_dir is not None else os.path.join(PROJECT_ROOT, "logs")
@@ -93,7 +91,7 @@ class Controller(MessageMixin, StatusMixin):
         if self.state in ("BEZI", "PAUZA"):
             self.stop_active(note="nova konfigurace", reason="PRERUSENO")
         self.config = config
-        self.settings = med_settings(config)
+        self.settings = build_settings(config)
         self.run = None
         self.state = "PRIPRAVENO"
         return self.settings
@@ -172,14 +170,14 @@ class Controller(MessageMixin, StatusMixin):
             return "LIMIT"
         if run.timer_expired:
             return "TIMEOUT"
-        if run.found_total == 0 and run.med_reason:
+        if run.found_total == 0 and run.no_solution_reason:
             return "BEZ_RESENI"
         return "HOTOVO"
     def _reason_text(self, run, reason):
         if reason == "LIMIT":
             return "Dosažen limit %d nalezených řešení." % run.settings.limit
         if reason == "TIMEOUT":
-            return "Vypršel časový limit %s s." % med_text(run.settings.timeout)
+            return "Vypršel časový limit %s s." % number_text(run.settings.timeout)
         if reason == "CHYBA":
             return "Výpočet byl ukončen kvůli chybě pracovního procesu."
         if reason == "BEZ_RESENI":
@@ -198,15 +196,15 @@ class Controller(MessageMixin, StatusMixin):
             state["uloha"] = None
         reason_text = self._reason_text(run, reason)
         notes = []
-        if reason == "BEZ_RESENI" and run.med_reason:
-            notes.append(run.med_reason)
+        if reason == "BEZ_RESENI" and run.no_solution_reason:
+            notes.append(run.no_solution_reason)
         if reason == "TIMEOUT":
             notes.append("Počítají se jen řešení nalezená do vypršení limitu (pauza se do času počítá).")
         if run.settings.mode == "BEZ" and run.settings.max_store is not None:
             if run.found_total > len(run.stored):
                 notes.append(
                     "Uloženo bylo jen prvních %d řešení (max_ulozit=%s); ostatní byla spočítána, ale neuložena."
-                    % (len(run.stored), med_max_text(run.settings.max_store))
+                    % (len(run.stored), max_store_text(run.settings.max_store))
                 )
         if run.error_text:
             error_lines = [r for r in run.error_text.strip().splitlines() if r.strip()]
@@ -224,7 +222,7 @@ class Controller(MessageMixin, StatusMixin):
             run.log.write_entry(
                 "KONEC",
                 "%s | nalezeno=%d | ulozeno=%d | cas=%s | poznámka=%s" % (
-                    reason, run.found_total, len(run.stored), med_time(run.time_value), run.note
+                    reason, run.found_total, len(run.stored), format_time(run.time_value), run.note
                 ),
             )
             run.log.close()
@@ -233,7 +231,7 @@ class Controller(MessageMixin, StatusMixin):
     def _completion_text(self, run):
         lines = ["HOTOVO – " + run.reason_text]
         lines.append("Nalezeno celkem: %d řešení, uloženo: %d, doba výpočtu: %s." % (
-            run.found_total, len(run.stored), med_time(run.time_value or 0.0)
+            run.found_total, len(run.stored), format_time(run.time_value or 0.0)
         ))
         if run.note:
             lines.append(run.note)
@@ -243,12 +241,12 @@ class Controller(MessageMixin, StatusMixin):
         if self.config is None:
             return "Není připravený žádný výpočet."
         if self.config.candidates is None:
-            med_candidates(self.config)
+            prepare_candidates(self.config)
         run_id = self._create_run_id()
         log_dir = os.path.join(self.logs_dir, "run-" + run_id)
         try:
-            med_mkdir(self.logs_dir)
-            med_mkdir(log_dir)
+            make_dir(self.logs_dir)
+            make_dir(log_dir)
         except OSError as error:
             return "Nepodařilo se vytvořit složku pro logy '%s': %s" % (log_dir, error)
         log = Log(os.path.join(log_dir, "main.log"), "main")
@@ -260,20 +258,20 @@ class Controller(MessageMixin, StatusMixin):
         log.write_entry(
             "START",
             "konfigurace=%s | rezim=%s | procesy=%d | max_ulozit=%s" % (
-                run.config_path, med_mode_text(run.settings), run.settings.processes,
-                med_max_text(run.settings.max_store)
+                run.config_path, mode_description(run.settings), run.settings.processes,
+                max_store_text(run.settings.max_store)
             ),
         )
         target_tasks = max(8, run.settings.processes * 4)
         try:
-            tasks, completed, no_reason = med_tasks(self.config, target_tasks=target_tasks)
+            tasks, completed, no_reason = split_tasks(self.config, target_tasks=target_tasks)
         except Exception as error:
             run.error_text = str(error)
             run.start = time.time()
             log.write_entry("CHYBA", run.error_text)
             return self._close_run(run, "CHYBA")
         run.total_tasks = len(tasks)
-        run.med_reason = no_reason
+        run.no_solution_reason = no_reason
         if no_reason:
             log.write_entry("BEZ_RESENI", no_reason)
         log.write_entry("ROZDELENI", "ukolu=%d hotovych=%d duvod=%s" % (
@@ -283,7 +281,7 @@ class Controller(MessageMixin, StatusMixin):
         if run.settings.mode == "TIMEOUT":
             run.end_limit = run.start + run.settings.timeout
         for schedule in completed:
-            self._initial_solutions(run, schedule, med_score(self.config, schedule))
+            self._initial_solutions(run, schedule, schedule_score(self.config, schedule))
         if not tasks or run.limit_reached:
             if run.limit_reached:
                 reason = "LIMIT"
@@ -317,12 +315,12 @@ class Controller(MessageMixin, StatusMixin):
         try:
             for i in range(1, worker_count + 1):
                 process = multiprocessing.Process(
-                    target=med_worker,
+                    target=worker_process,
                     args=(
                         self.config, run.tasks, run.result_values, run.pause_event, run.end_event,
                         run.slot, run.log_dir, run.run_id, i,
                     ),
-                    name="_stethoscope_worker_%d" % i,
+                    name="worker-%d" % i,
                 )
                 process.daemon = True
                 process.start()
@@ -341,7 +339,7 @@ class Controller(MessageMixin, StatusMixin):
             "pracovniku=%d ukolu=%d hotovych=%d" % (started, len(tasks), len(completed)),
         )
         message = "Spuštěn výpočet: %d úkolů, %d pracovních procesů, režim %s." % (
-            len(tasks), started, med_mode_text(run.settings)
+            len(tasks), started, mode_description(run.settings)
         )
         if completed:
             message += " Při dělení úkolů se rovnou našlo %d řešení." % len(completed)
@@ -419,7 +417,7 @@ class Controller(MessageMixin, StatusMixin):
             if run.stopping_since is None:
                 run.stopping_since = time.time()
             if run.log is not None:
-                run.log.write_entry("TIMEOUT", "vyprsel casovy limit %s s" % med_text(run.settings.timeout))
+                run.log.write_entry("TIMEOUT", "vyprsel casovy limit %s s" % number_text(run.settings.timeout))
         if run.stopping_since is None and run.error_text is None:
             for order, process in enumerate(run.processes, start=1):
                 if not process.is_alive() and process.exitcode not in (0, None):
@@ -466,4 +464,3 @@ class Controller(MessageMixin, StatusMixin):
         if self.run is not None and self.run.log is not None:
             self.run.log.close()
             self.run.log = None
-hospitalOctopus = Controller

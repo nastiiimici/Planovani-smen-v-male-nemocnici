@@ -16,7 +16,7 @@
 
 Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, které části kódu jsou dílem AI a které odpovídají úrovni a schopnostem autorky, je v kapitole 6.2. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a informace o AI jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit.
 
-> **Poznámka:** Data se do aplikace nezadávají přes konzolové menu, ale zapisují se do **JSON souboru** (výchozí `data/muj_projekt.json`, ukázka `ukazka_projektu.json`). Program JSON načte a zkontroluje, paralelně vygeneruje rozpis, vypíše ho a uloží HTML přehled (tisk/PDF), případně i kalendáře `.ics`, a vždy také zálohu vstupního JSONu do nové složky v `vystupy/`. Ruční úprava rozpisu není součástí této zjednodušené verze.
+> **Poznámka:** Data se do aplikace zadávají pomocí **JSON souboru** (výchozí `data/muj_projekt.json`, ukázka `ukazka_projektu.json`). Po spuštění aplikace se nic nepočítá automaticky – zobrazí se malé menu `G / N / K` a čeká se na příkaz uživatele. Program JSON zkontroluje, paralelně vygeneruje rozpis, vypíše jen nejlepší řešení a do nové složky v `vystupy/` uloží HTML, případně `.ics` kalendáře, ostatní nalezená řešení a zálohu vstupního JSONu. Ruční úprava rozpisu není součástí této verze.
 
 ---
 
@@ -32,7 +32,7 @@ Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, k
 8. [Instalace, spuštění a návod k použití](#8-instalace-spuštění-a-návod-k-použití)
 9. [Chybové stavy a jejich řešení](#9-chybové-stavy-a-jejich-řešení)
 10. [Ověření, testování a validace](#10-ověření-testování-a-validace)
-11. [Známá omezení a otevřené problémy](#11-známá-omezení-a-otevřené-problémy)
+11. [Známá omezení, přehled verzí a otevřené problémy](#11-známá-omezení-přehled-verzí-a-otevřené-problémy)
 12. [Kontrola požadavků na dokumentaci](#12-kontrola-požadavků-na-dokumentaci)
 13. [Použité zdroje](#13-použité-zdroje)
 
@@ -54,19 +54,20 @@ Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, k
 
 ## 2.1 Cíl a rozsah
 
-Cílem je vytvořit **konzolovou aplikaci**, která ze souboru JSON načte lékaře, jejich dostupnost, úvazky a pravidla, paralelně najde rozpis denních a nočních dvanáctihodinových služeb, vypíše výsledek a exportuje ho do HTML (tisk/PDF) a volitelně do kalendářů `.ics`.
+Cílem je vytvořit **univerzální konzolovou aplikaci**, která ze souboru JSON načte lékaře, jejich dostupnost, úvazky a pravidla, dokáže podle zvoleného režimu paralelně najít první / N / všechna / časově omezená přípustná řešení rozvrhu dvanáctihodinových denních a nočních služeb, vypíše nejlepší z nich a výsledky včetně zálohy JSONu uloží do výstupní složky.
 
 Aplikace:
 
 - načítá data z JSON souboru a **kontroluje je srozumitelnými českými hláškami**,
-- podporuje lékaře s odděleným telefonem a e-mailem, kvalifikacemi z katalogu, individuálním minimem/maximem hodin týdně, dostupností po dnech a volnem,
+- podporuje lékaře s odděleným telefonem a e-mailem, **libovolnými názvy kvalifikací**, individuálním minimem/maximem hodin týdně, dostupností po dnech a volnem,
 - podporuje pravidla: obsazení směn, max. služeb lékaře na den, zákaz denní služby po noční, počty služeb, série dnů/nocí, dvojice, společníky, kvalifikační požadavky a preference,
 - používá **skutečné fyzicky paralelní zpracování** (více souběžně počítajících procesů),
-- je během výpočtu ovladatelná příkazy `s`, `p`, `o`, `r`, `x`, `k`,
-- při neexistenci rozpisu vypíše konkrétní důvody a chybějící lékaře,
+- **po spuštění nezačne počítat sama** – čeká na příkaz uživatele (`G`),
+- podporuje režimy **BEZ OMEZENÍ**, **LIMIT N** a **TIMEOUT X**, jejichž parametry se nastavují v JSONu,
+- je během výpočtu interaktivně ovladatelná příkazy `s`, `p`, `o`, `r`, `x`, `k`,
+- po výpočtu vypíše jen nejlepší řešení a ostatní nalezená řešení uloží do výstupní složky,
 - exportuje HTML s tlačítkem pro tisk/PDF a volitelně `.ics` kalendáře; CSV se neexportuje,
-- ukládá průběh běhu do logů,
-- podporuje více projektů – každý projekt je samostatný JSON soubor.
+- ukládá průběh běhu do logů a zálohu vstupního JSONu do výstupní složky.
 
 **Ruční úprava rozpisu není součástí této verze.**
 
@@ -74,49 +75,50 @@ Aplikace:
 
 | ID | Požadavek | Jak je splněn |
 |---|---|---|
-| FR1 | Vstup dat ze souboru JSON | `main.py` načte `data/muj_projekt.json` nebo cestu z příkazové řádky přes `src/input_loader.py`; žádné konzolové menu. |
-| FR2 | Kontrola dat | `med_load_input` ověří strukturu, povinná pole, typy, data, ID lékařů, telefon, e-mail, kvalifikace, úvazky, dostupnost, volna i všechna pravidla. |
+| FR1 | Vstup dat ze souboru JSON | `main.py` načte `data/muj_projekt.json` (při chybějícím souboru automaticky `ukazka_projektu.json`) nebo cestu z příkazové řádky přes `src/input_loader.py`. |
+| FR2 | Kontrola dat | `load_input` ověří strukturu, povinná pole, typy, data, ID lékařů, kontakty, kvalifikace, úvazky, dostupnost, volna, režim i všechna pravidla. |
 | FR3 | Lékaři | JSON `doktori` obsahuje jméno, příjmení, volitelně telefon/e-mail/kvalifikace, minimum a maximum hodin týdně, dostupnost a volna. |
 | FR4 | Dostupnost po dnech | `dostupnost.denni` a `nocni` jsou seznamy dnů 0–6 (0 = pondělí); volna jsou období od–do s typem směny. |
 | FR5 | Pravidla projektu | `pravidla` obsahuje `pocty`, `serie`, `dvojice`, `spolecnici`, `pozadavky`, `preference`; dále `obsazeni`, `max_sluzeb_denne`, `zakaz_denni_po_nocni`. |
 | FR6 | Volba období a lékařů | `obdobi.od` + `obdobi.dni` (1–366), `vybrani_doktori` = `"vse"` nebo seznam ID. |
 | FR7 | Paralelní generování | `procesy` (1–128, výchozí 2) pracovních procesů `multiprocessing.Process`; rozdělení hledacího stromu na úlohy. |
-| FR8 | Ovládání během generování | Příkazy `s` stav, `p` pauza, `o` pokračuj, `r` restart, `x` přerušit, `k` ukončit aplikaci. |
-| FR9 | Týdenní úvazky a spravedlivé rozdělení | Individuální minimum (výchozí 24 h, 0 = bez minima) a maximum lékaře; platí pro plné 7denní týdny. Minima → spravedlivě do maxim → zbytek lékařům bez maxima; záložní pokusy s upozorněním. |
-| FR10 | Statická kontrola | Před spuštěním se ověří splnitelnost minim podle dostupnosti a rozpor minima a maxima (`_count_reason`, `_limit_reason`). |
-| FR11 | Diagnostika | Při neexistenci rozpisu `med_diagnose` vypíše konkrétní dny, směny, chybějící lékaře a důvody. |
-| FR12 | Výpis výsledku | Konzole vypíše tabulku po dnech, stav, skóre preferencí, počet hodin po týdnech a upozornění. |
-| FR13 | Export HTML/PDF, `.ics` a záloha JSONu | `vystup.ics` = `false` → jen HTML s tlačítkem „Vytisknout / uložit jako PDF“; `true` → HTML + `.ics` kalendáře. Vždy se uloží i kopie vstupního JSONu. Vše do nové složky `vystupy/<nazev>_<od>_<do>/` s názvy odvozenými od projektu a období. HTML se automaticky otevře v prohlížeči (`vystup.otevrit_html`). |
-| FR14 | Více projektů | Každý JSON soubor je samostatný projekt; lze předat cestu jako argument `main.py`. |
-| FR15 | Logování | `logs/run-…/main.log` a `worker-N.log`, každý zápis se ihned `flush()`uje. |
-| FR16 | Testy bez zásahu do dat | Testy používají dočasné složky a model `Project`; `data/` nemění. |
+| FR8 | Režimy generování | `rezim`: `{"typ": "LIMIT", "limit": N}`, `{"typ": "BEZ"}` nebo `{"typ": "TIMEOUT", "timeout": X}`; výchozí `LIMIT 1`. Pro `BEZ`/`TIMEOUT` lze omezit počet ukládaných řešení pomocí `max_ulozit`. |
+| FR9 | Ovládání aplikace | Po startu menu `G` (generovat), `N` (znovu načíst JSON), `K` (konec); během výpočtu `s` stav, `p` pauza, `o` pokračuj, `r` restart, `x` přerušit a vrátit se do menu, `k` ukončit celou aplikaci. |
+| FR10 | Týdenní úvazky | Individuální minimum (výchozí 0, 0 = bez minima) a maximum lékaře; platí pro plné 7denní týdny. Volitelně (`spravedlive_rozdeleni: true`) se zapne spravedlivé rozdělení s cílovými mezemi a záložními pokusy. |
+| FR11 | Statická kontrola | Před spuštěním se ověří splnitelnost minim podle dostupnosti a rozpor minima a maxima (`_count_reason`, `_limit_reason`). |
+| FR12 | Diagnostika | Při neexistenci rozpisu `diagnose` vypíše konkrétní dny, směny, chybějící lékaře a důvody. |
+| FR13 | Výpis výsledku | Konzole vypíše jen nejlepší řešení (nejvyšší skóre preferencí); ostatní nalezená řešení se uloží. |
+| FR14 | Export HTML/PDF, `.ics` a záloha JSONu | `vystup.ics` = `false` → jen HTML s tlačítkem „Vytisknout / uložit jako PDF“; `true` → HTML + `.ics` kalendáře nejlepšího řešení. Vždy se uloží i kopie vstupního JSONu. Vše do nové složky `vystupy/<nazev>_<od>_<do>/`; další řešení jako `..._2.html`, `..._3.html`. HTML se automaticky otevře v prohlížeči (`vystup.otevrit_html`). |
+| FR15 | Více projektů | Každý JSON soubor je samostatný projekt; lze předat cestu jako argument `main.py`. |
+| FR16 | Logování | `logs/run-…/main.log` a `worker-N.log`, každý zápis se ihned `flush()`uje. |
+| FR17 | Testy bez zásahu do dat | Testy používají dočasné složky a model `Project`; `data/` nemění. |
 
 ## 2.3 Nefunkční požadavky
 
 | ID | Požadavek | Poznámka |
 |---|---|---|
-| NFR1 | Jednoduchost a pochopitelnost | Malý počet souborů, JSON místo menu, české hlášky, anglické názvy v kódu. |
+| NFR1 | Jednoduchost a pochopitelnost | Malý počet souborů, JSON místo velkého menu, české hlášky, anglické názvy v kódu. |
 | NFR2 | Bez knihoven třetích stran | Pouze standardní knihovna Pythonu; žádné `pip install`. |
 | NFR3 | Spuštění bez IDE | Python 3.8+; `bin/run.bat`, `bin/run.sh`, `main.py`. |
 | NFR4 | Rychlost | Předpočítané kandidátské sestavy, ořezávání větví, dávkové odesílání řešení, paralelní procesy. |
-| NFR5 | Spolehlivost | Validace JSONu, ošetření chyb souborů, časové limity pokusů, logy. |
+| NFR5 | Spolehlivost | Validace JSONu, ošetření chyb souborů, časové limity, logy. |
 | NFR6 | Přenositelnost | Windows, macOS, Linux; `main.py` má ochranu `if __name__ == "__main__":` kvůli `spawn`. |
-| NFR7 | Autorství | Dokumentace, README a kapitola 6.2 popisují podíl AI. |
+| NFR7 | Autorství | Hlavičky zdrojových souborů, README a kapitola 6.2 popisují autorku i podíl AI. |
 
 ## 2.4 Aktéři a případ užití
 
-Aktérem je **uživatel** (plánovač služeb, učitel při testování). Komunikuje s aplikací příkazovou řádkou a souborem JSON.
+Aktérem je **uživatel** (plánovač služeb, učitel při testování). Komunikuje s aplikací příkazovou řádkou, malým menu a souborem JSON.
 
 ```mermaid
 flowchart LR
     U["Uživatel (plánovač / učitel)"]
     subgraph APP["Konzolová aplikace Plánování služeb lékařů"]
-        UC1(["Upravit JSON projekt (lékaři, dostupnost, pravidla, období)"])
-        UC2(["Spustit generování z příkazové řádky"])
+        UC1(["Upravit JSON projekt (lékaři, dostupnost, pravidla, období, režim)"])
+        UC2(["Spustit generování z menu G"])
         UC3(["Ovládat generování (stav, pauza, restart, přerušení)"])
-        UC4(["Zobrazit rozpis a diagnostiku"])
-        UC5(["Exportovat HTML/PDF, případně .ics"])
-        UC6(["Prohlédnout logy"])
+        UC4(["Zobrazit nejlepší rozpis a diagnostiku"])
+        UC5(["Exportovat HTML/PDF, případně .ics, a zálohu JSONu"])
+        UC6(["Znovu načíst JSON (N) a ukončit aplikaci (K)"])
     end
     U --> UC1
     U --> UC2
@@ -128,10 +130,11 @@ flowchart LR
 
 | Případ užití | Hlavní scénář | Chybový / alternativní scénář |
 |---|---|---|
-| Připravit projekt | Uživatel upraví `data/muj_projekt.json` nebo jiný JSON podle `ukazka_projektu.json`. | Chybějící/neplatné pole → česká chyba s cestou v JSONu. |
-| Vygenerovat rozpis | `python3 main.py [soubor.json]` → načtení → kontrola → paralelní hledání → výpis → export. | Žádní lékaři, neplatné úvazky, rozpor pravidel → chyba nebo diagnostika. |
-| Ovládat generování | Během běhu `s`, `p`, `o`, `r`, `x`, `k`. | `x` výpočet přeruší, `k` ukončí celou aplikaci. |
-| Export | HTML vždy; `.ics` podle `vystup.ics`. | Chyba zápisu → hláška `CHYBA: …`. |
+| Připravit projekt | Uživatel upraví `data/muj_projekt.json` podle `ukazka_projektu.json`. | Chybějící/neplatné pole → česká chyba s cestou v JSONu; aplikace čeká v menu, lze opravit a dát `N`. |
+| Spustit generování | `python3 main.py [soubor.json]` → načtení → menu → `G` → paralelní hledání → výpis nejlepšího → export. | Bez `G` se nic nepočítá. Žádné řešení → důvod/diagnostika. |
+| Ovládat generování | Během běhu `s`, `p`, `o`, `r`, `x`, `k`. | `x` výpočet přeruší a vrátí do menu, `k` ukončí celou aplikaci. |
+| Export | HTML vždy; `.ics` podle `vystup.ics`; další řešení jako další HTML. | Chyba zápisu → hláška `CHYBA: …`. |
+| Změnit zadání | V menu `N` znovu načte JSON po úpravě souboru. | Neplatný JSON → chyba, menu čeká na opravu. |
 
 ## 2.5 Vztah k ukázkám ze zadání
 
@@ -139,7 +142,7 @@ Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou v testech sestaven
 
 | Situace ze zadání | Ověření v testech | Výsledek |
 |---|---|---|
-| VO1 – Jednoduché plánování | `test_solver`, `test_parallel` | 4 rozpisy |
+| VO1 – Jednoduché plánování | `test_solver`, `test_parallel`, `test_input` | 4 rozpisy (bez implicitního zákazu po noční) |
 | VT2 – Individuální dostupnost | `test_solver`, `test_parallel` | 4 066 278 řešení (ukládá se 100) |
 | VU3 – Kvalifikace a vztahy | `test_solver`, `test_parallel` | LIMIT 10 → 10 platných různých rozpisů |
 | O4V – Změny v průběhu období | `test_solver`, `test_parallel` | LIMIT 1 → 1 platný 28denní rozpis |
@@ -151,15 +154,16 @@ Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou v testech sestaven
 |---|---|---|---|
 | Obsazení směn | `obsazeni` | 1 denní + 1 noční každý den | `vsedni.denni = 2`, `vikend.denni = 1` |
 | Max. služeb lékaře na den | `max_sluzeb_denne` | 1 | žádný lékař nesmí mít více služeb v jeden den |
-| Zákaz denní po noční | `zakaz_denni_po_nocni` | `true` | po noční nesmí následující den denní služba |
+| Zákaz denní po noční | `zakaz_denni_po_nocni` | `false` | po noční nesmí následující den denní služba |
 | Počty služeb lékaře | `pravidla.pocty` | žádné | David min. 2 týdně; Eva max. 3 týdně |
 | Série dnů / nocí | `pravidla.serie` | žádné | Gabriela max. 1 noc po sobě |
 | Dvojice | `pravidla.dvojice` | žádné | Barbora a Cyril nesmějí spolu; Eva a Filip spolu jen o víkendu |
 | Společníci | `pravidla.spolecnici` | žádné | David jen s Adamem nebo Gabrielou |
 | Kvalifikační požadavek | `pravidla.pozadavky` | žádné | na každé denní směně alespoň 1 chirurg |
 | Preference | `pravidla.preference` | žádné | Ivan preferuje noční služby (skóre) |
-| Úvazek lékaře | `minimum_hodin_tydne`, `maximum_hodiny_tydne` | min. 24 h, max. bez omezení | stážista max. 24 h/týden, jiný 48 h |
+| Úvazek lékaře | `minimum_hodin_tydne`, `maximum_hodin_tydne` | min. 0 h, max. bez omezení | stážista max. 24 h/týden, jiný 48 h |
 | Počet procesů | `procesy` | 2 | 1–128 pracovních procesů |
+| Režim | `rezim` | `LIMIT 1` | `BEZ`, `LIMIT N`, `TIMEOUT X` |
 
 ---
 
@@ -167,18 +171,18 @@ Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou v testech sestaven
 
 ## 3.1 Přehled komponent
 
-Aplikace běží jako **jeden hlavní proces** (načtení JSONu, řídicí centrum, výpis, export) s jedním pomocným **vláknem pro čtení vstupu** a s **N pracovními procesy**, které paralelně hledají rozpisy. Komunikace je lokální (fronty, příznaky, sdílená hodnota); nepoužívá se síť, databáze ani externí služby.
+Aplikace běží jako **jeden hlavní proces** (načtení JSONu, menu, řídicí centrum, výpis, export) s jedním pomocným **vláknem pro čtení vstupu** a s **N pracovními procesy**, které paralelně hledají rozpisy. Komunikace je lokální (fronty, příznaky, sdílená hodnota); nepoužívá se síť, databáze ani externí služby.
 
 ```mermaid
 flowchart TB
     subgraph MAIN["Hlavní proces"]
-        M["main.py<br/>JSON → generování → výpis → export"]
+        M["main.py<br/>menu G/N/K, JSON → generování → výpis → export"]
         IN["Vstupní vlákno<br/>threading.Thread (_input_thread)"]
         LDR["Načtení JSONu<br/>src/input_loader.py"]
         PROJ["Project<br/>src/project.py<br/>Doctor, Schedule"]
         KONT["Kontrola a diagnostika<br/>src/validation.py"]
         CTRL["Řídicí centrum<br/>src/controller.py<br/>Controller, Run"]
-        SPLIT["Dělení hledacího stromu<br/>solver.med_tasks"]
+        SPLIT["Dělení hledacího stromu<br/>solver.split_tasks"]
         EXP["Exporty<br/>src/schedule_export.py<br/>src/output.py (.ics, HTML)"]
         LOGM["Hlavní log<br/>Log (src/log_manager.py)"]
     end
@@ -208,19 +212,19 @@ flowchart TB
 
 | Soubor | Zodpovědnost | Klíčové třídy / funkce |
 |---|---|---|
-| `main.py` | Vstupní bod, načtení JSONu, spuštění pokusů, ovládání běhu, výpis a export. | `main`, `run_project`, `generate_schedule`, `export_schedule`, `wait_run`, `generation_info` |
-| `src/input_loader.py` | Načtení a validace JSONu, převod na model `Project`. | `med_load_input`, `med_load_input_file`, `_load_doctor`, `_load_rules` |
-| `src/project.py` | Uživatelský model: lékaři, úvazky, dostupnost, pravidla, rozpisy, převod na `Config`, plán pokusů. | `Doctor`, `Schedule`, `Project`, `med_week_bounds`, `build_config`, `build_attempts`, `med_check` |
-| `src/configuration.py` | Datový model `Config`, `Rule` a pomocné funkce. | `Config`, `Rule`, `med_strip`, `med_mkdir`, `med_doctors` |
-| `src/validation.py` | Detailní kontrola rozpisu včetně úvazků a diagnostika chybějících směn. | `med_check_teams`, `med_diagnose` |
-| `src/solver.py` | Kandidáti, přírůstkové přidávání/odebírání, backtracking, validátor, statická kontrola, dělení úkolů, skóre. | `State`, `med_candidates`, `med_add_team`, `med_search`, `med_tasks`, `med_check`, `_count_reason`, `_limit_reason` |
-| `src/worker.py` | Pracovní proces: odebírá úkoly, hledá, posílá dávky a stav. | `med_worker` |
-| `src/controller.py` | Řízení běhu: fronty, procesy, časovač, limity, logy, výsledky. | `Controller`, `Run`, `Settings`, `PEN_GUINE_MODE` |
-| `src/controller_status.py` | Textový stav běhu a tabulka pracovních procesů. | `StatusMixin`, `dem_status`, `dem_workers` |
+| `main.py` | Vstupní bod, menu `G/N/K`, načtení JSONu, spuštění pokusů, ovládání běhu, výpis nejlepšího řešení a export. | `main`, `run_project`, `generate_schedule`, `save_outputs`, `wait_run`, `generation_info`, `build_configs` |
+| `src/input_loader.py` | Načtení a validace JSONu (včetně režimu), převod na model `Project`. | `load_input`, `load_input_file`, `_load_doctor`, `_load_rules`, `_load_mode` |
+| `src/project.py` | Uživatelský model: lékaři, úvazky, dostupnost, pravidla, rozpisy, převod na `Config`, plán fair pokusů. | `Doctor`, `Schedule`, `Project`, `week_bounds`, `build_config`, `build_attempts`, `check_schedule` |
+| `src/configuration.py` | Datový model `Config`, `Rule` a pomocné funkce. | `Config`, `Rule`, `normalize_text`, `safe_filename`, `make_dir`, `doctors_text` |
+| `src/validation.py` | Detailní kontrola rozpisu včetně úvazků a diagnostika chybějících směn. | `check_teams`, `diagnose` |
+| `src/solver.py` | Kandidáti, přírůstkové přidávání/odebírání, backtracking, validátor, statická kontrola, dělení úkolů, skóre. | `State`, `prepare_candidates`, `add_team`, `search_schedules`, `split_tasks`, `schedule_is_valid`, `_count_reason`, `_limit_reason` |
+| `src/worker.py` | Pracovní proces: odebírá úkoly, hledá, posílá dávky a stav. | `worker_process` |
+| `src/controller.py` | Řízení běhu: fronty, procesy, časovač, limity, logy, výsledky, režimy. | `Controller`, `Run`, `Settings`, `build_settings` |
+| `src/controller_status.py` | Textový stav běhu a tabulka pracovních procesů. | `StatusMixin`, `status_text`, `workers_table` |
 | `src/run_messages.py` | Zpracování zpráv od pracovních procesů. | `MessageMixin` |
 | `src/log_manager.py` | Zápis událostí do logu (`open`, `write`, `flush`, `close`). | `Log` |
-| `src/output.py` | HTML escapování, formát času, generování `.ics` kalendářů (RFC 5545) s názvem podle projektu a období. | `med_html`, `med_time`, `med_calendar` |
-| `src/schedule_export.py` | Textová tabulka, počet hodin, HTML s tiskem/PDF, `.ics`, výstupy a záloha JSONu do `vystupy/`. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html`, `med_run_name` |
+| `src/output.py` | HTML escapování, formát času, generování `.ics` kalendářů (RFC 5545) s názvem podle projektu a období. | `escape_html`, `format_time`, `write_calendars` |
+| `src/schedule_export.py` | Textová tabulka, počet hodin, HTML s tiskem/PDF, `.ics`, výstupy a záloha JSONu do `vystupy/`. | `schedule_table`, `schedule_hours`, `export_schedule`, `export_schedules`, `open_in_browser`, `write_html`, `run_name` |
 | `test/` | Automatické testy (unittest), scénáře v `test/helpers.py`. | viz kapitola 10 |
 | `ukazka_projektu.json` | Ukázkový vstupní JSON. | – |
 | `data/` | Uživatelské JSON projekty (ignorované Gitem). | – |
@@ -249,7 +253,7 @@ classDiagram
         +build_config(...)
         +build_attempts(...)
         +add_result(...)
-        +med_check(schedule)
+        +check_schedule(schedule)
     }
     class Doctor {
         +id: int
@@ -308,7 +312,6 @@ classDiagram
     class Run {
         +stored: list
         +found_total: int
-        +nocturnalCounter: int
         +processes: list
     }
     Project "1" *-- "0..N" Doctor
@@ -321,7 +324,7 @@ classDiagram
 
 **Vysvětlení modelu:**
 
-- `Project` je kořen dat jednoho projektu (jedna nemocnice): lékaři, pravidla, nastavení generování a seznam vytvořených rozpisů (v jednom běhu aplikace vznikne jeden rozpis).
+- `Project` je kořen dat jednoho projektu (jedna nemocnice): lékaři, pravidla, nastavení generování a seznam rozpisů vzniklých v aktuálním běhu.
 - `Doctor` nese jméno, příjmení, volitelné kontakty, kvalifikace, minimum a maximum hodin týdně, dostupnost (`availability[0]` denní, `availability[1]` noční; čísla 0 = pondělí … 6 = neděle) a volna (`days_off`).
 - `Schedule` je vygenerovaný rozpis: období, vybraní lékaři, sestavy `teams` (2×`day_count`), problémy `problems`, poznámky `notes`, skóre a zdroj.
 - `Config` je datový model pro hledač. Vzniká v `Project.build_config`:
@@ -330,9 +333,9 @@ classDiagram
   - dostupnost a volna převede na pravidla `zakaz_smena`,
   - pravidla projektu převede na `max_denne`, `po_noci`, `pocet`, `serie`, `nesmi_spolu`, `spolu_jen`, `spolecnik`, `preference` a `requirements`,
   - pro plné 7denní týdny (`day_count // 7`) přidá pravidla `pocet` s `full_weeks=True` pro minimum (`doctor.min_hours`), maximum (`doctor.max_hours`) a volitelně cílové meze spravedlivého rozdělení `fair_bounds`.
-- `med_week_bounds(total_shifts, min_shifts, caps)` spočítá pro plný týden meze `(low, high)` počtu směn lékařů tak, aby každý měl alespoň své minimum, žádný nepřekročil maximum a zbylé směny byly rozdělené co nejrovnoměrněji (water-filling). `min_shifts` může být číslo i seznam individuálních minim.
+- `week_bounds(total_shifts, min_shifts, caps)` spočítá pro plný týden meze `(low, high)` počtu směn lékařů tak, aby každý měl alespoň své minimum, žádný nepřekročil maximum a zbylé směny byly rozdělené co nejrovnoměrněji (water-filling). `min_shifts` může být číslo i seznam individuálních minim.
 - `Rule` má `type_value` a slovník `data_values`; hledač i validátor se podle typu rozhodují stejně.
-- `Controller` a `Run` obsluhují výpočetní běh (fronty, procesy, časovač, výsledky) a dostanou hotový `Config`.
+- `Controller` a `Run` obsluhují výpočetní běh (fronty, procesy, časovač, výsledky, režimy) a dostanou hotový `Config`.
 
 ## 3.4 Návrhové vzory
 
@@ -340,15 +343,16 @@ classDiagram
 |---|---|---|
 | **Model–View–Controller** | `project.py` (data), `solver.py` + `controller.py` + `validation.py` (logika), `main.py` + `schedule_export.py` (zobrazení) | Oddělení dat, výpočtu a výstupu. |
 | **Adaptér** | `Project.build_config()` převádí projekt na `Config` | Hledač je nezávislý na uživatelském modelu. |
-| **Master–Worker** | `Controller` spouští N procesů `med_worker` | Skutečný paralelní výpočet bez sdílené paměti. |
+| **Master–Worker** | `Controller` spouští N procesů `worker_process` | Skutečný paralelní výpočet bez sdílené paměti. |
 | **Producer–Consumer** | fronta úkolů a fronta výsledků | Oddělení rozdělení práce, výpočtu a sběru výsledků. |
-| **Water-filling** | `med_week_bounds` + `Project.build_attempts` | Spravedlivé rozdělení nad minima až do maxim. |
+| **Water-filling** | `week_bounds` + `Project.build_attempts` | Volitelné spravedlivé rozdělení nad minima až do maxim. |
+| **Fasáda / strategie** | `load_input`, `build_configs`, `generate_schedule`, `save_outputs` | Jednoduché oddělení načtení, výpočtu a výstupu. |
 
 ## 3.5 Logování a ukládání dat
 
 - **Hlavní log** `logs/run-<ID>/main.log`: `START`, `BEZ_RESENI`, `ROZDELENI`, `SPUSTENI`, `ULOHA_HOTOVA`, `LIMIT_DOSAZEN`, `TIMEOUT`, `PAUZA`, `POKRACUJ`, `CHYBA`, `KONEC`.
 - **Log pracovníka** `worker-N.log`: události jednoho procesu.
-- Projekt se neukládá zpět do vstupního JSONu; vstupní JSON je jen ke čtení. Výsledek a jeho záloha se zapisují do nové složky v `vystupy/`.
+- Vstupní JSON se při běhu nemění (je jen ke čtení); výsledky, další řešení a záloha vstupního JSONu se zapisují do nové složky v `vystupy/`.
 
 ---
 
@@ -363,18 +367,18 @@ sequenceDiagram
     participant L as input_loader
     participant P as Project
     U->>M: python3 main.py [soubor.json]
-    M->>L: med_load_input_file(cesta)
+    M->>L: load_input_file(cesta)
     L->>L: otevři JSON a zkontroluj strukturu a hodnoty
     alt JSON je v pořádku
         L-->>M: (Project, settings)
-        M->>P: build_attempts(...)
+        M-->>U: menu G / N / K (výpočet ještě nezačal)
     else chyba v JSONu
         L-->>M: ValueError s českou hláškou
-        M-->>U: CHYBA: …
+        M-->>U: CHYBA: … + menu (opravit a stisknout N, nebo K)
     end
 ```
 
-## 4.2 Generování
+## 4.2 Generování po stisku G
 
 ```mermaid
 sequenceDiagram
@@ -383,6 +387,8 @@ sequenceDiagram
     participant C as Controller
     participant W as Pracovní procesy
     participant E as Export
+    U->>M: G
+    M->>P: build_configs(...)
     M->>C: prepare_run(config) + start_run()
     C->>W: rozdělení úloh (fronta)
     loop dokud běží
@@ -393,16 +399,23 @@ sequenceDiagram
     end
     W-->>C: dávky řešení
     alt nalezeno řešení
-        M->>M: add_result(...) + výpis tabulky
-        M->>E: med_export(project, schedule, vystupy, with_calendars, source_path)
-        E-->>U: HTML (+ .ics), automatické otevření HTML
+        M->>M: seřadit podle skóre, nejlepší vypsat, ostatní připravit k uložení
+        M->>E: export_schedules(project, schedules, vystupy, ...)
+        E-->>U: HTML nejlepšího + další HTML + .ics + záloha JSONu
+        M-->>U: návrat do menu G / N / K
     else žádné řešení
-        M->>M: med_reason / med_diagnose
-        M-->>U: důvod a chybějící směny
+        M->>M: no_solution_reason / diagnose
+        M-->>U: důvod a chybějící směny, návrat do menu
     end
 ```
 
-Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideální spravedlivé rozdělení podle úvazků, (2) jen minima a maxima, (3) spravedlivé rozdělení bez minim, (4) jen maxima. Každý záložní pokus nese upozornění uložené v `Schedule.notes` a zobrazí se červeně v konzoli i v HTML. První pokus má limit 3 s, záložní 8 s aktivního času (bez pauzy). Statická kontrola `_count_reason` a `_limit_reason` hledání odmítne ještě před spuštěním procesů.
+Režimy:
+
+- **LIMIT N**: `Controller` požádá o maximálně N řešení; pro LIMIT N se ukládají všechna nalezená řešení (nejlepší se vypíše).
+- **BEZ OMEZENÍ**: počítají se všechna řešení, ukládá se prvních `max_ulozit` (výchozí 100); celkový počet je v `found_total`.
+- **TIMEOUT X**: výpočet se po X sekundách zastaví (čas se měří od startu běhu); výsledky do té doby nalezené se zpracují stejně jako u `BEZ`.
+
+Volitelné `spravedlive_rozdeleni: true` zapne `build_attempts` (ideální spravedlivé meze → minima a maxima → spravedlivé bez minim → jen maxima) s upozorněním v `Schedule.notes`. Výchozí je `false`, aby se neměnila množina přípustných řešení podle zadání.
 
 ## 4.3 Ovládání během generování
 
@@ -412,17 +425,19 @@ Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideál
 | `p` | pauza |
 | `o` | pokračování |
 | `r` | restart výpočtu se stejným zadáním |
-| `x` | přeruší generování a aplikace skončí s chybou |
+| `x` | přeruší generování a vrátí se do menu `G / N / K` |
 | `k` | okamžitě ukončí aplikaci i pracovní procesy |
 
 ## 4.4 Typické situace
 
-- **Start:** `python3 main.py ukazka_projektu.json` nebo `python3 main.py` s `data/muj_projekt.json`.
-- **Načtení dat:** JSON se zkontroluje; při chybě se vypíše `CHYBA: Chyba v JSONu – …`.
-- **Úvazky:** minima a maxima lékařů platí pro plné 7denní týdny; příklad 4 lékaři s minimem 24 h, maxima 24/48/36/bez maxima, 14 směn v týdnu → 24/48/36/60 h.
-- **Málo směn:** když je v týdnu méně směn než součet minim, použije se spravedlivé rozdělení bez minim s červeným upozorněním.
-- **Žádné řešení:** aplikace vypíše důvod (např. rozpor minima a maxima nebo chybějící lékaře v konkrétní den) a skončí kódem 1.
-- **Export a záloha:** nová složka `vystupy/<nazev>_<od>_<do>/` obsahuje zálohu JSONu, HTML a při `vystup.ics: true` i `.ics` kalendáře s názvem odvozeným od projektu a období.
+- **Start:** `python3 main.py ukazka_projektu.json` nebo `python3 main.py` s `data/muj_projekt.json`; bez `G` se nic nepočítá.
+- **Načtení dat:** JSON se zkontroluje; při chybě se vypíše `CHYBA: Chyba v JSONu – …` a menu čeká na `N` (znovu načíst) nebo `K`.
+- **Prázdná data / ukázka:** když `data/muj_projekt.json` neexistuje, `main.py` použije `ukazka_projektu.json`.
+- **Úvazky:** minima a maxima lékařů platí pro plné 7denní týdny; výchozí minimum je 0. Při `spravedlive_rozdeleni: true` se použijí spravedlivé meze a záložní pokusy.
+- **Málo směn při fair režimu:** pokud minima nejdou splnit všem, použije se spravedlivé rozdělení bez minim s červeným upozorněním.
+- **Žádné řešení:** aplikace vypíše důvod (např. rozpor minima a maxima nebo chybějící lékaře v konkrétní den), vrátí se do menu.
+- **Více řešení:** `LIMIT N` / `BEZ` / `TIMEOUT` – v konzoli se vypíše jen nejlepší řešení, další se uloží jako `..._2.html`, `..._3.html` atd.
+- **Export a záloha:** nová složka `vystupy/<nazev>_<od>_<do>/` obsahuje zálohu JSONu, HTML nejlepšího řešení, další HTML řešení a při `vystup.ics: true` i `.ics` kalendáře nejlepšího řešení.
 
 ---
 
@@ -431,16 +446,16 @@ Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideál
 ## 5.1 Jazyk a knihovny
 
 - **Python 3.8+.** Ověřeno na Pythonu 3.13 a 3.14.7.
-- **Knihovny třetích stran: žádné.**
-- **Použité moduly standardní knihovny:**
+- **Knihovny třetích stran: žádné.** Aplikace nepoužívá žádné externí služby ani databázi.
+- **Standardní knihovna Pythonu** (součást instalace Pythonu; žádné samostatné verze třetích knihoven):
 
 | Modul | Použití |
 |---|---|
 | `json` | načítání vstupního projektu |
 | `datetime` | data, časy, výpočet období |
-| `os`, `shutil` | složky, cesty, mazání staré exportní složky |
+| `os`, `shutil` | složky, cesty, kopie vstupního JSONu |
 | `sys` | argumenty příkazové řádky |
-| `time` | měření času a časové limity pokusů |
+| `time` | měření času a časové limity |
 | `queue` | fronta vstupů z vlákna a fronty výsledků |
 | `threading` | vstupní vlákno |
 | `multiprocessing` | pracovní procesy, fronty, události, sdílená hodnota |
@@ -449,9 +464,10 @@ Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideál
 
 ## 5.2 Vstupní a výstupní formáty
 
-- **Vstup:** JSON soubor (UTF-8), struktura popsaná v kapitole 7.
-- **Výstup:** textová tabulka v konzoli a složka `vystupy/<nazev>_<od>_<do>/` s HTML (UTF-8, inline CSS, tiskové tlačítko), zálohou JSONu a volitelně `.ics` kalendáři (RFC 5545, CRLF).
+- **Vstup:** JSON soubor (UTF-8), struktura popsaná v kapitole 7. Povinné je `obdobi` a `doktori`; ostatní části mají výchozí hodnoty.
+- **Výstup:** textová tabulka nejlepšího řešení v konzoli, `vystupy/<nazev>_<od>_<do>/` s HTML, dalšími HTML, zálohou JSONu a volitelně `.ics` (RFC 5545, CRLF).
 - **Logy:** textové soubory v `logs/run-…/`.
+- **Návratové kódy `main.py`:** `0` úspěšné ukončení (i po `K` nebo po chybě v JSONu, protože aplikace zůstává v menu), `2` chybné použití příkazové řádky (více argumentů).
 
 ## 5.3 Interní komunikace
 
@@ -459,7 +475,7 @@ Hlavní proces posílá pracovním procesům úkoly (prefixy hledacího stromu) 
 
 ## 5.4 Databáze a síť
 
-Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jednom počítači.
+Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jednom počítači. Zdrojové soubory v `src/`, `test/` a `main.py` mají v hlavičce uvedenou autorku a odkaz na kapitolu 6.2 s rozdělením podílu AI.
 
 ## 5.5 Použité konstrukce z výuky
 
@@ -470,14 +486,14 @@ Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jed
 | 3. Collections | `list`, `tuple`, `set`, `dict`, komprehenze, `sorted`, `min`, `max`, `sum`, `any` | `project.py`, `solver.py`, `validation.py` |
 | 4. String processing | `strip`, `split`, `join`, `lower`, `replace`, vlastní převod diakritiky | `configuration.py`, `project.py`, `input_loader.py` |
 | 5. OOP | třídy, `__init__`, atributy, metody, `@property` | `project.py`, `configuration.py`, `controller.py`, `solver.py` |
-| 6. Closure | vnořené funkce v `med_search`, `send_state`, `state_callback` | `solver.py`, `worker.py` |
+| 6. Closure | vnořené funkce v `search_schedules`, `send_state`, `state_callback` | `solver.py`, `worker.py` |
 | 7. Modul, Package | balíček `src/`, importy, `if __name__ == "__main__":`, `sys.argv` | `main.py`, `src/` |
 | 8. Dědičnost, Interface | mixiny `Controller(MessageMixin, StatusMixin)` | `controller.py`, `run_messages.py`, `controller_status.py` |
-| 9. Coroutine, Generator | generátory `yield`, `med_combinations` | `solver.py` |
+| 9. Coroutine, Generator | generátory `yield`, `combinations` | `solver.py` |
 | 10. Lambda | `map(str, ...)` | `project.py` |
-| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 83 testů | `test/` |
+| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 89 testů | `test/` |
 | 12. Parallel programming | `multiprocessing.Process`, `Queue`, `Event`, `Value`, `threading.Thread`, `queue.Queue` | `controller.py`, `worker.py`, `main.py` |
-| 13. Práce se soubory | `with open(...)`, `json`, `os.path`, `os.mkdir`, `shutil.rmtree` | `input_loader.py`, `schedule_export.py`, `log_manager.py` |
+| 13. Práce se soubory | `with open(...)`, `json`, `os.path`, `os.mkdir`, `shutil.copy2` | `input_loader.py`, `schedule_export.py`, `log_manager.py` |
 
 **Co projekt záměrně nepoužívá:** regulární výrazy, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi, síť ani asyncio.
 
@@ -502,32 +518,32 @@ Celý výsledný kód prošel AI: AI pomáhala s návrhem architektury, psala a 
 
 | Soubor | Konkrétní funkce / metody | Proč je to dílem AI |
 |---|---|---|
-| `src/solver.py` | celý soubor: `med_combinations`, `State`, `_rule_groups`, `_prepare_rest`, `_prepare_doctor_rest`, `_prepare_priorities`, `_limit_conflict`, `_limit_reason`, `_count_reason`, `med_can_work`, `med_team_ok`, `med_candidates`, `_check_add`, `med_add_team`, `med_remove_team`, `med_check`, `med_score`, `med_search`, `med_find_all`, `med_day_possible`, `_static_reason`, `med_reason`, `med_tasks` | Backtracking s přírůstkovým počítáním pravidel, prořezáváním větví podle kapacity lékaře, prioritním pořadím kandidátů, statickou kontrolou a dělením stromu na úlohy je algoritmicky náročný a nad úroveň běžných cvičení. |
-| `src/worker.py` | `med_worker` (celý soubor) | Pracovní proces s frontami, dávkováním řešení, sdíleným počítadlem a hlášením stavu. |
-| `src/controller.py` | `Settings`, `med_settings`, `Run`, `Controller` (řízení procesů, časovač, timeout, zastavení, uzavírání front) | Řízení paralelních procesů, časové limity a bezpečné ukončení. |
+| `src/solver.py` | celý soubor: `combinations`, `State`, `_rule_groups`, `_prepare_rest`, `_prepare_doctor_rest`, `_prepare_priorities`, `_limit_conflict`, `_limit_reason`, `_count_reason`, `can_work`, `team_ok`, `prepare_candidates`, `_check_add`, `add_team`, `remove_team`, `schedule_is_valid`, `schedule_score`, `search_schedules`, `find_all_schedules`, `day_possible`, `_static_reason`, `no_solution_reason`, `split_tasks` | Backtracking s přírůstkovým počítáním pravidel, prořezáváním větví podle kapacity lékaře, prioritním pořadím kandidátů, statickou kontrolou a dělením stromu na úlohy je algoritmicky náročný a nad úroveň běžných cvičení. |
+| `src/worker.py` | `worker_process` (celý soubor) | Pracovní proces s frontami, dávkováním řešení, sdíleným počítadlem a hlášením stavu. |
+| `src/controller.py` | `Settings`, `build_settings`, `Run`, `Controller` (řízení procesů, časovač, timeout, zastavení, uzavírání front) | Řízení paralelních procesů, časové limity a bezpečné ukončení. |
 | `src/run_messages.py` | `MessageMixin` | Protokol zpráv mezi procesy, kumulativní počítání řešení, reakce na chyby. |
-| `src/controller_status.py` | `StatusMixin`, `med_text`, `med_max_text`, `med_mode_text`, `med_store_text` | Formátování průběžného stavu běhu. |
-| `src/validation.py` | `med_check_teams`, `med_diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel a diagnostika chybějících směn. |
-| `src/schedule_export.py` | `_html_page`, `med_write_html`, `_calendar_config`, `med_run_name`, `_unique_directory`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, tabulka hodin, názvy složek a souborů podle projektu a období, záloha JSONu a orchestrace exportu. |
-| `src/output.py` | `med_calendar`, `_ics_event`, `_ics_text_value`, `med_day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování, CRLF, `UID`, plovoucí časy, názvy souborů s prefixem projektu a období. |
-| `src/input_loader.py` | celý soubor (`med_load_input`, `med_load_input_file`, `_load_doctor`, `_load_rules` a pomocné validace) | Důkladná validace struktury JSONu, převod na model a české chybové hlášky s cestou k poli; kontrola unikátních jmen. |
-| `src/project.py` | `Project.build_config` (převod na pravidla hledače), `med_week_bounds` (water-filling), `Project.build_attempts` (plán záložních pokusů), `_ids_to_indexes`, `_indexes_to_ids`, `med_check` | Mapování pravidel, výpočet spravedlivých mezí a plánování pokusů je složitější logika. |
-| `main.py` | `generate_schedule` (řízení pokusů, timeouty, ukládání výsledku), `wait_run` (ovládání během generování), `export_schedule` (výstup + záloha JSONu) | Orchestrace paralelního běhu, časové limity a interaktivní příkazy. |
-| `test/helpers.py`, `test/test_solver.py`, `test/test_parallel.py`, `test/test_validation.py`, `test/test_workload.py`, `test/test_input.py` | scénáře VO1, VT2, VU3, O4V, R5X, testy enginu, validace, úvazků a validace JSONu | Testovací scénáře a testy složité logiky byly sestaveny s AI. |
+| `src/controller_status.py` | `StatusMixin`, `number_text`, `max_store_text`, `mode_description`, `store_text` | Formátování průběžného stavu běhu. |
+| `src/validation.py` | `check_teams`, `diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel a diagnostika chybějících směn. |
+| `src/schedule_export.py` | `_html_page`, `write_html`, `_calendar_config`, `run_name`, `_unique_directory`, `export_schedule`, `export_schedules`, `open_in_browser` | HTML stránka s CSS a tiskovým tlačítkem, tabulka hodin, názvy složek a souborů, více řešení, záloha JSONu. |
+| `src/output.py` | `write_calendars`, `_ics_event`, `_ics_text_value`, `day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování, CRLF, `UID`, plovoucí časy. |
+| `src/input_loader.py` | celý soubor (`load_input`, `load_input_file`, `_load_doctor`, `_load_rules`, `_load_mode` a pomocné validace) | Důkladná validace struktury JSONu, režimů a převod na model s českými chybami. |
+| `src/project.py` | `Project.build_config`, `week_bounds`, `Project.build_attempts`, `_ids_to_indexes`, `_indexes_to_ids`, `check_schedule` | Mapování pravidel, výpočet spravedlivých mezí a plánování pokusů je složitější logika. |
+| `main.py` | `generate_schedule`, `build_configs`, `wait_run`, `save_outputs`, `run_project` | Orchestrace režimů, paralelního běhu, časových limitů, menu a ukládání výsledků. |
+| `test/helpers.py`, `test/test_solver.py`, `test/test_parallel.py`, `test/test_validation.py`, `test/test_workload.py`, `test/test_input.py` | scénáře VO1, VT2, VU3, O4V, R5X, testy enginu, validace, úvazků, JSONu a režimů | Testovací scénáře a testy složité logiky byly sestaveny s AI. |
 
 ### B. Části na úrovni učiva Moodle, které autorka zvládá vysvětlit a mohla by napsat sama
 
 | Soubor | Konkrétní části | Co to vyžaduje za znalosti |
 |---|---|---|
-| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `doctor_workload_text`, `selected_doctors`, `required_for`, `week_shift_total`, `add_schedule`, `add_result`, `med_date`, `med_period`, `med_days`, `med_to_date`, `med_range`, `med_qual`, `med_quals`, `med_phone`, `med_email`, `med_min_hours`, `med_max_hours` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, validace s `raise ValueError`. |
-| `src/configuration.py` | `med_strip`, `med_file`, `med_mkdir`, `med_doctors`, slovník `DIACRITICS` | Cykly, slovník, řetězce, bezpečné názvy souborů, rekurze při vytváření složky. |
+| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `doctor_workload_text`, `selected_doctors`, `required_for`, `week_shift_total`, `add_schedule`, `add_result`, `format_date`, `period_text`, `days_text`, `parse_date`, `normalize_range`, `range_days`, `normalize_qualification`, `normalize_qualifications`, `validate_phone`, `validate_email`, `parse_min_hours`, `parse_max_hours` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, validace s `raise ValueError`. |
+| `src/configuration.py` | `normalize_text`, `safe_filename`, `make_dir`, `doctors_text`, slovník `DIACRITICS` | Cykly, slovník, řetězce, bezpečné názvy souborů, rekurze při vytváření složky. |
 | `src/log_manager.py` | `Log` (`__init__`, `write_entry`, `close`) | Otevření souboru, zápis řádku, `flush()`, zavření. |
-| `src/schedule_export.py` | `med_table`, `med_hours`, `_export_doctor`, `_date_value`, `_cell_values` (textová tabulka a počty hodin) | Seznamy, cykly, zarovnávání řetězců, podmínky, počítání hodin (směny × 12 h). |
-| `src/output.py` | `med_html`, `med_time` | Řetězcové metody `replace`, formátování času. |
-| `main.py` | `main`, `run_project`, `_input_thread`, `_normalize_key`, `generation_info` (jednoduchá obsluha vstupu a výpisu) | Smyčka programu, `try/except`, práce se soubory, `sys.argv`, základní vlákno. |
+| `src/schedule_export.py` | `schedule_table`, `schedule_hours`, `_export_doctor`, `_date_value`, `_cell_values` (textová tabulka a počty hodin) | Seznamy, cykly, zarovnávání řetězců, podmínky, počítání hodin (směny × 12 h). |
+| `src/output.py` | `escape_html`, `format_time` | Řetězcové metody `replace`, formátování času. |
+| `main.py` | `main`, `_input_thread`, `_normalize_key`, `_read_command`, `generation_info`, `print_menu`, `load_project` | Smyčka programu, `try/except`, práce se soubory, `sys.argv`, základní vlákno. |
 | `test/` | `test_project.py` (validace vstupů, pomocné funkce, model), `test_output.py`, `test_schedule_export.py` | `unittest.TestCase`, `assertEqual`, `assertRaises`, příprava dočasné složky. |
 
-**Zvlášť ke kalendáři `.ics`:** generování kalendářů v `src/output.py` (`med_calendar`, `_ics_event`, `_ics_text_value`, `med_day_date`) je dílem AI. Ruční zápis RFC 5545 včetně escapování, CRLF, `UID` a plovoucího času není součástí učiva Moodle. Autorka rozumí tomu, že výsledkem je textový soubor `BEGIN:VCALENDAR` … `BEGIN:VEVENT` … `END:VCALENDAR`, který lze importovat do kalendáře, ale kód samotný byl vytvořen AI.
+**Zvlášť ke kalendáři `.ics`:** generování kalendářů v `src/output.py` (`write_calendars`, `_ics_event`, `_ics_text_value`, `day_date`) je dílem AI. Ruční zápis RFC 5545 včetně escapování, CRLF, `UID` a plovoucího času není součástí učiva Moodle. Autorka rozumí tomu, že výsledkem je textový soubor `BEGIN:VCALENDAR` … `BEGIN:VEVENT` … `END:VCALENDAR`, který lze importovat do kalendáře, ale kód samotný byl vytvořen AI.
 
 **Doporučení k obhajobě:** u částí z tabulky A je správné říci, že vznikly s AI a autorka jim rozumí na úrovni „co to dělá a proč“; u částí z tabulky B může autorka vysvětlit každý řádek a případně je předvést i bez AI. Dokumentace ani kód netvrdí, že konkrétní soubor napsala autorka zcela sama.
 
@@ -537,15 +553,15 @@ Celý výsledný kód prošel AI: AI pomáhala s návrhem architektury, psala a 
 
 ## 7.1 Obecně
 
-Konfigurace je **JSON soubor** (UTF-8). Výchozí cesta je `data/muj_projekt.json`; jiný soubor lze předat argumentem `python3 main.py cesta.json`. Ukázka je v `ukazka_projektu.json`. JSON se při běhu nemění.
+Konfigurace je **JSON soubor** (UTF-8). Výchozí cesta je `data/muj_projekt.json`; když neexistuje, použije se `ukazka_projektu.json`. Jiný soubor lze předat argumentem `python3 main.py cesta.json`. JSON se při běhu nemění.
 
 Obecná pravidla:
 
-- Klíče jsou česky, hodnoty textové v uvozovkách, čísla bez uvozovek, ano/ne jako `true`/`false`, prázdno jako `null`.
+- Klíče jsou česky, texty v uvozovkách, čísla bez uvozovek, ano/ne jako `true`/`false`, prázdno jako `null`.
 - Neznámý klíč se odmítne (ochrana proti překlepu).
-- Když je chyba v datech, hláška obsahuje cestu (např. `doktor 2 (Edik Shiran): …`, `pravidla.pocty 1: …`).
-- Kontakty telefon a e-mail jsou v JSONu nepovinné; pokud jsou vyplněné, validují se (`med_phone`, `med_email`).
-- Kvalifikace se vybírají názvem z katalogu `QUALIFICATION_CATALOG` (10 položek: chirurgie, intenzivní medicína, anesteziologie, vnitřní lékařství, všeobecné lékařství, pediatrie, gynekologie a porodnictví, ortopedie a traumatologie, kardiologie, neurologie).
+- Chyba obsahuje cestu k poli (např. `doktor 2 (Edik Shiran): …`, `pravidla.pocty 1: …`).
+- Telefon a e-mail jsou nepovinné; pokud jsou vyplněné, validují se (`validate_phone`, `validate_email`).
+- Kvalifikace jsou **libovolné názvy** (např. `"chirurgie"`, `"urologie"`); při načtení se odstraní přebytečné mezery a převedou na malá písmena.
 
 ## 7.2 Formáty hodnot
 
@@ -556,55 +572,61 @@ Obecná pravidla:
 | Směna | `"denni"`, `"nocni"`, případně `"vse"` | `"denni"`, `"vse"` |
 | Oblast počtu | `"tyden"` nebo `"celkem"` | `"tyden"` |
 | Dny pravidla | `"vse"`, `"vsedni"`, `"vikend"` | `"vsedni"` |
-| Minimum hodin | násobek 12 od 0 do 168; výchozí 24; `0` = bez minima | `24`, `36`, `0` |
+| Minimum hodin | násobek 12 od 0 do 168; výchozí 0; `0` = bez minima | `24`, `36`, `0` |
 | Maximum hodin | násobek 12 od 12 do 168, nejméně minimum lékaře, nebo `null` = bez maxima | `24`, `48`, `null` |
+| Režim | `LIMIT` + `limit` (1–1 000 000), `BEZ`, `TIMEOUT` + `timeout` (0–86 400 s) | `{"typ":"TIMEOUT","timeout":10}` |
 | Telefon | nepovinný; číslice, `+`, mezery, pomlčky, závorky; 6–15 číslic | `"+420 777 123 456"` |
 | E-mail | nepovinný; tvar `jmeno@domena.tld` | `"adam@email.cz"` |
 
 ## 7.3 Lékaři a dostupnost
 
 - `doktori` je seznam objektů. Povinné je `id` (unikátní kladné celé číslo), `jmeno` a `prijmeni` (dvojice jméno+příjmení musí být v projektu unikátní bez ohledu na diakritiku a velikost písmen).
-- `minimum_hodin_tydne` má výchozí 24 h; `maximum_hodin_tydne` je nepovinné (`null` = bez maxima). Maximum nesmí být menší než minimum téhož lékaře. Obojí platí jen pro plné 7denní týdny.
+- `minimum_hodin_tydne` má výchozí **0** (žádné minimum); `maximum_hodin_tydne` je nepovinné (`null` = bez maxima). Maximum nesmí být menší než minimum téhož lékaře. Obojí platí jen pro plné 7denní týdny.
 - `dostupnost` má dva seznamy: `denni` a `nocni`. Když klíč `dostupnost` úplně chybí, lékař může všechny dny denní i noční. Když je uvedený, chybějící seznam znamená prázdný; dohromady musí obsahovat alespoň jeden den. Lékař tedy může mít jen denní nebo jen noční směny, ale ne žádnou.
 - `volno` je seznam období `{"od": "...", "do": "...", "smena": "vse"/"denni"/"nocni"}`; `do` může být vynecháno (= stejný den jako `od`).
-- Při převodu na `Config` se každý zakázaný den (týdenní dostupnost nebo volno) převede na pravidlo `zakaz_smena`.
+- Při převodu na `Config` se každý zakázaný den (týdenní dostupnost nebo volna) převede na pravidlo `zakaz_smena`.
 
 ## 7.4 Pravidla projektu
 
 | Pravidlo v JSONu | Interní pravidlo hledače | Význam |
 |---|---|---|
 | `obsazeni.vsedni/vikend.denni/nocni` | `shift_counts[day][shift]` | Počet lékařů na směně; všední = pondělí–pátek, víkend = sobota–neděle. `0` = směna se neobsazuje. |
-| `max_sluzeb_denne` | `max_denne` | Max. počet služeb jednoho lékaře v jeden den (1–10). |
-| `zakaz_denni_po_nocni` | `po_noci` | Kdo má noční službu v den D, nesmí mít denní službu v den D+1. |
+| `max_sluzeb_denne` | `max_denne` | Max. počet služeb jednoho lékaře v jeden den (1–10, výchozí 1). |
+| `zakaz_denni_po_nocni` | `po_noci` | Kdo má noční službu v den D, nesmí mít denní službu v den D+1 (výchozí `false`). |
 | `pravidla.pocty[]` | `pocet` | `{"doktor": id, "druh": "min"/"max", "pocet": N, "oblast": "tyden"/"celkem", "smena": "vse"/"denni"/"nocni"}`. `tyden` = každý sedmidenní blok od začátku období (včetně posledního neúplného). |
 | `pravidla.serie[]` | `serie` | `{"doktor": id, "druh": "max_dni"/"max_noci", "pocet": N}`: nejvýše N po sobě jdoucích dnů se službou / nocí. |
 | `pravidla.dvojice[]` | `nesmi_spolu` / `spolu_jen` | `{"doktor1": id, "doktor2": id, "druh": "nesmi_spolu"}` – nesmějí být ve stejné sestavě. `{"druh": "spolu_jen", "dny": "vikend"}` – mohou být spolu jen ve zvolené dny. |
 | `pravidla.spolecnici[]` | `spolecnik` | `{"doktor": id, "spolecnici": [id, …]}`: pokud je lékař v sestavě, musí tam být alespoň jeden z uvedených společníků. |
-| `pravidla.pozadavky[]` | `requirements` | `{"smena": "denni"/"nocni", "dny": "vse"/"vsedni"/"vikend", "kvalifikace": "<z katalogu>", "minimum": N}`: v sestavě musí být alespoň N lékařů s danou kvalifikací. |
+| `pravidla.pozadavky[]` | `requirements` | `{"smena": "denni"/"nocni", "dny": "vse"/"vsedni"/"vikend", "kvalifikace": "<libovolný název>", "minimum": N}`: v sestavě musí být alespoň N lékařů s danou kvalifikací. |
 | `pravidla.preference[]` | `preference` | `{"doktor": id, "smena": "denni"/"nocni", "dny": "vse"/"vsedni"/"vikend"}`: měkké pravidlo, za každou službu +1 bod skóre. |
 | `minimum_hodin_tydne` lékaře | `pocet` (min, `full_weeks=True`) | Minimum hodin týdně lékaře pro každý plný 7denní týden. |
 | `maximum_hodin_tydne` lékaře | `pocet` (max, `full_weeks=True`) | Maximum hodin týdně lékaře pro každý plný 7denní týden. |
+| `spravedlive_rozdeleni` | volitelné `fair_bounds` | `true` = při hledání se použijí i pomocné spravedlivé meze a záložní pokusy; výchozí `false` (žádné skryté omezení). |
 
-Pravidla odkazující na nevybrané lékaře se při sestavení `Config` vynechají. Cílové meze spravedlivého rozdělení (`fair_bounds`) jsou dočasná pravidla jen při generování.
+Pravidla odkazující na nevybrané lékaře se při sestavení `Config` vynechají. Cílové meze spravedlivého rozdělení (`fair_bounds`) jsou dočasná pravidla jen v režimu `spravedlive_rozdeleni: true`.
 
-## 7.5 Nastavení generování
+## 7.5 Nastavení generování a režimy
 
 | Nastavení | Klíč v JSONu | Hodnoty / výchozí |
 |---|---|---|
 | Začátek a počet dní | `obdobi.od`, `obdobi.dni` | datum; 1–366 dní |
 | Vybraní lékaři | `vybrani_doktori` | `"vse"` nebo seznam ID; výchozí všichni |
 | Počet procesů | `procesy` | 1–128; výchozí 2 |
-| Export kalendářů | `vystup.ics` | `false`/`true`; výchozí `false` |
-| Otevřít HTML | `vystup.otevrit_html` | `true`/`false`; výchozí `true` |
+| Režim | `rezim` | `{"typ": "LIMIT", "limit": 1}` výchozí; dále `BEZ` nebo `TIMEOUT` s `timeout` |
+| Spravedlivé rozdělení | `spravedlive_rozdeleni` | `false` / `true`; výchozí `false` |
+| Limit ukládání | `max_ulozit` | 1–100 000; výchozí 100 pro `BEZ`/`TIMEOUT`; pro `LIMIT` se ukládají všechna nalezená (N) |
+| Export kalendářů | `vystup.ics` | `false` / `true`; výchozí `false` |
+| Otevřít HTML | `vystup.otevrit_html` | `true` / `false`; výchozí `true` |
 
-**Týdenní úvazek a spravedlivé rozdělení:** úvazek platí jen pro plné 7denní týdny od začátku období (`day_count // 7`). Když období nemá plný týden, úvazek se nepoužije; zbylé dny po posledním plném týdnu se řídí jen ostatními pravidly a v reportu jsou ve sloupci „Zbylé dny“.
+**Týdenní úvazek:** minimum a maximum lékaře platí jen pro plné 7denní týdny od začátku období (`day_count // 7`). Když období nemá plný týden, úvazek se nepoužije; zbylé dny po posledním plném týdnu se řídí jen ostatními pravidly a v reportu jsou ve sloupci „Zbylé dny“.
 
-Pro každý plný týden se spočítá celkový počet směn `S` a cílové meze z `med_week_bounds(S, min_shifts, caps)`:
-1. každý lékař dostane alespoň své minimum (`doctor.min_hours / 12`),
-2. zbylé směny se rozdělují spravedlivě mezi lékaře; kdo dosáhne svého maxima (`doctor.max_hours / 12`), přestane směny dostávat,
-3. co zbyde po naplnění maxim, rozdělí se rovnoměrně mezi lékaře bez maxima.
+**Volitelné spravedlivé rozdělení (`spravedlive_rozdeleni: true`):** pro každý plný týden se spočítá celkový počet směn `S` a cílové meze z `week_bounds(S, min_shifts, caps)`: minima → spravedlivě do maxim → zbytek lékařům bez maxima. `Project.build_attempts` připraví pokusy: ideální spravedlivé meze → jen minima a maxima → spravedlivé bez minim → jen maxima. Záložní pokusy nesou poznámku; první pokus má limit 3 s, záložní 8 s aktivního času. Ve výchozím režimu (`false`) se hledá pouze podle skutečných pravidel projektu a žádné skryté meze se nepřidávají.
 
-`Project.build_attempts` připraví pokusy: (1) ideální spravedlivé meze + minima + maxima, (2) jen minima + maxima, (3) spravedlivé rozdělení bez minim, (4) jen maxima. První nalezené řešení se použije. Každý záložní pokus uloží poznámku `notes` (zobrazí se červeně). První pokus má časový limit 3 s, záložní 8 s aktivního času. Když všichni lékaři mají maximum a jeho součet je menší než `S`, aplikace rozpis nevytvoří a vypíše důvod.
+**Režimy:**
+
+- `LIMIT N`: hledání skončí po N různých řešeních; všechna se uloží, vypíše se nejlepší.
+- `BEZ`: hledá všechna řešení; celkový počet je v `found_total`, ukládá se maximálně `max_ulozit` řešení (výchozí 100).
+- `TIMEOUT X`: hledá maximálně X sekund (čas se měří od startu běhu); výsledky se zpracují jako u `BEZ`.
 
 ## 7.6 Ukázka vstupního JSONu
 
@@ -617,6 +639,9 @@ Kompletní ukázka je v souboru `ukazka_projektu.json` v kořeni projektu. Zač�
   "vybrani_doktori": "vse",
   "vystup": { "ics": false, "otevrit_html": true },
   "procesy": 2,
+  "rezim": { "typ": "LIMIT", "limit": 1 },
+  "spravedlive_rozdeleni": false,
+  "max_ulozit": 100,
   "obsazeni": {
     "vsedni": { "denni": 1, "nocni": 1 },
     "vikend": { "denni": 1, "nocni": 1 }
@@ -665,43 +690,46 @@ Kompletní ukázka je v souboru `ukazka_projektu.json` v kořeni projektu. Zač�
 
 **macOS/Linux:** `bin/run.sh` nebo `python3 main.py [soubor.json]`.
 
-**PyCharm:** otevři celou složku projektu, spusť `main.py` (pravé tlačítko → Run 'main') nebo připravenou konfiguraci **Spustit aplikaci**. Je potřeba spouštět celý soubor, ne řádky v Python Console (kvůli pracovním procesům).
+**PyCharm:** otevři celou složku projektu, spusť `main.py` (pravé tlačítko → Run 'main') nebo připravenou konfiguraci **Spustit aplikaci**. Pro paralelní procesy je potřeba spouštět celý soubor, ne řádky v Python Console.
 
 ## 8.3 První kroky
 
-1. Uprav `data/muj_projekt.json` (nebo zkopíruj `ukazka_projektu.json` jako `data/muj_projekt.json`).
-2. V JSONu nastav období, lékaře, dostupnost, úvazky, obsazení a pravidla.
+1. Uprav `data/muj_projekt.json` (nebo použij `ukazka_projektu.json`).
+2. V JSONu nastav období, lékaře, dostupnost, úvazky, obsazení, pravidla a případně režim.
 3. Spusť `python3 main.py` (výchozí `data/muj_projekt.json`) nebo `python3 main.py ukazka_projektu.json`.
-4. Zkontroluj výpis v konzoli a otevřený HTML v prohlížeči; soubory jsou v nové složce `vystupy/<nazev>_<od>_<do>/`.
-5. Při chybě v JSONu oprav pole uvedené v hlášce a spusť znovu.
+4. V menu zvol `G` pro spuštění výpočtu (bez `G` se nic nepočítá).
+5. Zkontroluj výpis nejlepšího řešení a HTML v prohlížeči; soubory jsou v nové složce `vystupy/<nazev>_<od>_<do>/`.
+6. Po úpravě JSONu můžeš v menu zvolit `N` pro znovu načtení a `G` pro nový výpočet; `K` ukončí aplikaci.
 
 ## 8.4 Přehled příkazů
 
 | Kde | Příkaz | Význam |
 |---|---|---|
-| Příkazová řádka | `python3 main.py` | načte výchozí `data/muj_projekt.json` |
-| Příkazová řádka | `python3 main.py ukazka_projektu.json` | načte zadaný soubor |
+| Menu aplikace | `G` | spustit generování podle načteného JSONu |
+| Menu aplikace | `N` | znovu načíst JSON soubor (po úpravě) |
+| Menu aplikace | `K` | konec aplikace |
 | Během generování | `s` | stav výpočtu a tabulka procesů |
 | Během generování | `p` | pauza |
 | Během generování | `o` | pokračuj |
 | Během generování | `r` | restart výpočtu |
-| Během generování | `x` | přerušit generování |
-| Během generování | `k` | ukončit celou aplikaci |
+| Během generování | `x` | přerušit generování a vrátit se do menu |
+| Během generování | `k` | okamžitě ukončit celou aplikaci |
 
 ## 8.5 Výstupy a PDF
 
-Každé spuštění vytvoří **novou složku** v `vystupy/`. Název složky i souborů vychází z názvu projektu a období:
+Každé spuštění generování vytvoří **novou složku** v `vystupy/`. Název složky i souborů vychází z názvu projektu a období:
 
 ```text
 vystupy/
   Moje_nemocnice_2027-01-04_2027-01-10/
     Moje_nemocnice_2027-01-04_2027-01-10.json
     Moje_nemocnice_2027-01-04_2027-01-10.html
+    Moje_nemocnice_2027-01-04_2027-01-10_2.html
     Moje_nemocnice_2027-01-04_2027-01-10_Jan_Zabal.ics
     ...
 ```
 
-Pravidla názvů (`med_file`, `med_run_name`):
+Pravidla názvů (`safe_filename`, `run_name`):
 
 - mezery se nahradí `_`, diakritika se převede na ASCII (`Novák` → `Novak`),
 - období má tvar `RRRR-MM-DD_RRRR-MM-DD` (začátek_konec),
@@ -709,9 +737,10 @@ Pravidla názvů (`med_file`, `med_run_name`):
 
 Obsah složky:
 
-- `<nazev>_<od>_<do>.json` – přesná kopie vstupního JSONu, ze kterého byl rozpis vygenerován (záloha pro pozdější dohledání i opakované spuštění).
-- `<nazev>_<od>_<do>.html` – hlavička (projekt, období, čas, skóre, stav), tabulka po dnech (u jmen lékařů telefon a e-mail), tabulka **Počet hodin** (minimum/maximum každého lékaře, 1. týden, …, zbylé dny, denní/noční celkem, celkem; pod minimem / nad maximem červeně), přehled lékařů se samostatnými sloupci Telefon a E-mail, tlačítko **Vytisknout / uložit jako PDF**, upozornění.
-- `<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – jen při `vystup.ics: true`; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
+- `<nazev>_<od>_<do>.json` – přesná kopie vstupního JSONu (záloha pro pozdější dohledání i opakované spuštění).
+- `<nazev>_<od>_<do>.html` – nejlepší řešení: hlavička, tabulka po dnech s kontakty, tabulka **Počet hodin** (minimum/maximum každého lékaře, týdny, zbylé dny, denní/noční celkem, celkem; pod minimem / nad maximem červeně), tlačítko **Vytisknout / uložit jako PDF**, upozornění.
+- `<nazev>_<od>_<do>_2.html`, `..._3.html`, … – další uložená řešení (seřazená podle skóre preference).
+- `<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – jen při `vystup.ics: true`; kalendáře nejlepšího řešení; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne.
 
 CSV se neexportuje. **PDF:** HTML se otevře v prohlížeči, klikni na „Vytisknout / uložit jako PDF“ a zvol Uložit jako PDF.
 
@@ -729,27 +758,29 @@ Lze spustit dvě instance programu najednou (např. s různými JSON soubory); k
 
 # 9. Chybové stavy a jejich řešení
 
-Aplikace používá české texty. Chyby v JSONu a za běhu se vypisují jako `CHYBA: …`; program pokračuje návratovým kódem 1 (nebo 2 při chybném použití příkazové řádky).
+Aplikace používá české texty. Chyby v JSONu se vypisují jako `CHYBA: …`; při interaktivním menu aplikace zůstane běžet a čeká na `N` (znovu načíst JSON) nebo `K`.
 
 | Situace | Chování aplikace | Řešení |
 |---|---|---|
-| Chybějící soubor | `CHYBA: Soubor projektu '…' neexistuje. Vytvoř ho podle vzoru ukazka_projektu.json…` | Zkopírovat `ukazka_projektu.json` nebo zadat správnou cestu. |
-| Poškozený JSON | `CHYBA: Soubor projektu '…' se nepodařilo načíst: …` | Opravit syntaxi JSONu (čárky, uvozovky, závorky). |
+| Chybějící soubor | `CHYBA: Soubor projektu '…' neexistuje. Vytvoř ho podle vzoru ukazka_projektu.json…` | Zkopírovat `ukazka_projektu.json` jako `data/muj_projekt.json` nebo zadat správnou cestu. |
+| Poškozený JSON | `CHYBA: Soubor projektu '…' se nepodařilo načíst: …` | Opravit syntaxi JSONu (čárky, uvozovky, závorky), pak `N`. |
 | Neznámý klíč | `Chyba v JSONu – …: neznámý klíč '…'` | Opravit překlep v názvu klíče. |
 | Chybějící povinné pole | `chybí '…'` / `chybí část 'obdobi'` | Doplnit pole podle kapitoly 7. |
 | Neplatné datum / číslo / boolean | `musí to být celé číslo` / `musí být true nebo false` / `Neplatné datum…` | Opravit hodnotu a typ. |
-| Duplicitní ID nebo jméno lékaře | `id … už používá jiný lékař` / `Lékař '…' už v projektu je` | Změnit ID nebo jméno. |
+| Duplicitní ID nebo jméno lékaře | `id … už používá jiný lékař` / `lékař '…' už v projektu je` | Změnit ID nebo jméno. |
 | Neplatný telefon / e-mail | `Neplatný telefon…` / `Neplatný e-mail…` | Opravit kontakt, nebo pole vynechat. |
-| Kvalifikace mimo katalog | `Kvalifikace '…' není v katalogu…` | Použít název z katalogu (`QUALIFICATION_CATALOG`). |
+| Prázdná kvalifikace | `Kvalifikace nesmí být prázdná.` | Zadát neprázdný název nebo kvalifikace vynechat. |
 | Minimum/maximum hodin | `Minimum hodin týdně musí být násobek 12…` / `Maximum lékaře (12 h/týden) je menší než jeho minimum (24 h/týden).` | Zadávat násobky 12; maximum ≥ minimum lékaře. |
 | Prázdná dostupnost | `musí mít alespoň jeden den pro denní nebo noční směnu` | Přidat alespoň jeden den. |
+| Neplatný režim | `rezim.typ: povolené hodnoty jsou: bez, limit, timeout.` / `rezim.timeout: musí to být kladné číslo…` | Opravit `rezim` podle kapitoly 7.5. |
 | Pravidlo odkazuje na neexistujícího lékaře | `pravidla.…: lékař s id … neexistuje` | Opravit ID nebo přidat lékaře. |
 | Součet maxim nestačí na směny | `Rozpis nejde sestavit: v plném týdnu je potřeba … směn …, ale součet maxim všech lékařů je jen …` | Zvýšit `maximum_hodin_tydne` nebo snížit `obsazeni`. |
-| Minimum nejde splnit všem | Aplikace zkusí spravedlivé rozdělení bez minim, uloží rozpis s poznámkou `notes` (červené upozornění „Spravedlivé rozdělení podle úvazků se nepodařilo přesně dodržet – zkontroluj tabulku Počet hodin.“) a validace doplní konkrétní lékaře pod minimem; rozpis je „s upozorněními“. | Snížit minimum lékaře, upravit dostupnost/pravidla nebo přidat lékaře. |
+| Minimum nejde splnit všem (fair režim) | Aplikace zkusí spravedlivé rozdělení bez minim, uloží rozpis s poznámkou `notes` (červené upozornění) a validace doplní konkrétní lékaře pod minimem; rozpis je „s upozorněními“. | Snížit minimum lékaře, upravit dostupnost/pravidla nebo přidat lékaře. |
 | Rozpor minima a maxima / minima s pravidlem | Statická kontrola vypíše např. `Lékař Edik Shiran musí v 1. týdnu (od 04.01.2027) mít alespoň 3 směny, ale jeho maximum dovoluje nejvýše 2 směny.` | Snížit minimum lékaře, zvýšit jeho maximum nebo upravit `pravidla.pocty`. |
 | Týdenní minimum nelze vůbec splnit | `Lékař Jan Zabal může v 5. týdnu (od 01.02.2027) odpracovat nejvýše 1 směnu, ale pravidlo vyžaduje alespoň 2 (denní směny).` | Upravit pravidlo, minimum lékaře, dostupnost nebo zvolit delší období. |
 | Žádný úplný rozpis | `Žádný úplný rozpis se nepodařilo najít ani se spravedlivým rozdělením.` + důvod nebo diagnostika konkrétních dnů/směn | Upravit dostupnost, pravidla, úvazky nebo přidat lékaře. |
-| Časový limit pokusu | `Časový limit pro tento způsob rozdělení vypršel – zkouším další možnost…` | Zkusit znovu nebo upravit pravidla. |
+| Časový limit pokusu (fair režim) | `Časový limit pro tento způsob rozdělení vypršel – zkouším další možnost…` | Zkusit znovu nebo upravit pravidla. |
+| `TIMEOUT X` vyprší | Výpočet se zastaví, zpracují se dosud nalezená řešení; v logu je `TIMEOUT`. | Zvýšit `rezim.timeout` nebo `procesy`. |
 | Chyba zápisu exportu | `CHYBA: …` (`OSError`) | Zkontrolovat práva a složku `vystupy/`. |
 
 ---
@@ -759,8 +790,7 @@ Aplikace používá české texty. Chyby v JSONu a za běhu se vypisují jako `C
 ## 10.1 Způsob ověření
 
 - Automatické testy `unittest` v `test/`.
-- Živé spuštění `main.py` na `ukazka_projektu.json` a na datech z původního projektu převedených do nového JSONu, včetně zálohy JSONu a pojmenovaných výstupů.
-- Ruční zkušební protokol na školním PC bez IDE.
+- Živé spuštění `main.py` na `ukazka_projektu.json` a na datech převedených do nového JSONu (menu `G`, `N`, `K`, režimy, záloha JSONu, další řešení).
 
 ## 10.2 Automatické testy
 
@@ -775,9 +805,9 @@ python -m unittest discover -s test -t . -v
 | Soubor | Co ověřuje |
 |---|---|
 | `test/helpers.py` | Dočasná složka, čekání na doběhnutí běhu, scénáře VO1, VT2, VU3, O4V, R5X přes `Project`. |
-| `test/test_input.py` | Načtení a mapování JSONu, výchozí hodnoty, výběr lékařů, přes 30 chybových případů JSONu, chybějící/poškozený soubor, platnost `ukazka_projektu.json`, bezpečné názvy souborů (`med_file`) a živý průběh `main.run_project` (HTML + `.ics`, záloha JSONu, názvy výstupů, neexistence řešení, chybný JSON, použití příkazové řádky). |
+| `test/test_input.py` | Načtení a mapování JSONu, výchozí hodnoty (minimum 0, zákaz po noční false), režimy `LIMIT`/`BEZ`/`TIMEOUT`, libovolné kvalifikace, přes 30 chybových případů JSONu, chybějící/poškozený soubor, platnost `ukazka_projektu.json`, `safe_filename`, menu `G/N/K`, čekání na `G`, načtení `N`, režim `LIMIT 3` a `BEZ` (vypíše se jen nejlepší, ostatní se uloží), záloha JSONu, chybný JSON a použití příkazové řádky. |
 | `test/test_project.py` | Pomocné funkce, lékaři, dostupnost a volna, převod na `Config`, výběr podmnožiny, generování a validace, diagnostika. |
-| `test/test_workload.py` | Týdenní úvazky: `med_week_bounds` (individuální minima, maxima), validace min/max, spravedlivé generování, fallback při málo směnách, nulová minima, příliš malý součet maxim, úvazek jen pro plné týdny, statický důvod pro nesplnitelné minimum a rozpor min/max, rychlé hledání pro 7 lékařů. |
+| `test/test_workload.py` | Týdenní úvazky: `week_bounds` (individuální minima, maxima), validace min/max, spravedlivé generování, fallback při málo směnách, nulová minima, příliš malý součet maxim, úvazek jen pro plné týdny, statický důvod pro nesplnitelné minimum a rozpor min/max, rychlé hledání pro 7 lékařů. |
 | `test/test_validation.py` | Detailní validátor: chybějící/přebývající/duplicitní lékař, `max_denne`, zákaz dne, kvalifikace, dvojice, společník, počty, série, diagnostika. |
 | `test/test_schedule_export.py` | Textová tabulka, výpočet hodin, HTML s tlačítkem PDF a tabulkou po týdnech, export jen HTML, `.ics` (UID, CRLF, názvy s projektem a obdobím), escapování, záloha JSONu, suffix `_2` při opakování, žádné CSV. |
 | `test/test_solver.py` | Hledač na scénářích VO1, R5X, VU3, O4V, VT2, dělení úloh, validace pravidel, preference, bez duplicit. |
@@ -786,8 +816,8 @@ python -m unittest discover -s test -t . -v
 
 **Výsledek posledního spuštění (autorčin Mac):**
 
-- Python 3.13: `Ran 83 tests ... OK`, přibližně 13 s.
-- Python 3.14.7 ve `.venv` PyCharmu: `Ran 83 tests ... OK`, přibližně 16–17 s.
+- Python 3.13: `Ran 89 tests ... OK`, přibližně 14 s.
+- Python 3.14.7 ve `.venv` PyCharmu: `Ran 89 tests ... OK`, přibližně 17 s.
 
 ## 10.3 Scénáře ze zadání
 
@@ -801,52 +831,63 @@ python -m unittest discover -s test -t . -v
 
 ## 10.4 Ověření aplikace
 
-- **`ukazka_projektu.json`:** 3 lékaři, 7 dní, 14 směn → nalezen platný rozpis (4/5/5 směn, tj. 48/60/60 h), HTML i `.ics` se vytvoří; výstup je v `vystupy/Moje_nemocnice_2027-01-04_2027-01-10/` se zálohou JSONu.
-- **Převedená data z původního projektu:** 7 lékařů, obsazení 2+1, minima 24 h, maxima 24/48/60 h, pravidlo Edik max. 2 směny týdně → aplikace okamžitě pozná rozpor fair minima 3 směny vs. maximum 2 směny, zkusí záložní pokusy a najde rozpis s upozorněním; export HTML + 7× `.ics` funguje.
-- **Chybný JSON:** vypíše `CHYBA: Chyba v JSONu – …` a skončí kódem 1.
-- **Bez řešení:** vypíše důvod a seznam chybějících směn, rozpis nevytvoří.
+- **`ukazka_projektu.json`:** 3 lékaři, 7 dní, 14 směn → nalezen platný rozpis (4/5/5 směn, tj. 48/60/60 h), HTML i `.ics` se vytvoří; výstup v `vystupy/Moje_nemocnice_2027-01-04_2027-01-10/` se zálohou JSONu.
+- **Režim LIMIT 3 / BEZ na VO1:** nalezena 3 / 4 řešení, v konzoli vypsáno jen nejlepší, ostatní uloženy jako `_2.html`, `_3.html` atd.
+- **Menu:** po startu se nic nepočítá; `G` spustí výpočet, `N` znovu načte JSON, `K` ukončí aplikaci; `x` během běhu se vrátí do menu.
+- **Chybný JSON:** vypíše `CHYBA: Chyba v JSONu – …`, aplikace zůstane v menu a čeká na opravu a `N`.
+- **Bez řešení:** vypíše důvod a seznam chybějících směn, rozpis nevytvoří a vrátí se do menu.
 
 ## 10.5 Ruční zkušební protokol
 
 1. Spustit `bin\run.bat` (nebo `python3 main.py ukazka_projektu.json`).
-2. Ověřit výpis období, lékařů, obsazení, úvazků a průběh generování.
-3. Ověřit novou složku v `vystupy/Moje_nemocnice_2027-01-04_2027-01-10/` – HTML, zálohu JSONu a otevření HTML v prohlížeči; vyzkoušet tlačítko „Vytisknout / uložit jako PDF“.
-4. V `ukazka_projektu.json` přepnout `"ics": true`, spustit znovu a ověřit `.ics` soubory s názvem projektu a období (a novou složku `..._2`).
-5. Upravit JSON (např. neplatné datum, `maximum_hodin_tydne` menší než minimum, neznámý klíč) a ověřit českou chybu.
-6. Nastavit lékaři malé maximum (`24`) a obsazení 2+1 s jedním lékařem → ověřit hlášku o součtu maxim.
-7. Během delšího běhu vyzkoušet `s`, `p`, `o`, `r`, `x`.
+2. Ověřit, že se nic nepočítá a zobrazí se menu `G/N/K`.
+3. Stisknout `G`, ověřit výpis období, lékařů, obsazení, úvazků, režimu a průběh generování.
+4. Ověřit novou složku v `vystupy/Moje_nemocnice_2027-01-04_2027-01-10/` – HTML, zálohu JSONu a otevření HTML; vyzkoušet tlačítko „Vytisknout / uložit jako PDF“.
+5. V JSONu přepnout `"ics": true` a `"rezim": {"typ": "BEZ"}`, stisknout `N` a `G`; ověřit další HTML soubory a `.ics` s názvem projektu a období.
+6. Upravit JSON (neplatné datum, maximum menší než minimum, neznámý klíč), stisknout `N` a ověřit českou chybu; opravit a pokračovat.
+7. Během delšího běhu vyzkoušet `s`, `p`, `o`, `r`, `x`, `k`.
 8. Zkontrolovat `logs/run-…/main.log` a `worker-N.log`.
 
 ## 10.6 Argument správnosti a úplnosti
 
 - **Žádné duplicity:** kombinační výběr bez permutací, disjunktní prefixy, každý úkol zpracuje právě jeden proces.
-- **Úplnost:** každý přípustný rozpis má jednoznačnou posloupnost sestav; prefixy pokrývají celý strom.
+- **Úplnost:** každý přípustný rozpis má jednoznačnou posloupnost sestav; prefixy pokrývají celý strom. V režimu `spravedlive_rozdeleni: false` se nepřidávají žádná skrytá omezení.
 - **Platnost:** kandidáti splňují statická pravidla, každé přidání směny dynamická pravidla; validátor kontroluje celý rozpis včetně úvazků.
-- **Spravedlivé rozdělení:** `med_week_bounds` najde nejvyšší hladinu `L` takovou, že součet `max(m_i, min(cap_i, L)) ≤ S`; lékaři s maximem ≤ L dostanou maximum, lékaři s minimem > L dostanou minimum, ostatní rozmezí `(L, L+1)`. Když `S < sum(m_i)`, použijí se minima 0; když všichni mají maximum a jeho součet < S, řešení neexistuje.
+- **Spravedlivé rozdělení (volitelné):** `week_bounds` najde nejvyšší hladinu `L` takovou, že součet `max(m_i, min(cap_i, L)) ≤ S`; lékaři s maximem ≤ L dostanou maximum, lékaři s minimem > L dostanou minimum, ostatní rozmezí `(L, L+1)`.
 - **Statická kontrola:** `_count_reason` ověří kapacitu lékařů podle dostupnosti, `_limit_reason` ověří rozpor minima a maxima. Hledání se pak vůbec nespustí.
 
 ---
 
-# 11. Známá omezení a otevřené problémy
+# 11. Známá omezení, přehled verzí a otevřené problémy
+
+## 11.1 Přehled verzí
+
+| Verze | Datum | Popis |
+|---|---|---|
+| 1.0 | 15. 12. 2026 | Základní konzolová aplikace s menu, lékaři, dostupností, pravidly a paralelním hledáním. |
+| 1.1 | 1. 1. 2027 | Týdenní úvazky, spravedlivé rozdělení, HTML/PDF a `.ics` export, logy, zálohy. |
+| 2.0 | 1. 1. 2027 | Zjednodušení: JSON vstup, malé menu `G/N/K`, režimy `LIMIT`/`BEZ`/`TIMEOUT`, libovolné kvalifikace, pojmenované výstupy, uložení dalších řešení a záloha JSONu. |
+
+## 11.2 Známá omezení a otevřené problémy
 
 1. **Pevné typy směn:** pouze `DENNI` a `NOCNI` (12 h); minimum i maximum musí být násobek 12.
 2. **Pevné časy v kalendáři:** denní 07:00–19:00, noční 19:00–07:00.
 3. **PDF přes prohlížeč:** aplikace negeneruje PDF přímo; HTML obsahuje tlačítko pro tisk/uložení jako PDF.
 4. **Týdny jsou bloky od začátku období:** pravidla `tyden` počítají sedmidenní bloky od prvního dne rozpisu (včetně posledního neúplného), úvazek se počítá jen pro plné 7denní týdny.
-5. **Ruční úprava není součástí této zjednodušené verze:** rozpis se po vygenerování jen vypíše a exportuje; změny se dělají úpravou JSONu a novým spuštěním.
-6. **Pevný katalog kvalifikací:** 10 položek v `QUALIFICATION_CATALOG`; novou kvalifikaci lze přidat jen do katalogu v kódu.
-7. **Kontakty jsou nepovinné:** telefon a e-mail se validují jen když jsou v JSONu vyplněné.
-8. **Jeden rozpis na běh, ale nic se nepřepisuje:** aplikace pokaždé vytvoří novou složku v `vystupy/` pojmenovanou `<nazev>_<od>_<do>` (při kolizi `_2`, `_3`). Uvnitř je záloha vstupního JSONu, HTML a případné `.ics` kalendáře se stejným základem názvu.
-9. **Časové limity pokusů:** první pokus 3 s, záložní 8 s aktivního času; záložní rozpis může být méně spravedlivý.
+5. **Ruční úprava není součástí této verze:** rozpis se po vygenerování jen vypíše a exportuje; změny se dělají úpravou JSONu a novým spuštěním (`N`, `G`).
+6. **Obsazení jen všední/víkend:** JSON neumožňuje odlišné obsazení pro jednotlivé dny v týdnu; všechny ukázky ze zadání toto rozdělení používají.
+7. **Jeden výpočet na spuštění `G`:** aplikace vždy vytvoří novou složku v `vystupy/`; starší se nepřepisují.
+8. **Režim `BEZ` u milionů řešení:** ukládá se jen `max_ulozit` řešení (výchozí 100), celkový počet se počítá dál; samotné ukládání všech miliard by nebylo možné.
+9. **Kalendáře `.ics` jen pro nejlepší řešení:** další řešení se ukládají jako HTML soubory.
 10. **Bez databáze a sítě:** vše je lokální.
-11. **Windows nebyl při vývoji fyzicky k dispozici:** ověřeno na macOS (Python 3.13 a 3.14.7); `bin\run.bat` je připraven pro Windows.
-12. **JSON se při běhu nepřepisuje:** aplikace data pouze čte; uživatelské změny se dělají ručně v JSONu.
+11. **Windows nebyl při vývoji fyzicky k dispozici:** ověřeno na macOS (Python 3.13 a 3.14.7); `bin\run.bat` je připraven pro Windows a před odevzdáním je vhodné ho ověřit na školním PC.
+12. **JSON se při běhu nepřepisuje:** aplikace data pouze čte; uživatelské změny se dělají ručně v JSONu a načtou se přes `N`.
 
-## 11.1 Nápady na rozšíření
+## 11.3 Nápady na rozšíření
 
 - Více typů směn a konfigurovatelné časy.
 - Vážené preference a výběr nejlepšího rozpisu podle skóre.
-- Grafické rozhraní nebo jednoduchý formulář pro tvorbu JSONu.
+- Odlišné obsazení pro jednotlivé dny v týdnu.
 - Přímé generování PDF.
 
 ---
@@ -859,13 +900,13 @@ python -m unittest discover -s test -t . -v
 | Specifikace požadavků, use cases | Kapitola 2 |
 | Architektura, UML diagramy | Kapitola 3 |
 | Popis běhu, sekvenční diagramy | Kapitola 4 |
-| Rozhraní, protokoly, závislosti, knihovny | Kapitola 5 |
+| Rozhraní, protokoly, závislosti, knihovny | Kapitola 5 (žádné knihovny třetích stran, standardní knihovna Pythonu 3.8+, žádné externí služby) |
 | Právní a licenční aspekty, AI vs. autorka | Kapitola 6 |
 | Konfigurace, formáty, JSON schéma | Kapitola 7 + `ukazka_projektu.json` |
 | Instalace, spuštění, návod | Kapitola 8 + README |
-| Chybové stavy | Kapitola 9 |
+| Chybové stavy, návratové kódy | Kapitola 9 + 5.2 |
 | Ověření, testování, výsledky | Kapitola 10 + `test/` |
-| Známá omezení | Kapitola 11 |
+| Přehled verzí a známých chyb | Kapitola 11 |
 | Databáze, síť, externí služby | Nepoužívá se; kapitoly 5.4 a 11 |
 | Import/export formátů | Kapitoly 5.2, 7.6, 8.5 |
 

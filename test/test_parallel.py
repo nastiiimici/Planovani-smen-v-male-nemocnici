@@ -1,3 +1,5 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 import time
 import unittest
@@ -5,7 +7,7 @@ from test.helpers import (
     create_temp_dir, remove_temp_dir, wait_until_done, wait_for_condition, all_valid,
     vo1_config, r5x_config, vu3_config, o4v_config, vt2_config, large_config,
 )
-from src.solver import med_check
+from src.solver import schedule_is_valid
 from src.controller import Controller
 class TestParallel(unittest.TestCase):
     def create_controller(self, tmp):
@@ -80,7 +82,7 @@ class TestParallel(unittest.TestCase):
             self.assertEqual(r.run.reason, "LIMIT")
             self.assertEqual(r.run.found_total, 1)
             self.assertEqual(len(r.run.stored), 1)
-            self.assertTrue(med_check(r.config, r.run.stored[0][0]))
+            self.assertTrue(schedule_is_valid(r.config, r.run.stored[0][0]))
         finally:
             r.shutdown()
     def test_timeout(self):
@@ -120,7 +122,7 @@ class TestParallel(unittest.TestCase):
             time.sleep(0.4)
             r.check_run()
             self.assertEqual(n1, r.run.found_total)
-            text = r.dem_status()
+            text = r.status_text()
             self.assertIn("POZASTAVENO", text)
             r.resume()
             self.assertTrue(wait_for_condition(r, lambda rr: rr.run.found_total > n1 + 100, 10))

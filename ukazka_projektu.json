@@ -10,9 +10,21 @@
     "otevrit_html": true
   },
   "procesy": 2,
+  "rezim": {
+    "typ": "LIMIT",
+    "limit": 1
+  },
+  "spravedlive_rozdeleni": false,
+  "max_ulozit": 100,
   "obsazeni": {
-    "vsedni": { "denni": 1, "nocni": 1 },
-    "vikend": { "denni": 1, "nocni": 1 }
+    "vsedni": {
+      "denni": 1,
+      "nocni": 1
+    },
+    "vikend": {
+      "denni": 1,
+      "nocni": 1
+    }
   },
   "max_sluzeb_denne": 1,
   "zakaz_denni_po_nocni": false,
@@ -23,12 +35,30 @@
       "prijmeni": "Novák",
       "telefon": "777 123 456",
       "email": "adam@email.cz",
-      "kvalifikace": ["chirurgie"],
+      "kvalifikace": [
+        "chirurgie"
+      ],
       "minimum_hodin_tydne": 24,
       "maximum_hodin_tydne": 48,
       "dostupnost": {
-        "denni": [0, 1, 2, 3, 4, 5, 6],
-        "nocni": [0, 1, 2, 3, 4, 5, 6]
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
       },
       "volno": []
     },
@@ -42,8 +72,24 @@
       "minimum_hodin_tydne": 24,
       "maximum_hodin_tydne": null,
       "dostupnost": {
-        "denni": [0, 1, 2, 3, 4, 5, 6],
-        "nocni": [0, 1, 2, 3, 4, 5, 6]
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
       },
       "volno": []
     },
@@ -53,15 +99,38 @@
       "prijmeni": "Dvořák",
       "telefon": "601 222 333",
       "email": "cyril@email.cz",
-      "kvalifikace": ["chirurgie", "intenzivní medicína"],
+      "kvalifikace": [
+        "chirurgie",
+        "intenzivní medicína"
+      ],
       "minimum_hodin_tydne": 24,
       "maximum_hodin_tydne": null,
       "dostupnost": {
-        "denni": [0, 1, 2, 3, 4, 5, 6],
-        "nocni": [0, 1, 2, 3, 4, 5, 6]
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
       },
       "volno": [
-        { "od": "2027-01-08", "do": "2027-01-08", "smena": "vse" }
+        {
+          "od": "2027-01-08",
+          "do": "2027-01-08",
+          "smena": "vse"
+        }
       ]
     }
   ],

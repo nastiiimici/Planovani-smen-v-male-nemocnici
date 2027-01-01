@@ -1,15 +1,16 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import unittest
 from datetime import date
 from test.helpers import add_test_doctor, set_availability, add_test_day_off
 from src.project import (
-    Project, med_to_date, med_range, med_quals, med_qual,
-    med_phone, med_email, med_date, med_period, med_days,
-    QUALIFICATION_CATALOG,
+    Project, parse_date, normalize_range, normalize_qualifications, normalize_qualification,
+    validate_phone, validate_email, format_date, period_text, days_text,
 )
-from src.configuration import DAY, NIGHT, med_doctors
-from src.solver import med_candidates, med_find_all
-from src.validation import med_diagnose
-from src.schedule_export import med_table
+from src.configuration import DAY, NIGHT, doctors_text
+from src.solver import prepare_candidates, find_all_schedules
+from src.validation import diagnose
+from src.schedule_export import schedule_table
 class TestProject(unittest.TestCase):
     def setUp(self):
         self.p = Project("Nemocnice Test")
@@ -17,51 +18,52 @@ class TestProject(unittest.TestCase):
         self.b = add_test_doctor(self.p, "Barbora", "Svobodová", "777 123 456", "barbora@email.cz", [])
         self.c = add_test_doctor(self.p, "Cyril", "Dvořák", "+420 601 222 333", "cyril@email.cz", ["chirurgie"])
     def test_parse_date(self):
-        self.assertEqual(med_to_date("2026-01-05"), date(2026, 1, 5))
-        self.assertEqual(med_to_date("5.1.2026"), date(2026, 1, 5))
-        self.assertEqual(med_to_date("05.01.2026"), date(2026, 1, 5))
-        self.assertEqual(med_to_date("5/1/2026"), date(2026, 1, 5))
+        self.assertEqual(parse_date("2026-01-05"), date(2026, 1, 5))
+        self.assertEqual(parse_date("5.1.2026"), date(2026, 1, 5))
+        self.assertEqual(parse_date("05.01.2026"), date(2026, 1, 5))
+        self.assertEqual(parse_date("5/1/2026"), date(2026, 1, 5))
         for bad_items in ("", "abc", "32.1.2026", "2026-13-01"):
             with self.assertRaises(ValueError):
-                med_to_date(bad_items)
+                parse_date(bad_items)
     def test_day_range(self):
-        self.assertEqual(med_range(""), "vse")
-        self.assertEqual(med_range("v"), "vse")
-        self.assertEqual(med_range("vs"), "vsedni")
-        self.assertEqual(med_range("všední"), "vsedni")
-        self.assertEqual(med_range("vi"), "vikend")
-        self.assertEqual(med_range("víkend"), "vikend")
+        self.assertEqual(normalize_range(""), "vse")
+        self.assertEqual(normalize_range("v"), "vse")
+        self.assertEqual(normalize_range("vs"), "vsedni")
+        self.assertEqual(normalize_range("všední"), "vsedni")
+        self.assertEqual(normalize_range("vi"), "vikend")
+        self.assertEqual(normalize_range("víkend"), "vikend")
         with self.assertRaises(ValueError):
-            med_range("neco")
+            normalize_range("neco")
     def test_helpers(self):
-        self.assertEqual(med_quals(["chirurgie", "anesteziologie", "chirurgie"]),
-                         ["chirurgie", "anesteziologie"])
-        self.assertEqual(med_quals([]), [])
+        self.assertEqual(normalize_qualifications(["Chirurgie", "  Urologie ", "chirurgie"]),
+                         ["chirurgie", "urologie"])
+        self.assertEqual(normalize_qualifications([]), [])
         with self.assertRaises(ValueError):
-            med_quals(["vymyšlená kvalifikace"])
+            normalize_qualifications(["  "])
         with self.assertRaises(ValueError):
-            med_quals("chirurgie")
-        self.assertEqual(med_qual("chirurgie"), "chirurgie")
-        self.assertEqual(med_qual("Chirurgie"), "chirurgie")
-        with self.assertRaises(ValueError):
-            med_qual("nesmysl")
-        self.assertGreaterEqual(len(QUALIFICATION_CATALOG), 8)
-        self.assertEqual(med_phone(" +420 777 123 456 "), "+420 777 123 456")
-        self.assertEqual(med_email(" adam@email.cz "), "adam@email.cz")
+            normalize_qualifications("chirurgie")
+        self.assertEqual(normalize_qualification("chirurgie"), "chirurgie")
+        self.assertEqual(normalize_qualification("Chirurgie"), "chirurgie")
+        self.assertEqual(normalize_qualification("  Nová   specializace "), "nová specializace")
+        for invalid in ("", "   ", 5, None):
+            with self.assertRaises(ValueError):
+                normalize_qualification(invalid)
+        self.assertEqual(validate_phone(" +420 777 123 456 "), "+420 777 123 456")
+        self.assertEqual(validate_email(" adam@email.cz "), "adam@email.cz")
         for invalid_phone in ("", "abc", "123", "12345678901234567", "777@email.cz"):
             with self.assertRaises(ValueError):
-                med_phone(invalid_phone)
+                validate_phone(invalid_phone)
         for invalid_email in ("", "adam", "adam@", "@email.cz", "adam@email", "adam@email.c z"):
             with self.assertRaises(ValueError):
-                med_email(invalid_email)
-        self.assertEqual(med_date(date(2026, 1, 5)), "05.01.2026")
-        self.assertEqual(med_period(date(2026, 1, 5), 7), "05.01.2026 – 11.01.2026")
-        self.assertEqual(med_days(1), "1 den")
-        self.assertEqual(med_days(2), "2 dny")
-        self.assertEqual(med_days(5), "5 dní")
-        self.assertEqual(med_doctors(1), "1 lékař")
-        self.assertEqual(med_doctors(3), "3 lékaři")
-        self.assertEqual(med_doctors(5), "5 lékařů")
+                validate_email(invalid_email)
+        self.assertEqual(format_date(date(2026, 1, 5)), "05.01.2026")
+        self.assertEqual(period_text(date(2026, 1, 5), 7), "05.01.2026 – 11.01.2026")
+        self.assertEqual(days_text(1), "1 den")
+        self.assertEqual(days_text(2), "2 dny")
+        self.assertEqual(days_text(5), "5 dní")
+        self.assertEqual(doctors_text(1), "1 lékař")
+        self.assertEqual(doctors_text(3), "3 lékaři")
+        self.assertEqual(doctors_text(5), "5 lékařů")
     def test_doctor_properties(self):
         self.assertEqual(self.a.name, "Adam Novák")
         self.assertEqual(self.a.phone_text, "+420 777 123 456")
@@ -147,8 +149,8 @@ class TestProject(unittest.TestCase):
         set_availability(self.p, self.a.id, {0, 1, 2, 3, 4, 5, 6}, set())
         ids = [self.a.id, self.b.id, self.c.id]
         k = self.p.build_config(start, day_count, ids)
-        med_candidates(k)
-        result_values = med_find_all(k, limit=1)
+        prepare_candidates(k)
+        result_values = find_all_schedules(k, limit=1)
         self.assertEqual(len(result_values), 1)
         return self.p.add_result(start, day_count, ids, result_values[0])
     def test_generated_schedule_is_valid(self):
@@ -157,30 +159,30 @@ class TestProject(unittest.TestCase):
         self.assertEqual(schedule.problems, [])
         self.assertIn("Rozpis č. 1", schedule.name)
         self.assertEqual(len(schedule.teams), 4)
-        text = med_table(self.p, schedule)
+        text = schedule_table(self.p, schedule)
         self.assertIn("Stav: v pořádku", text)
         self.assertIn("Adam Novák", text)
     def test_schedule_edit_and_validate(self):
         schedule = self._create_schedule()
         schedule.teams[0] = []
-        problems = self.p.med_check(schedule)
+        problems = self.p.check_schedule(schedule)
         self.assertTrue(any("chybí 1 lékař" in p for p in problems))
         self.assertFalse(schedule.is_valid)
         schedule.teams[0] = [self.a.id]
         schedule.teams[1] = [self.b.id, self.c.id]
-        problems = self.p.med_check(schedule)
+        problems = self.p.check_schedule(schedule)
         self.assertTrue(any("příliš mnoho" in p for p in problems))
         k = self.p.build_config(schedule.start, schedule.day_count, schedule.selected_ids)
-        med_candidates(k)
-        result_value = med_find_all(k, limit=1)[0]
+        prepare_candidates(k)
+        result_value = find_all_schedules(k, limit=1)[0]
         schedule.teams = [[self.p.doctors[i].id for i in team] for team in result_value]
-        self.assertEqual(self.p.med_check(schedule), [])
+        self.assertEqual(self.p.check_schedule(schedule), [])
         self.assertTrue(schedule.is_valid)
     def test_validate_schedule_after_rule_change(self):
         schedule = self._create_schedule()
         first_doctor = schedule.teams[0][0]
         self.p.shift_counts.append({"doktor": first_doctor, "druh": "max", "cislo": 0, "oblast": "celkem", "typ": "vse"})
-        problems = self.p.med_check(schedule)
+        problems = self.p.check_schedule(schedule)
         self.assertTrue(any("maximum je 0" in p for p in problems), problems)
         self.assertFalse(schedule.is_valid)
     def test_diagnostics_r5x(self):
@@ -191,8 +193,8 @@ class TestProject(unittest.TestCase):
         for d in doctors[:4]:
             set_availability(p, d.id, {0, 1, 2, 3, 5, 6}, {0, 1, 2, 3, 5, 6})
         k = p.build_config(date(2026, 1, 5), 7, [d.id for d in doctors])
-        med_candidates(k)
-        problems = med_diagnose(k)
+        prepare_candidates(k)
+        problems = diagnose(k)
         self.assertTrue(any("Den 5" in x and "pátek" in x for x in problems), problems)
         self.assertTrue(any("chybí 2 lékaři" in x and "Eva Test" in x and "Filip Test" in x for x in problems), problems)
         self.assertFalse(any("Den 6" in x or "Den 7" in x for x in problems), problems)
@@ -203,8 +205,8 @@ class TestProject(unittest.TestCase):
         set_availability(p, a.id, {0, 1, 2, 3, 4, 5, 6}, set())
         set_availability(p, b.id, {0, 1, 2, 3, 4, 5, 6}, set())
         k = p.build_config(date(2026, 1, 5), 1, [a.id, b.id])
-        med_candidates(k)
-        problems = med_diagnose(k)
+        prepare_candidates(k)
+        problems = diagnose(k)
         self.assertTrue(any("noční" in x and "chybí 1 lékař" in x for x in problems), problems)
     def test_diagnostics_general(self):
         p = Project("Obecne")
@@ -212,8 +214,8 @@ class TestProject(unittest.TestCase):
         b = add_test_doctor(p, "Barbora", "Nováková", "777 111 333", "barbora@test.cz")
         p.shift_counts.append({"doktor": a.id, "druh": "min", "cislo": 10, "oblast": "tyden", "typ": "vse"})
         k = p.build_config(date(2026, 1, 5), 2, [a.id, b.id])
-        med_candidates(k)
-        problems = med_diagnose(k)
+        prepare_candidates(k)
+        problems = diagnose(k)
         self.assertTrue(any("kombinaci pravidel" in x for x in problems), problems)
 if __name__ == "__main__":
     unittest.main()

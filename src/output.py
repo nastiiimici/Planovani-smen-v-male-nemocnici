@@ -1,7 +1,9 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 from datetime import datetime, timedelta
-from .configuration import DAY, med_mkdir, med_file
-def med_html(value):
+from .configuration import DAY, make_dir, safe_filename
+def escape_html(value):
     text = str(value)
     text = text.replace("&", "&amp;")
     text = text.replace("<", "&lt;")
@@ -9,9 +11,9 @@ def med_html(value):
     text = text.replace('"', "&quot;")
     text = text.replace("'", "&#x27;")
     return text
-def med_time(seconds):
+def format_time(seconds):
     return ("%.3f s" % seconds).replace(".", ",")
-def med_day_date(config, day):
+def day_date(config, day):
     return config.start + timedelta(days=day)
 def _ics_text_value(text):
     text = str(text).replace("\\", "\\\\")
@@ -21,7 +23,7 @@ def _ics_text_value(text):
 def _ics_event(config, shift_index, doctor, first_name, number, run_id, dtstamp):
     day = shift_index // 2
     shift = shift_index % 2
-    date_value = med_day_date(config, day)
+    date_value = day_date(config, day)
     if shift == DAY:
         start = datetime(date_value.year, date_value.month, date_value.day, 7, 0)
         end = datetime(date_value.year, date_value.month, date_value.day, 19, 0)
@@ -42,8 +44,8 @@ def _ics_event(config, shift_index, doctor, first_name, number, run_id, dtstamp)
         "DESCRIPTION:%s" % _ics_text_value(description),
         "END:VEVENT",
     ]
-def med_calendar(config, schedule, directory, number=1, run_id="", prefix=""):
-    med_mkdir(directory)
+def write_calendars(config, schedule, directory, number=1, run_id="", prefix=""):
+    make_dir(directory)
     dtstamp = datetime.now().strftime("%Y%m%dT%H%M%SZ")
     created = []
     for doctor, first_name in enumerate(config.doctor_list):
@@ -60,7 +62,7 @@ def med_calendar(config, schedule, directory, number=1, run_id="", prefix=""):
                 lines.extend(_ics_event(config, index, doctor, first_name, number, run_id, dtstamp))
         lines.append("END:VCALENDAR")
         file_base = first_name if not prefix else prefix + "_" + first_name
-        path_value = os.path.join(directory, med_file(file_base, "lekar") + ".ics")
+        path_value = os.path.join(directory, safe_filename(file_base, "lekar") + ".ics")
         with open(path_value, "w", encoding="utf-8", newline="") as file_name:
             file_name.write("\r\n".join(lines) + "\r\n")
         created.append(path_value)

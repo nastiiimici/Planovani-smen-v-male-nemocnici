@@ -1,14 +1,16 @@
+# Autorka: Anastasiia Liashenko
+# AI: části vytvořené s AI jsou popsány v doc/documentation.md, kapitola 6.2.
 import os
 import unittest
 from datetime import date
 from test.helpers import create_temp_dir, remove_temp_dir, add_test_doctor
 from src.project import Project
-from src.schedule_export import med_table, med_hours, med_write_html, med_export
+from src.schedule_export import schedule_table, schedule_hours, write_html, export_schedule
 BASE_NAME = "Nemocnice_U_Sv_Anny_2026-01-05_2026-01-06"
 def hours_map(project, schedule):
     return {
         doctor.name: (weeks, rest_hours, day_hours, night_hours, total_hours)
-        for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule)
+        for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in schedule_hours(project, schedule)
     }
 class TestExportSchedule(unittest.TestCase):
     def setUp(self):
@@ -24,7 +26,7 @@ class TestExportSchedule(unittest.TestCase):
         )
         self.assertEqual(self.schedule.problems, [])
     def test_text_table(self):
-        text = med_table(self.p, self.schedule)
+        text = schedule_table(self.p, self.schedule)
         self.assertIn("Rozpis č. 1 – 05.01.2026 – 06.01.2026", text)
         self.assertIn("Stav: v pořádku", text)
         self.assertIn("Adam Novák", text)
@@ -69,7 +71,7 @@ class TestExportSchedule(unittest.TestCase):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         path_value = os.path.join(tmp, "tydny.html")
-        med_write_html(path_value, p, schedule)
+        write_html(path_value, p, schedule)
         with open(path_value, encoding="utf-8") as f:
             text = f.read()
         self.assertIn("<th>1. týden</th><th>Zbylé dny</th>", text)
@@ -78,15 +80,15 @@ class TestExportSchedule(unittest.TestCase):
                       "<td>84 h</td><td>36 h</td><td>84 h</td><td>36 h</td><td><strong>120 h</strong></td></tr>", text)
     def test_text_table_missing(self):
         self.schedule.teams[0] = []
-        self.p.med_check(self.schedule)
-        text = med_table(self.p, self.schedule)
+        self.p.check_schedule(self.schedule)
+        text = schedule_table(self.p, self.schedule)
         self.assertIn("CHYBÍ (1)", text)
         self.assertIn("Stav: s upozorněními", text)
     def test_html_valid_schedule(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         directory = os.path.join(tmp, "vystup")
-        result_value = med_export(self.p, self.schedule, directory)
+        result_value = export_schedule(self.p, self.schedule, directory)
         self.assertEqual(result_value["directory"], os.path.join(directory, BASE_NAME))
         self.assertEqual(result_value["html"], os.path.join(directory, BASE_NAME, BASE_NAME + ".html"))
         self.assertTrue(os.path.isfile(result_value["html"]))
@@ -131,13 +133,13 @@ class TestExportSchedule(unittest.TestCase):
             teams.append([b.id])
         note = "Spravedlivé rozdělení podle úvazků se nepodařilo přesně dodržet – zkontroluj tabulku Počet hodin."
         schedule = p.add_schedule(date(2026, 1, 5), 7, [a.id, b.id, c.id], teams, notes=[note])
-        text = med_table(p, schedule)
+        text = schedule_table(p, schedule)
         self.assertIn("Adam Novák: celkem 84 h (1. týden 84 h) | min. 24 h/týden, max. 24 h/týden", text)
         self.assertIn("Cyril Dvořák: celkem 0 h (1. týden 0 h) | min. 24 h/týden, max. bez maxima  [POD MINIMEM]", text)
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         path_value = os.path.join(tmp, "tydny.html")
-        med_write_html(path_value, p, schedule)
+        write_html(path_value, p, schedule)
         with open(path_value, encoding="utf-8") as f:
             html_text_value = f.read()
         self.assertIn("<th>Lékař</th><th>Minimum/týden</th><th>Maximum/týden</th>"
@@ -156,14 +158,14 @@ class TestExportSchedule(unittest.TestCase):
     def test_export_only_html(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        result_value = med_export(self.p, self.schedule, tmp, with_calendars=False)
+        result_value = export_schedule(self.p, self.schedule, tmp, with_calendars=False)
         self.assertTrue(os.path.isfile(result_value["html"]))
         self.assertEqual(result_value["calendars"], [])
         self.assertEqual(os.listdir(result_value["directory"]), [BASE_NAME + ".html"])
     def test_calendar_ics(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        result_value = med_export(self.p, self.schedule, tmp)
+        result_value = export_schedule(self.p, self.schedule, tmp)
         name_list = sorted(os.path.basename(c) for c in result_value["calendars"])
         self.assertEqual(name_list, [
             BASE_NAME + "_Adam_Novak.ics",
@@ -194,7 +196,7 @@ class TestExportSchedule(unittest.TestCase):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         path_value = os.path.join(tmp, "x.html")
-        med_write_html(path_value, p, schedule)
+        write_html(path_value, p, schedule)
         with open(path_value, encoding="utf-8") as f:
             text = f.read()
         self.assertIn("Nemocnice &lt;Test&gt; &amp; syn", text)
@@ -213,8 +215,8 @@ class TestExportSchedule(unittest.TestCase):
         with open(source, "w", encoding="utf-8") as f:
             f.write('{"nazev": "test"}\n')
         outputs = os.path.join(tmp, "vystupy")
-        first = med_export(self.p, self.schedule, outputs, with_calendars=False, source_path=source)
-        second = med_export(self.p, self.schedule, outputs, with_calendars=False, source_path=source)
+        first = export_schedule(self.p, self.schedule, outputs, with_calendars=False, source_path=source)
+        second = export_schedule(self.p, self.schedule, outputs, with_calendars=False, source_path=source)
         self.assertEqual(os.path.basename(first["directory"]), BASE_NAME)
         self.assertEqual(os.path.basename(second["directory"]), BASE_NAME + "_2")
         self.assertEqual(os.path.basename(first["json"]), BASE_NAME + ".json")
