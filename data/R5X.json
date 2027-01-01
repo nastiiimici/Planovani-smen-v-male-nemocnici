@@ -1,0 +1,142 @@
+{
+  "vybrani_doktori": "vse",
+  "vystup": {
+    "ics": false,
+    "otevrit_html": false
+  },
+  "spravedlive_rozdeleni": false,
+  "zakaz_denni_po_nocni": false,
+  "max_sluzeb_denne": 1,
+  "nazev": "R5X Nedostatek personálu",
+  "obdobi": {
+    "od": "2026-01-05",
+    "dni": 7
+  },
+  "procesy": 2,
+  "rezim": {
+    "typ": "BEZ"
+  },
+  "max_ulozit": 100,
+  "obsazeni": {
+    "vsedni": {
+      "denni": 2,
+      "nocni": 2
+    },
+    "vikend": {
+      "denni": 2,
+      "nocni": 2
+    }
+  },
+  "doktori": [
+    {
+      "id": 1,
+      "jmeno": "Adam",
+      "prijmeni": "Novák",
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "jmeno": "Barbora",
+      "prijmeni": "Svobodová",
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "jmeno": "Cyril",
+      "prijmeni": "Dvořák",
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "jmeno": "David",
+      "prijmeni": "Procházka",
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 5,
+      "jmeno": "Eva",
+      "prijmeni": "Farná"
+    },
+    {
+      "id": 6,
+      "jmeno": "Filip",
+      "prijmeni": "Malý"
+    }
+  ],
+  "pravidla": {
+    "pocty": [],
+    "serie": [],
+    "dvojice": [],
+    "spolecnici": [],
+    "pozadavky": [],
+    "preference": []
+  }
+}

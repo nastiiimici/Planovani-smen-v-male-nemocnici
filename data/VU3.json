@@ -1,0 +1,177 @@
+{
+  "vybrani_doktori": "vse",
+  "vystup": {
+    "ics": false,
+    "otevrit_html": false
+  },
+  "spravedlive_rozdeleni": false,
+  "zakaz_denni_po_nocni": false,
+  "max_sluzeb_denne": 1,
+  "nazev": "VU3 Kvalifikace a vztahy",
+  "obdobi": {
+    "od": "2026-01-05",
+    "dni": 7
+  },
+  "procesy": 4,
+  "rezim": {
+    "typ": "LIMIT",
+    "limit": 10
+  },
+  "max_ulozit": 100,
+  "obsazeni": {
+    "vsedni": {
+      "denni": 2,
+      "nocni": 2
+    },
+    "vikend": {
+      "denni": 2,
+      "nocni": 2
+    }
+  },
+  "doktori": [
+    {
+      "id": 1,
+      "jmeno": "Adam",
+      "prijmeni": "Novák",
+      "kvalifikace": [
+        "chirurgie"
+      ]
+    },
+    {
+      "id": 2,
+      "jmeno": "Barbora",
+      "prijmeni": "Svobodová",
+      "kvalifikace": [
+        "chirurgie"
+      ]
+    },
+    {
+      "id": 3,
+      "jmeno": "Cyril",
+      "prijmeni": "Dvořák",
+      "kvalifikace": [
+        "chirurgie"
+      ]
+    },
+    {
+      "id": 4,
+      "jmeno": "David",
+      "prijmeni": "Procházka",
+      "kvalifikace": []
+    },
+    {
+      "id": 5,
+      "jmeno": "Eva",
+      "prijmeni": "Farná",
+      "kvalifikace": [],
+      "dostupnost": {
+        "denni": [
+          0,
+          2,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          2,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 6,
+      "jmeno": "Filip",
+      "prijmeni": "Malý",
+      "kvalifikace": [],
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": 7,
+      "jmeno": "Gabriela",
+      "prijmeni": "Krásná",
+      "kvalifikace": [
+        "chirurgie",
+        "intenzivní medicína"
+      ]
+    },
+    {
+      "id": 8,
+      "jmeno": "Hana",
+      "prijmeni": "Veselá",
+      "kvalifikace": [
+        "anesteziologie"
+      ],
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": []
+      }
+    }
+  ],
+  "pravidla": {
+    "pocty": [],
+    "serie": [
+      {
+        "doktor": 7,
+        "druh": "max_noci",
+        "pocet": 1
+      }
+    ],
+    "dvojice": [
+      {
+        "doktor1": 2,
+        "doktor2": 3,
+        "druh": "nesmi_spolu"
+      }
+    ],
+    "spolecnici": [
+      {
+        "doktor": 4,
+        "spolecnici": [
+          1,
+          7
+        ]
+      }
+    ],
+    "pozadavky": [
+      {
+        "smena": "denni",
+        "dny": "vse",
+        "kvalifikace": "chirurgie",
+        "minimum": 1
+      },
+      {
+        "smena": "nocni",
+        "dny": "vse",
+        "kvalifikace": "chirurgie",
+        "minimum": 1
+      }
+    ],
+    "preference": []
+  }
+}

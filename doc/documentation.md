@@ -138,7 +138,7 @@ flowchart LR
 
 ## 2.5 Vztah k ukázkám ze zadání
 
-Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou v testech sestavené přímo přes třídu `Project` v `test/helpers.py`; v `data/` nejsou předvyplněná ukázková data. Testuje se stejná cesta jako v aplikaci.
+Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou v testech sestavené přímo přes třídu `Project` v `test/helpers.py` a zároveň jsou k dispozici jako vstupní JSONy v `data/VO1.json`, `data/VT2.json`, `data/VU3.json`, `data/O4V.json` a `data/R5X.json`.
 
 | Situace ze zadání | Ověření v testech | Výsledek |
 |---|---|---|
@@ -227,7 +227,7 @@ flowchart TB
 | `src/schedule_export.py` | Textová tabulka, počet hodin, HTML s tiskem/PDF, `.ics`, výstupy a záloha JSONu do `vystupy/`. | `schedule_table`, `schedule_hours`, `export_schedule`, `export_schedules`, `open_in_browser`, `write_html`, `run_name` |
 | `test/` | Automatické testy (unittest), scénáře v `test/helpers.py`. | viz kapitola 10 |
 | `ukazka_projektu.json` | Ukázkový vstupní JSON. | – |
-| `data/` | Uživatelské JSON projekty (ignorované Gitem). | – |
+| `data/` | JSON projekty včetně ukázek VO1, VT2, VU3, O4V, R5X (výchozí `data/muj_projekt.json`). | – |
 | `bin/` | Spouštěcí skripty bez IDE. | `run.bat`, `run.sh`, `test.bat`, `test.sh` |
 
 ## 3.3 Třídy a datový model

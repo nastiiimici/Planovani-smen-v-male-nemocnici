@@ -1,0 +1,50 @@
+{
+  "vybrani_doktori": "vse",
+  "vystup": {
+    "ics": false,
+    "otevrit_html": false
+  },
+  "spravedlive_rozdeleni": false,
+  "zakaz_denni_po_nocni": false,
+  "max_sluzeb_denne": 1,
+  "nazev": "VO1 Jednoduché plánování",
+  "obdobi": {
+    "od": "2026-01-05",
+    "dni": 2
+  },
+  "procesy": 2,
+  "rezim": {
+    "typ": "BEZ"
+  },
+  "max_ulozit": 100,
+  "obsazeni": {
+    "vsedni": {
+      "denni": 1,
+      "nocni": 1
+    },
+    "vikend": {
+      "denni": 1,
+      "nocni": 1
+    }
+  },
+  "doktori": [
+    {
+      "id": 1,
+      "jmeno": "Adam",
+      "prijmeni": "Novák"
+    },
+    {
+      "id": 2,
+      "jmeno": "Barbora",
+      "prijmeni": "Svobodová"
+    }
+  ],
+  "pravidla": {
+    "pocty": [],
+    "serie": [],
+    "dvojice": [],
+    "spolecnici": [],
+    "pozadavky": [],
+    "preference": []
+  }
+}

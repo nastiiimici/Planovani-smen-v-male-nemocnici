@@ -1,0 +1,302 @@
+{
+  "nazev": "Moje nemocnice",
+  "obdobi": {
+    "od": "2027-01-04",
+    "dni": 7
+  },
+  "vybrani_doktori": "vse",
+  "vystup": {
+    "ics": false,
+    "otevrit_html": true
+  },
+  "procesy": 8,
+  "rezim": {
+    "typ": "LIMIT",
+    "limit": 1
+  },
+  "spravedlive_rozdeleni": false,
+  "max_ulozit": 100,
+  "obsazeni": {
+    "vsedni": {
+      "denni": 2,
+      "nocni": 1
+    },
+    "vikend": {
+      "denni": 2,
+      "nocni": 1
+    }
+  },
+  "max_sluzeb_denne": 1,
+  "zakaz_denni_po_nocni": true,
+  "doktori": [
+    {
+      "id": 1,
+      "jmeno": "Jan",
+      "prijmeni": "Zabal",
+      "telefon": "111222333",
+      "email": "janzabal@gmail.com",
+      "kvalifikace": [
+        "ortopedie a traumatologie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": 24,
+      "dostupnost": {
+        "denni": [
+          0,
+          2,
+          4
+        ],
+        "nocni": [
+          5,
+          6
+        ]
+      },
+      "volno": [
+        {
+          "od": "2026-01-01",
+          "do": "2026-01-03",
+          "smena": "vse"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "jmeno": "Eva",
+      "prijmeni": "Farna",
+      "telefon": "234123987",
+      "email": "evafarna@gmail.com",
+      "kvalifikace": [
+        "intenzivní medicína",
+        "vnitřní lékařství",
+        "všeobecné lékařství",
+        "pediatrie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": null,
+      "dostupnost": {
+        "denni": [
+          1,
+          2,
+          3
+        ],
+        "nocni": [
+          1,
+          4,
+          6
+        ]
+      },
+      "volno": []
+    },
+    {
+      "id": 3,
+      "jmeno": "marke",
+      "prijmeni": "djisw",
+      "telefon": "200 202 002",
+      "email": "cjdjcsij@nj.ji",
+      "kvalifikace": [
+        "pediatrie",
+        "ortopedie a traumatologie",
+        "kardiologie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": 24,
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "volno": []
+    },
+    {
+      "id": 4,
+      "jmeno": "dsdsds",
+      "prijmeni": "sdsdsds",
+      "telefon": "929929929",
+      "email": "iibii@iuuh.cdj",
+      "kvalifikace": [
+        "pediatrie",
+        "gynekologie a porodnictví",
+        "kardiologie",
+        "neurologie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": null,
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "volno": []
+    },
+    {
+      "id": 5,
+      "jmeno": "Edik",
+      "prijmeni": "Shiran",
+      "telefon": "676767676",
+      "email": "edikshiran@gmail.com",
+      "kvalifikace": [
+        "anesteziologie",
+        "vnitřní lékařství",
+        "pediatrie",
+        "kardiologie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": 48,
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "volno": []
+    },
+    {
+      "id": 6,
+      "jmeno": "tomas",
+      "prijmeni": "vesely",
+      "telefon": "90990990",
+      "email": "tomasvesely@gmail.com",
+      "kvalifikace": [
+        "pediatrie",
+        "gynekologie a porodnictví",
+        "kardiologie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": null,
+      "dostupnost": {
+        "denni": [
+          0,
+          5
+        ],
+        "nocni": [
+          0,
+          2,
+          5
+        ]
+      },
+      "volno": []
+    },
+    {
+      "id": 7,
+      "jmeno": "adam",
+      "prijmeni": "nemec",
+      "telefon": "929 920 292",
+      "email": "adamnemec@nemec.com",
+      "kvalifikace": [
+        "chirurgie",
+        "intenzivní medicína",
+        "anesteziologie",
+        "vnitřní lékařství",
+        "všeobecné lékařství",
+        "pediatrie",
+        "gynekologie a porodnictví",
+        "ortopedie a traumatologie",
+        "kardiologie",
+        "neurologie"
+      ],
+      "minimum_hodin_tydne": 24,
+      "maximum_hodin_tydne": 60,
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      },
+      "volno": []
+    }
+  ],
+  "pravidla": {
+    "pocty": [
+      {
+        "doktor": 1,
+        "druh": "min",
+        "pocet": 2,
+        "oblast": "tyden",
+        "smena": "denni"
+      },
+      {
+        "doktor": 1,
+        "druh": "max",
+        "pocet": 5,
+        "oblast": "tyden",
+        "smena": "nocni"
+      },
+      {
+        "doktor": 5,
+        "druh": "max",
+        "pocet": 2,
+        "oblast": "tyden",
+        "smena": "vse"
+      }
+    ],
+    "serie": [],
+    "dvojice": [],
+    "spolecnici": [],
+    "pozadavky": [],
+    "preference": [
+      {
+        "doktor": 2,
+        "smena": "nocni",
+        "dny": "vse"
+      }
+    ]
+  }
+}

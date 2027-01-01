@@ -1,0 +1,124 @@
+{
+  "vybrani_doktori": "vse",
+  "vystup": {
+    "ics": false,
+    "otevrit_html": false
+  },
+  "spravedlive_rozdeleni": false,
+  "zakaz_denni_po_nocni": true,
+  "max_sluzeb_denne": 1,
+  "nazev": "VT2 Individuální dostupnost",
+  "obdobi": {
+    "od": "2026-01-05",
+    "dni": 7
+  },
+  "procesy": 4,
+  "rezim": {
+    "typ": "BEZ"
+  },
+  "max_ulozit": 100,
+  "obsazeni": {
+    "vsedni": {
+      "denni": 1,
+      "nocni": 1
+    },
+    "vikend": {
+      "denni": 1,
+      "nocni": 1
+    }
+  },
+  "doktori": [
+    {
+      "id": 1,
+      "jmeno": "Adam",
+      "prijmeni": "Novák",
+      "dostupnost": {
+        "denni": [
+          1,
+          3,
+          4,
+          5,
+          6
+        ],
+        "nocni": [
+          1,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 2,
+      "jmeno": "Barbora",
+      "prijmeni": "Svobodová",
+      "dostupnost": {
+        "denni": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "jmeno": "Cyril",
+      "prijmeni": "Dvořák",
+      "dostupnost": {
+        "denni": [],
+        "nocni": [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6
+        ]
+      }
+    },
+    {
+      "id": 4,
+      "jmeno": "David",
+      "prijmeni": "Procházka"
+    },
+    {
+      "id": 5,
+      "jmeno": "Eva",
+      "prijmeni": "Farná"
+    }
+  ],
+  "pravidla": {
+    "pocty": [
+      {
+        "doktor": 4,
+        "druh": "min",
+        "pocet": 2,
+        "oblast": "tyden",
+        "smena": "vse"
+      },
+      {
+        "doktor": 5,
+        "druh": "max",
+        "pocet": 3,
+        "oblast": "tyden",
+        "smena": "vse"
+      }
+    ],
+    "serie": [],
+    "dvojice": [],
+    "spolecnici": [],
+    "pozadavky": [],
+    "preference": []
+  }
+}

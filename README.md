@@ -45,7 +45,7 @@ Není potřeba nic instalovat (kromě Pythonu 3.8+). Žádné `pip install`, dat
 
 - **`data/muj_projekt.json`** – tvůj aktivní projekt, načítá se při spuštění bez parametru.
 - **`ukazka_projektu.json`** – ukázkový projekt v kořeni (můžeš ho spustit přímo nebo si ho zkopírovat jako `data/muj_projekt.json`). Když `data/muj_projekt.json` neexistuje, aplikace automaticky použije `ukazka_projektu.json`.
-- **`data/stary_projekt_puvodni_format.json`** – lokální archiv původního formátu, aplikace ho nepoužívá.
+- **`data/VO1.json`, `data/VT2.json`, `data/VU3.json`, `data/O4V.json`, `data/R5X.json`** – připravené vstupní JSONy pro ukázkové situace ze zadání.
 
 Spuštění s výchozím `data/muj_projekt.json`:
 
@@ -60,7 +60,7 @@ python3 main.py ukazka_projektu.json
 python3 main.py data/jiny_projekt.json
 ```
 
-Data v `data/*.json` se necommitují do Gitu.
+JSONy v `data/` jsou součástí projektu (a tedy i Gitu a ZIPu).
 
 ### Windows
 
@@ -274,7 +274,7 @@ src/
   controller_status.py   průběžný stav běhu a tabulka pracovních procesů
   run_messages.py        zpracování zpráv od pracovních procesů
   log_manager.py         zápis logů
-data/                    uživatelské JSON projekty (data/*.json; výchozí data/muj_projekt.json)
+data/                    JSON projekty včetně ukázek VO1, VT2, VU3, O4V, R5X (výchozí data/muj_projekt.json)
 test/                    automatické testy (unittest)
 doc/documentation.md     podrobná dokumentace projektu
 bin/                     run.bat/run.sh, test.bat/test.sh

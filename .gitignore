@@ -14,7 +14,3 @@ vystupy/
 outputs/
 test/_tmp/
 *.log
-
-# Uživatelská data projektu (vznikají až při práci v aplikaci)
-data/*.json
-data/*.json.tmp

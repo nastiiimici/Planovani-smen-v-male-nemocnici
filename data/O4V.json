@@ -1,0 +1,161 @@
+{
+  "vybrani_doktori": "vse",
+  "vystup": {
+    "ics": false,
+    "otevrit_html": false
+  },
+  "spravedlive_rozdeleni": false,
+  "zakaz_denni_po_nocni": false,
+  "max_sluzeb_denne": 1,
+  "nazev": "O4V Změny v průběhu období",
+  "obdobi": {
+    "od": "2026-01-05",
+    "dni": 28
+  },
+  "procesy": 4,
+  "rezim": {
+    "typ": "LIMIT",
+    "limit": 1
+  },
+  "max_ulozit": 100,
+  "obsazeni": {
+    "vsedni": {
+      "denni": 3,
+      "nocni": 2
+    },
+    "vikend": {
+      "denni": 2,
+      "nocni": 2
+    }
+  },
+  "doktori": [
+    {
+      "id": 1,
+      "jmeno": "Adam",
+      "prijmeni": "Novák",
+      "volno": [
+        {
+          "od": "2026-01-12",
+          "do": "2026-01-18",
+          "smena": "vse"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "jmeno": "Barbora",
+      "prijmeni": "Svobodová",
+      "volno": [
+        {
+          "od": "2026-01-05",
+          "do": "2026-01-05",
+          "smena": "vse"
+        },
+        {
+          "od": "2026-01-12",
+          "do": "2026-01-12",
+          "smena": "vse"
+        },
+        {
+          "od": "2026-01-19",
+          "do": "2026-01-19",
+          "smena": "vse"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "jmeno": "Cyril",
+      "prijmeni": "Dvořák",
+      "volno": [
+        {
+          "od": "2026-01-05",
+          "do": "2026-01-18",
+          "smena": "nocni"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "jmeno": "David",
+      "prijmeni": "Procházka"
+    },
+    {
+      "id": 5,
+      "jmeno": "Eva",
+      "prijmeni": "Farná"
+    },
+    {
+      "id": 6,
+      "jmeno": "Filip",
+      "prijmeni": "Malý"
+    },
+    {
+      "id": 7,
+      "jmeno": "Gabriela",
+      "prijmeni": "Krásná"
+    },
+    {
+      "id": 8,
+      "jmeno": "Hana",
+      "prijmeni": "Veselá"
+    },
+    {
+      "id": 9,
+      "jmeno": "Ivan",
+      "prijmeni": "Nový"
+    },
+    {
+      "id": 10,
+      "jmeno": "Jana",
+      "prijmeni": "Stará"
+    }
+  ],
+  "pravidla": {
+    "pocty": [
+      {
+        "doktor": 4,
+        "druh": "max",
+        "pocet": 8,
+        "oblast": "celkem",
+        "smena": "vse"
+      },
+      {
+        "doktor": 8,
+        "druh": "min",
+        "pocet": 1,
+        "oblast": "tyden",
+        "smena": "denni"
+      }
+    ],
+    "serie": [
+      {
+        "doktor": 7,
+        "druh": "max_dni",
+        "pocet": 3
+      }
+    ],
+    "dvojice": [
+      {
+        "doktor1": 5,
+        "doktor2": 6,
+        "druh": "spolu_jen",
+        "dny": "vikend"
+      }
+    ],
+    "spolecnici": [],
+    "pozadavky": [],
+    "preference": [
+      {
+        "doktor": 9,
+        "smena": "nocni",
+        "dny": "vse"
+      },
+      {
+        "doktor": 10,
+        "smena": "denni",
+        "dny": "vse"
+      }
+    ]
+  }
+}
