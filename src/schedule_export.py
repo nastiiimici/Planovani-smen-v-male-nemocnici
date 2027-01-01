@@ -1,38 +1,20 @@
-"""Export rozpisu z interaktivního projektu: HTML (tisk/PDF), CSV a .ics.
-
-HTML přehled obsahuje tlačítko „Vytisknout / uložit jako PDF“ – stačí ho
-otevřít v prohlížeči a v tiskovém dialogu zvolit „Uložit jako PDF“.
-Kalendáře .ics se vytvářejí pro každého lékaře z projektu.
-
-Autor: Anastasiia Liashenko
-Školní projekt, 2026
-"""
-
 import csv
 import os
 import shutil
 import webbrowser
 from datetime import datetime, timedelta
-
-from .configuration import Configuration, DAY_NAMES, DAY, NIGHT, SHIFTS, med_ensure_directory
-from .output import med_save_calendar, med_escape_html
-
-
+from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFTS, med_mkdir
+from .output import med_calendar, med_html
 def _export_doctor(project, doctor_id):
     doctor = project.find_doctor(doctor_id)
     return doctor.name if doctor is not None else "Neznámý lékař #%s" % doctor_id
-
-
 def _date_value(schedule, day):
     return schedule.start + timedelta(days=day)
-
-
 def _cell_values(project, schedule, index):
-    """Vrátí (seznam lékařů, požadováno, chybí, text pro konzoli)."""
     day = index // 2
     shift = index % 2
     date_value = _date_value(schedule, day)
-    required = project.required_count_for(date_value, shift)
+    required = project.required_for(date_value, shift)
     ids = list(schedule.teams[index])
     name_list = [_export_doctor(project, i) for i in ids]
     missing = max(0, required - len(ids))
@@ -45,17 +27,14 @@ def _cell_values(project, schedule, index):
         if missing:
             text += "  [CHYBÍ %d]" % missing
     return name_list, required, missing, text
-
-
-def med_format_table(project, schedule):
-    """Textová tabulka rozpisu po dnech (i s vyznačením chybějících lékařů)."""
+def med_table(project, schedule):
     lines = []
     state = "v pořádku" if schedule.is_valid else "s upozorněními (%d)" % len(schedule.problems)
     lines.append("Rozpis č. %d – %s" % (schedule.id, schedule.period_text))
     lines.append("Stav: %s | skóre preferencí: %d" % (state, schedule.score))
     header = ["Den", "Datum", "Den v týdnu", "Denní služba", "Noční služba"]
     data = []
-    for day in range(schedule.number_of_days):
+    for day in range(schedule.day_count):
         date_value = _date_value(schedule, day)
         data.append([
             str(day + 1),
@@ -73,10 +52,8 @@ def med_format_table(project, schedule):
     for line in data:
         lines.append(" | ".join(line[i].ljust(widths[i]) for i in range(5)))
     return "\n".join(lines)
-
-
 def _html_page(project, schedule, export_time):
-    esc = med_escape_html
+    esc = med_html
     state_text_value = "V pořádku – všechna pravidla jsou splněna." if schedule.is_valid else \
         "Nutná kontrola – rozpis má %d upozornění (viz níže)." % len(schedule.problems)
     parts = []
@@ -133,20 +110,17 @@ def _html_page(project, schedule, export_time):
     state_class = "stav-ok" if schedule.is_valid else "stav-chyba"
     parts.append('<p><strong>Stav:</strong> <span class="%s">%s</span></p>' % (state_class, esc(state_text_value)))
     parts.append("</div>")
-
     if schedule.problems:
         parts.append('<div class="upozorneni"><strong>Upozornění k rozpisu:</strong><ul>')
         for problem in schedule.problems:
             parts.append("<li>%s</li>" % esc(problem))
         parts.append("</ul></div>")
-
-    # Tabulka rozpisu
     parts.append("<h2>Rozpis podle dnů</h2>")
     parts.append("<table>")
     parts.append("<thead><tr><th>Den</th><th>Datum</th><th>Den v týdnu</th>"
                  "<th>Denní služba</th><th>Noční služba</th></tr></thead>")
     parts.append("<tbody>")
-    for day in range(schedule.number_of_days):
+    for day in range(schedule.day_count):
         date_value = _date_value(schedule, day)
         cells = []
         for shift in (DAY, NIGHT):
@@ -180,8 +154,6 @@ def _html_page(project, schedule, export_time):
         parts.append("<tr><td class=\"den\">%d</td><td class=\"datum\">%s</td><td>%s</td>%s%s</tr>" % (
             day + 1, date_value.strftime("%d.%m.%Y"), esc(DAY_NAMES[date_value.weekday()]), cells[0], cells[1]))
     parts.append("</tbody></table>")
-
-    # Přehled lékařů a kontaktů (telefon a e-mail zvlášť)
     parts.append("<h2>Lékaři a kontakty</h2>")
     parts.append("<table><thead><tr><th>Lékař</th><th>Telefon</th><th>E-mail</th>"
                  "<th>Kvalifikace</th></tr></thead><tbody>")
@@ -191,23 +163,18 @@ def _html_page(project, schedule, export_time):
             continue
         parts.append("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
             esc(doctor.name), esc(doctor.phone_text), esc(doctor.email_text),
-            esc(doctor.qualifications_text)))
+            esc(doctor.quals_text)))
     parts.append("</tbody></table>")
-
     parts.append('<p class="paticka">Vygenerováno %s · Plánování služeb lékařů · '
                  'tlačítkem „Vytisknout / uložit jako PDF“ lze rozpis uložit jako PDF a poslat lékařům.</p>'
                  % esc(export_time.strftime("%d.%m.%Y %H:%M:%S")))
     parts.append("</div>")
     parts.append("</body></html>")
     return "\n".join(parts)
-
-
 def med_write_html(path_value, project, schedule):
     with open(path_value, "w", encoding="utf-8", newline="\n") as file_name:
         file_name.write(_html_page(project, schedule, datetime.now()))
     return path_value
-
-
 def med_write_csv(path_value, project, schedule):
     with open(path_value, "w", encoding="utf-8-sig", newline="") as file_name:
         writer = csv.writer(file_name, delimiter=";")
@@ -215,7 +182,7 @@ def med_write_csv(path_value, project, schedule):
             "cislo_rozpisu", "nazev", "den", "datum", "den_v_tydnu", "smena",
             "pozadovano", "pocet", "chybi", "lekari", "telefony", "emaily",
         ])
-        for day in range(schedule.number_of_days):
+        for day in range(schedule.day_count):
             date_value = _date_value(schedule, day)
             for shift in (DAY, NIGHT):
                 index = 2 * day + shift
@@ -227,7 +194,7 @@ def med_write_csv(path_value, project, schedule):
                     doctor = project.find_doctor(i)
                     phones.append(doctor.phone if doctor is not None and doctor.phone else "-")
                     emails.append(doctor.email if doctor is not None and doctor.email else "-")
-                required = project.required_count_for(date_value, shift)
+                required = project.required_for(date_value, shift)
                 missing = max(0, required - len(ids))
                 writer.writerow([
                     schedule.id, schedule.name, day + 1, date_value.strftime("%Y-%m-%d"), DAY_NAMES[date_value.weekday()],
@@ -235,10 +202,8 @@ def med_write_csv(path_value, project, schedule):
                     ", ".join(phones), ", ".join(emails),
                 ])
     return path_value
-
-
-def _configuration_for_calendar(project, schedule):
-    k = Configuration("Projekt: %s" % project.name, schedule.start, schedule.number_of_days)
+def _calendar_config(project, schedule):
+    k = Config("Projekt: %s" % project.name, schedule.start, schedule.day_count)
     k.doctor_list = [d.name for d in project.doctors]
     k.doctor_index = {d.name: i for i, d in enumerate(project.doctors)}
     index_by_id = {d.id: i for i, d in enumerate(project.doctors)}
@@ -246,25 +211,22 @@ def _configuration_for_calendar(project, schedule):
     for team in schedule.teams:
         teams.append(tuple(index_by_id[i] for i in team if i in index_by_id))
     return k, tuple(teams)
-
-
-def med_export_schedule(project, schedule, outputs_dir):
-    """Vytvoří složku outputs/schedule-<id>/ s HTML, CSV a kalendáři .ics."""
-    med_ensure_directory(outputs_dir)
+def med_export(project, schedule, outputs_dir):
+    med_mkdir(outputs_dir)
     directory = os.path.join(outputs_dir, "schedule-%d" % schedule.id)
     if os.path.isdir(directory):
         shutil.rmtree(directory)
-    med_ensure_directory(directory)
+    med_mkdir(directory)
     html_path = os.path.join(directory, "overview.html")
     csv_path = os.path.join(directory, "schedule.csv")
     med_write_html(html_path, project, schedule)
     med_write_csv(csv_path, project, schedule)
-    calendar_directory = os.path.join(directory, "calendar")
-    k, teams = _configuration_for_calendar(project, schedule)
+    cal_dir = os.path.join(directory, "calendar")
+    k, teams = _calendar_config(project, schedule)
     calendars = []
     if project.doctors:
-        calendars = med_save_calendar(
-            k, teams, calendar_directory, number=schedule.id, run_id="project-schedule-%d" % schedule.id
+        calendars = med_calendar(
+            k, teams, cal_dir, number=schedule.id, run_id="project-schedule-%d" % schedule.id
         )
     return {
         "directory": directory,
@@ -272,10 +234,7 @@ def med_export_schedule(project, schedule, outputs_dir):
         "csv": csv_path,
         "calendars": calendars,
     }
-
-
-def med_open_in_browser(path_value):
-    """Otevře exportovaný HTML soubor v systémovém prohlížeči."""
+def med_open(path_value):
     absolute = os.path.abspath(path_value)
     if os.name == "nt":
         address = "file:///" + absolute.replace("\\", "/")

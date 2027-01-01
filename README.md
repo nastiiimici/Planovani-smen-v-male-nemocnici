@@ -6,7 +6,7 @@
 - **Škola:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Kontakt:** GitHub [nastiiimici](https://github.com/nastiiimici)
 - **Repozitář:** <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici>
-- **Rok:** 2026–2027, verze 2.4
+- **Rok:** 2026–2027, verze 2.5
 - **Jazyk:** Python 3.8 nebo novější, pouze standardní knihovna (žádné knihovny třetích stran)
 
 Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
@@ -109,16 +109,25 @@ Během generování (běží skutečné paralelní pracovní procesy) lze psát 
 ```text
 main.py                  vstupní bod aplikace
 src/
-  app.py                 interaktivní menu, krátké příkazy, ovládání generování
+  app.py                 hlavní třída App, spuštění a menu projektu
+  menu_base.py           společné vstupy a pomocné metody menu
+  menu_doctors.py        menu lékařů
+  menu_availability.py   menu dostupnosti a volna
+  menu_rules_a.py        menu pravidel (obsazení, počty, série)
+  menu_rules_b.py        menu vztahů, kvalifikací a preferencí
+  menu_schedules_a.py    menu rozpisů, generování a export
+  menu_schedules_b.py    ruční úprava rozpisu
   project.py             lékaři, dostupnost, pravidla, rozpisy, ukládání do JSON
   validation.py          detailní kontrola rozpisu a diagnostika chybějících směn
   schedule_export.py     HTML (tisk/PDF), CSV, kalendáře .ics
-  configuration.py       interní datový model Configuration a parser pro testy
+  configuration.py       datový model Config a parser pro testy
   solver.py              backtracking, pravidla, rozdělení hledání na úkoly
   worker.py              pracovní proces (multiprocessing.Process)
   controller.py          řízení běhu, fronty, časovač, logy, výsledky
-  log_manager.py         zápis logů a hledání nedokončených běhů
-  output.py              pomocné výstupy a generování .ics
+  controller_status.py   zobrazení stavu běhu
+  run_messages.py        zpracování zpráv od pracovních procesů
+  log_manager.py         zápis logů
+  output.py              generování .ics
 data/                    sem se ukládají tvoje projekty (data/*.json; výchozí data/project.json)
 test/                    automatické testy (unittest); test/data = fixtures jen pro testy
 doc/documentation.md     podrobná dokumentace projektu
