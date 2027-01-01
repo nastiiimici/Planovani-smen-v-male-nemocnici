@@ -1,6 +1,6 @@
 import os
 from datetime import datetime, timedelta
-from .configuration import DAY, med_mkdir
+from .configuration import DAY, med_mkdir, med_file
 def med_html(value):
     text = str(value)
     text = text.replace("&", "&amp;")
@@ -18,15 +18,6 @@ def _ics_text_value(text):
     text = text.replace(";", "\\;").replace(",", "\\,")
     text = text.replace("\r\n", "\\n").replace("\n", "\\n").replace("\r", "\\n")
     return text
-def _safe_name(text):
-    characters = []
-    for character in text:
-        if character in '\\/:*?"<>|' or character.isspace():
-            characters.append("_")
-        else:
-            characters.append(character)
-    name = "".join(characters).strip(".")
-    return name or "lekar"
 def _ics_event(config, shift_index, doctor, first_name, number, run_id, dtstamp):
     day = shift_index // 2
     shift = shift_index % 2
@@ -51,7 +42,7 @@ def _ics_event(config, shift_index, doctor, first_name, number, run_id, dtstamp)
         "DESCRIPTION:%s" % _ics_text_value(description),
         "END:VEVENT",
     ]
-def med_calendar(config, schedule, directory, number=1, run_id=""):
+def med_calendar(config, schedule, directory, number=1, run_id="", prefix=""):
     med_mkdir(directory)
     dtstamp = datetime.now().strftime("%Y%m%dT%H%M%SZ")
     created = []
@@ -68,7 +59,8 @@ def med_calendar(config, schedule, directory, number=1, run_id=""):
             if doctor in schedule[index]:
                 lines.extend(_ics_event(config, index, doctor, first_name, number, run_id, dtstamp))
         lines.append("END:VCALENDAR")
-        path_value = os.path.join(directory, _safe_name(first_name) + ".ics")
+        file_base = first_name if not prefix else prefix + "_" + first_name
+        path_value = os.path.join(directory, med_file(file_base, "lekar") + ".ics")
         with open(path_value, "w", encoding="utf-8", newline="") as file_name:
             file_name.write("\r\n".join(lines) + "\r\n")
         created.append(path_value)

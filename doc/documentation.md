@@ -16,7 +16,7 @@
 
 Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, které části kódu jsou dílem AI a které odpovídají úrovni a schopnostem autorky, je v kapitole 6.2. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a informace o AI jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit.
 
-> **Poznámka:** Data se do aplikace nezadávají přes konzolové menu, ale zapisují se do **JSON souboru** (výchozí `data/projekt.json`, ukázka `vzor.json`). Program JSON načte a zkontroluje, paralelně vygeneruje rozpis, vypíše ho a uloží HTML přehled (tisk/PDF), případně i kalendáře `.ics`. Ruční úprava rozpisu není součástí této zjednodušené verze.
+> **Poznámka:** Data se do aplikace nezadávají přes konzolové menu, ale zapisují se do **JSON souboru** (výchozí `data/muj_projekt.json`, ukázka `ukazka_projektu.json`). Program JSON načte a zkontroluje, paralelně vygeneruje rozpis, vypíše ho a uloží HTML přehled (tisk/PDF), případně i kalendáře `.ics`, a vždy také zálohu vstupního JSONu do nové složky v `vystupy/`. Ruční úprava rozpisu není součástí této zjednodušené verze.
 
 ---
 
@@ -74,7 +74,7 @@ Aplikace:
 
 | ID | Požadavek | Jak je splněn |
 |---|---|---|
-| FR1 | Vstup dat ze souboru JSON | `main.py` načte `data/projekt.json` nebo cestu z příkazové řádky přes `src/input_loader.py`; žádné konzolové menu. |
+| FR1 | Vstup dat ze souboru JSON | `main.py` načte `data/muj_projekt.json` nebo cestu z příkazové řádky přes `src/input_loader.py`; žádné konzolové menu. |
 | FR2 | Kontrola dat | `med_load_input` ověří strukturu, povinná pole, typy, data, ID lékařů, telefon, e-mail, kvalifikace, úvazky, dostupnost, volna i všechna pravidla. |
 | FR3 | Lékaři | JSON `doktori` obsahuje jméno, příjmení, volitelně telefon/e-mail/kvalifikace, minimum a maximum hodin týdně, dostupnost a volna. |
 | FR4 | Dostupnost po dnech | `dostupnost.denni` a `nocni` jsou seznamy dnů 0–6 (0 = pondělí); volna jsou období od–do s typem směny. |
@@ -86,7 +86,7 @@ Aplikace:
 | FR10 | Statická kontrola | Před spuštěním se ověří splnitelnost minim podle dostupnosti a rozpor minima a maxima (`_count_reason`, `_limit_reason`). |
 | FR11 | Diagnostika | Při neexistenci rozpisu `med_diagnose` vypíše konkrétní dny, směny, chybějící lékaře a důvody. |
 | FR12 | Výpis výsledku | Konzole vypíše tabulku po dnech, stav, skóre preferencí, počet hodin po týdnech a upozornění. |
-| FR13 | Export HTML/PDF a `.ics` | `vystup.ics` = `false` → jen HTML s tlačítkem „Vytisknout / uložit jako PDF“; `true` → HTML + `calendar/*.ics`. HTML se po exportu automaticky otevře v prohlížeči (`vystup.otevrit_html`). |
+| FR13 | Export HTML/PDF, `.ics` a záloha JSONu | `vystup.ics` = `false` → jen HTML s tlačítkem „Vytisknout / uložit jako PDF“; `true` → HTML + `.ics` kalendáře. Vždy se uloží i kopie vstupního JSONu. Vše do nové složky `vystupy/<nazev>_<od>_<do>/` s názvy odvozenými od projektu a období. HTML se automaticky otevře v prohlížeči (`vystup.otevrit_html`). |
 | FR14 | Více projektů | Každý JSON soubor je samostatný projekt; lze předat cestu jako argument `main.py`. |
 | FR15 | Logování | `logs/run-…/main.log` a `worker-N.log`, každý zápis se ihned `flush()`uje. |
 | FR16 | Testy bez zásahu do dat | Testy používají dočasné složky a model `Project`; `data/` nemění. |
@@ -128,7 +128,7 @@ flowchart LR
 
 | Případ užití | Hlavní scénář | Chybový / alternativní scénář |
 |---|---|---|
-| Připravit projekt | Uživatel upraví `data/projekt.json` nebo jiný JSON podle `vzor.json`. | Chybějící/neplatné pole → česká chyba s cestou v JSONu. |
+| Připravit projekt | Uživatel upraví `data/muj_projekt.json` nebo jiný JSON podle `ukazka_projektu.json`. | Chybějící/neplatné pole → česká chyba s cestou v JSONu. |
 | Vygenerovat rozpis | `python3 main.py [soubor.json]` → načtení → kontrola → paralelní hledání → výpis → export. | Žádní lékaři, neplatné úvazky, rozpor pravidel → chyba nebo diagnostika. |
 | Ovládat generování | Během běhu `s`, `p`, `o`, `r`, `x`, `k`. | `x` výpočet přeruší, `k` ukončí celou aplikaci. |
 | Export | HTML vždy; `.ics` podle `vystup.ics`. | Chyba zápisu → hláška `CHYBA: …`. |
@@ -187,8 +187,8 @@ flowchart TB
         WN["Pracovník N<br/>src/worker.py"]
     end
     subgraph FILES["Soubory"]
-        JSON["vstupní JSON<br/>data/projekt.json / vzor.json"]
-        OUT["outputs/schedule-1/<br/>overview.html + calendar/*.ics"]
+        JSON["vstupní JSON<br/>data/muj_projekt.json / ukazka_projektu.json"]
+        OUT["vystupy/&lt;nazev&gt;_&lt;od&gt;_&lt;do&gt;/<br/>JSON + HTML + *.ics"]
         LOGS["logs/run-…/"]
     end
     JSON --> LDR --> PROJ --> M
@@ -219,10 +219,10 @@ flowchart TB
 | `src/controller_status.py` | Textový stav běhu a tabulka pracovních procesů. | `StatusMixin`, `dem_status`, `dem_workers` |
 | `src/run_messages.py` | Zpracování zpráv od pracovních procesů. | `MessageMixin` |
 | `src/log_manager.py` | Zápis událostí do logu (`open`, `write`, `flush`, `close`). | `Log` |
-| `src/output.py` | HTML escapování, formát času, generování `.ics` kalendářů (RFC 5545). | `med_html`, `med_time`, `med_calendar` |
-| `src/schedule_export.py` | Textová tabulka, počet hodin, HTML s tiskem/PDF, `.ics`, export a otevření HTML. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html` |
+| `src/output.py` | HTML escapování, formát času, generování `.ics` kalendářů (RFC 5545) s názvem podle projektu a období. | `med_html`, `med_time`, `med_calendar` |
+| `src/schedule_export.py` | Textová tabulka, počet hodin, HTML s tiskem/PDF, `.ics`, výstupy a záloha JSONu do `vystupy/`. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html`, `med_run_name` |
 | `test/` | Automatické testy (unittest), scénáře v `test/helpers.py`. | viz kapitola 10 |
-| `vzor.json` | Ukázkový vstupní JSON. | – |
+| `ukazka_projektu.json` | Ukázkový vstupní JSON. | – |
 | `data/` | Uživatelské JSON projekty (ignorované Gitem). | – |
 | `bin/` | Spouštěcí skripty bez IDE. | `run.bat`, `run.sh`, `test.bat`, `test.sh` |
 
@@ -244,11 +244,8 @@ classDiagram
         +preferences: list
         +processes: int
         +schedules: list
-        +add_doctor(...)
-        +set_availability(id, day, night)
-        +add_day_off(id, od, do, smena)
-        +set_min_hours(id, min_hours)
-        +set_max_hours(id, max_hours)
+        +selected_doctors(ids)
+        +required_for(date, shift)
         +build_config(...)
         +build_attempts(...)
         +add_result(...)
@@ -300,7 +297,6 @@ classDiagram
     }
     class Controller {
         +logs_dir: str
-        +outputs_dir: str
         +state: str
         +run: Run
         +prepare_run(config)
@@ -352,7 +348,7 @@ classDiagram
 
 - **Hlavní log** `logs/run-<ID>/main.log`: `START`, `BEZ_RESENI`, `ROZDELENI`, `SPUSTENI`, `ULOHA_HOTOVA`, `LIMIT_DOSAZEN`, `TIMEOUT`, `PAUZA`, `POKRACUJ`, `CHYBA`, `KONEC`.
 - **Log pracovníka** `worker-N.log`: události jednoho procesu.
-- Projekt se neukládá zpět do JSONu; vstupní JSON je jen ke čtení a výsledek se zapisuje do `outputs/`.
+- Projekt se neukládá zpět do vstupního JSONu; vstupní JSON je jen ke čtení. Výsledek a jeho záloha se zapisují do nové složky v `vystupy/`.
 
 ---
 
@@ -398,7 +394,7 @@ sequenceDiagram
     W-->>C: dávky řešení
     alt nalezeno řešení
         M->>M: add_result(...) + výpis tabulky
-        M->>E: med_export(project, schedule, outputs_dir, with_calendars)
+        M->>E: med_export(project, schedule, vystupy, with_calendars, source_path)
         E-->>U: HTML (+ .ics), automatické otevření HTML
     else žádné řešení
         M->>M: med_reason / med_diagnose
@@ -421,12 +417,12 @@ Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideál
 
 ## 4.4 Typické situace
 
-- **Start:** `python3 main.py vzor.json` nebo `python3 main.py` s `data/projekt.json`.
+- **Start:** `python3 main.py ukazka_projektu.json` nebo `python3 main.py` s `data/muj_projekt.json`.
 - **Načtení dat:** JSON se zkontroluje; při chybě se vypíše `CHYBA: Chyba v JSONu – …`.
 - **Úvazky:** minima a maxima lékařů platí pro plné 7denní týdny; příklad 4 lékaři s minimem 24 h, maxima 24/48/36/bez maxima, 14 směn v týdnu → 24/48/36/60 h.
 - **Málo směn:** když je v týdnu méně směn než součet minim, použije se spravedlivé rozdělení bez minim s červeným upozorněním.
 - **Žádné řešení:** aplikace vypíše důvod (např. rozpor minima a maxima nebo chybějící lékaře v konkrétní den) a skončí kódem 1.
-- **Export:** `outputs/schedule-1/overview.html` vždy; při `vystup.ics: true` i `calendar/*.ics`.
+- **Export a záloha:** nová složka `vystupy/<nazev>_<od>_<do>/` obsahuje zálohu JSONu, HTML a při `vystup.ics: true` i `.ics` kalendáře s názvem odvozeným od projektu a období.
 
 ---
 
@@ -454,7 +450,7 @@ Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideál
 ## 5.2 Vstupní a výstupní formáty
 
 - **Vstup:** JSON soubor (UTF-8), struktura popsaná v kapitole 7.
-- **Výstup:** textová tabulka v konzoli, `overview.html` (UTF-8, inline CSS, tiskové tlačítko) a volitelně `calendar/<Jmeno>_<Prijmeni>.ics` (RFC 5545, CRLF).
+- **Výstup:** textová tabulka v konzoli a složka `vystupy/<nazev>_<od>_<do>/` s HTML (UTF-8, inline CSS, tiskové tlačítko), zálohou JSONu a volitelně `.ics` kalendáři (RFC 5545, CRLF).
 - **Logy:** textové soubory v `logs/run-…/`.
 
 ## 5.3 Interní komunikace
@@ -479,7 +475,7 @@ Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jed
 | 8. Dědičnost, Interface | mixiny `Controller(MessageMixin, StatusMixin)` | `controller.py`, `run_messages.py`, `controller_status.py` |
 | 9. Coroutine, Generator | generátory `yield`, `med_combinations` | `solver.py` |
 | 10. Lambda | `map(str, ...)` | `project.py` |
-| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 85 testů | `test/` |
+| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 83 testů | `test/` |
 | 12. Parallel programming | `multiprocessing.Process`, `Queue`, `Event`, `Value`, `threading.Thread`, `queue.Queue` | `controller.py`, `worker.py`, `main.py` |
 | 13. Práce se soubory | `with open(...)`, `json`, `os.path`, `os.mkdir`, `shutil.rmtree` | `input_loader.py`, `schedule_export.py`, `log_manager.py` |
 
@@ -494,8 +490,8 @@ Aplikace nepoužívá databázi, server ani síť. Vše běží lokálně na jed
 - **Autorství a AI:** Projekt zpracovala Anastasiia Liashenko jako školní práci s využitím AI. AI byla použita jako nástroj; nejde o převzatý kód třetí strany. Autorka nese za kód odpovědnost a musí být schopna každou část vysvětlit. Přesné rozdělení je v kapitole 6.2.
 - **Převzatý kód:** projekt neobsahuje kód třetích stran ani knihovny třetích stran. Myšlenka `multiprocessing` vychází ze školního tématu 12.
 - **Licence standardní knihovny:** standardní knihovna Pythonu je pod licencí PSF; Python není součástí odevzdávaného projektu.
-- **Osobní údaje:** aplikace ukládá jen to, co uživatel zadá do JSONu (jméno, příjmení, volitelně telefon, e-mail, kvalifikace). Data se nikam neodesílají; HTML se ukládá lokálně do `outputs/`.
-- **Ochrana souborů:** aplikace zapisuje jen do `logs/` a `outputs/` v rámci projektu.
+- **Osobní údaje:** aplikace ukládá jen to, co uživatel zadá do JSONu (jméno, příjmení, volitelně telefon, e-mail, kvalifikace). Data se nikam neodesílají; HTML se ukládá lokálně do `vystupy/`.
+- **Ochrana souborů:** aplikace zapisuje jen do `logs/` a `vystupy/` v rámci projektu.
 - **Odpovědnost:** program je školní ukázka plánování; pravidla jsou modelová a nemusejí odpovídat skutečným předpisům.
 
 ## 6.2 Přesné rozdělení: co je dílem AI a co odpovídá schopnostem autorky
@@ -512,26 +508,26 @@ Celý výsledný kód prošel AI: AI pomáhala s návrhem architektury, psala a 
 | `src/run_messages.py` | `MessageMixin` | Protokol zpráv mezi procesy, kumulativní počítání řešení, reakce na chyby. |
 | `src/controller_status.py` | `StatusMixin`, `med_text`, `med_max_text`, `med_mode_text`, `med_store_text` | Formátování průběžného stavu běhu. |
 | `src/validation.py` | `med_check_teams`, `med_diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel a diagnostika chybějících směn. |
-| `src/schedule_export.py` | `_html_page`, `med_write_html`, `_calendar_config`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, tabulka hodin, orchestrace exportu. |
-| `src/output.py` | `med_calendar`, `_ics_event`, `_ics_text_value`, `_safe_name`, `med_day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování, CRLF, `UID`, plovoucí časy. |
-| `src/input_loader.py` | celý soubor (`med_load_input`, `med_load_input_file`, `_load_doctor`, `_load_rules` a pomocné validace) | Důkladná validace struktury JSONu, převod na model a české chybové hlášky s cestou k poli. |
+| `src/schedule_export.py` | `_html_page`, `med_write_html`, `_calendar_config`, `med_run_name`, `_unique_directory`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, tabulka hodin, názvy složek a souborů podle projektu a období, záloha JSONu a orchestrace exportu. |
+| `src/output.py` | `med_calendar`, `_ics_event`, `_ics_text_value`, `med_day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování, CRLF, `UID`, plovoucí časy, názvy souborů s prefixem projektu a období. |
+| `src/input_loader.py` | celý soubor (`med_load_input`, `med_load_input_file`, `_load_doctor`, `_load_rules` a pomocné validace) | Důkladná validace struktury JSONu, převod na model a české chybové hlášky s cestou k poli; kontrola unikátních jmen. |
 | `src/project.py` | `Project.build_config` (převod na pravidla hledače), `med_week_bounds` (water-filling), `Project.build_attempts` (plán záložních pokusů), `_ids_to_indexes`, `_indexes_to_ids`, `med_check` | Mapování pravidel, výpočet spravedlivých mezí a plánování pokusů je složitější logika. |
-| `main.py` | `generate_schedule` (řízení pokusů, timeouty, ukládání výsledku), `wait_run` (ovládání během generování), `export_schedule` | Orchestrace paralelního běhu, časové limity a interaktivní příkazy. |
+| `main.py` | `generate_schedule` (řízení pokusů, timeouty, ukládání výsledku), `wait_run` (ovládání během generování), `export_schedule` (výstup + záloha JSONu) | Orchestrace paralelního běhu, časové limity a interaktivní příkazy. |
 | `test/helpers.py`, `test/test_solver.py`, `test/test_parallel.py`, `test/test_validation.py`, `test/test_workload.py`, `test/test_input.py` | scénáře VO1, VT2, VU3, O4V, R5X, testy enginu, validace, úvazků a validace JSONu | Testovací scénáře a testy složité logiky byly sestaveny s AI. |
 
 ### B. Části na úrovni učiva Moodle, které autorka zvládá vysvětlit a mohla by napsat sama
 
 | Soubor | Konkrétní části | Co to vyžaduje za znalosti |
 |---|---|---|
-| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `_validate_names`, `_check_hours_pair`, `add_doctor`, `set_availability`, `set_shift`, `add_day_off`, `set_min_hours`, `set_max_hours`, `doctor_workload_text`, `required_for`, `week_shift_total`, `add_schedule`, `add_result`, `med_date`, `med_period`, `med_days`, `med_to_date`, `med_day_names`, `med_range`, `med_qual`, `med_quals`, `med_numbers`, `med_phone`, `med_email`, `med_min_hours`, `med_max_hours` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, validace s `raise ValueError`. |
-| `src/configuration.py` | `med_strip`, `med_mkdir`, `med_doctors`, slovník `DIACRITICS` | Cykly, slovník, řetězce, rekurze při vytváření složky. |
+| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `doctor_workload_text`, `selected_doctors`, `required_for`, `week_shift_total`, `add_schedule`, `add_result`, `med_date`, `med_period`, `med_days`, `med_to_date`, `med_range`, `med_qual`, `med_quals`, `med_phone`, `med_email`, `med_min_hours`, `med_max_hours` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, validace s `raise ValueError`. |
+| `src/configuration.py` | `med_strip`, `med_file`, `med_mkdir`, `med_doctors`, slovník `DIACRITICS` | Cykly, slovník, řetězce, bezpečné názvy souborů, rekurze při vytváření složky. |
 | `src/log_manager.py` | `Log` (`__init__`, `write_entry`, `close`) | Otevření souboru, zápis řádku, `flush()`, zavření. |
 | `src/schedule_export.py` | `med_table`, `med_hours`, `_export_doctor`, `_date_value`, `_cell_values` (textová tabulka a počty hodin) | Seznamy, cykly, zarovnávání řetězců, podmínky, počítání hodin (směny × 12 h). |
 | `src/output.py` | `med_html`, `med_time` | Řetězcové metody `replace`, formátování času. |
 | `main.py` | `main`, `run_project`, `_input_thread`, `_normalize_key`, `generation_info` (jednoduchá obsluha vstupu a výpisu) | Smyčka programu, `try/except`, práce se soubory, `sys.argv`, základní vlákno. |
 | `test/` | `test_project.py` (validace vstupů, pomocné funkce, model), `test_output.py`, `test_schedule_export.py` | `unittest.TestCase`, `assertEqual`, `assertRaises`, příprava dočasné složky. |
 
-**Zvlášť ke kalendáři `.ics`:** generování kalendářů v `src/output.py` (`med_calendar`, `_ics_event`, `_ics_text_value`, `_safe_name`, `med_day_date`) je dílem AI. Ruční zápis RFC 5545 včetně escapování, CRLF, `UID` a plovoucího času není součástí učiva Moodle. Autorka rozumí tomu, že výsledkem je textový soubor `BEGIN:VCALENDAR` … `BEGIN:VEVENT` … `END:VCALENDAR`, který lze importovat do kalendáře, ale kód samotný byl vytvořen AI.
+**Zvlášť ke kalendáři `.ics`:** generování kalendářů v `src/output.py` (`med_calendar`, `_ics_event`, `_ics_text_value`, `med_day_date`) je dílem AI. Ruční zápis RFC 5545 včetně escapování, CRLF, `UID` a plovoucího času není součástí učiva Moodle. Autorka rozumí tomu, že výsledkem je textový soubor `BEGIN:VCALENDAR` … `BEGIN:VEVENT` … `END:VCALENDAR`, který lze importovat do kalendáře, ale kód samotný byl vytvořen AI.
 
 **Doporučení k obhajobě:** u částí z tabulky A je správné říci, že vznikly s AI a autorka jim rozumí na úrovni „co to dělá a proč“; u částí z tabulky B může autorka vysvětlit každý řádek a případně je předvést i bez AI. Dokumentace ani kód netvrdí, že konkrétní soubor napsala autorka zcela sama.
 
@@ -541,7 +537,7 @@ Celý výsledný kód prošel AI: AI pomáhala s návrhem architektury, psala a 
 
 ## 7.1 Obecně
 
-Konfigurace je **JSON soubor** (UTF-8). Výchozí cesta je `data/projekt.json`; jiný soubor lze předat argumentem `python3 main.py cesta.json`. Ukázka je v `vzor.json`. JSON se při běhu nemění.
+Konfigurace je **JSON soubor** (UTF-8). Výchozí cesta je `data/muj_projekt.json`; jiný soubor lze předat argumentem `python3 main.py cesta.json`. Ukázka je v `ukazka_projektu.json`. JSON se při běhu nemění.
 
 Obecná pravidla:
 
@@ -612,7 +608,7 @@ Pro každý plný týden se spočítá celkový počet směn `S` a cílové meze
 
 ## 7.6 Ukázka vstupního JSONu
 
-Kompletní ukázka je v souboru `vzor.json` v kořeni projektu. Začátek:
+Kompletní ukázka je v souboru `ukazka_projektu.json` v kořeni projektu. Začátek:
 
 ```json
 {
@@ -673,18 +669,18 @@ Kompletní ukázka je v souboru `vzor.json` v kořeni projektu. Začátek:
 
 ## 8.3 První kroky
 
-1. Zkopíruj `vzor.json` do `data/projekt.json` (nebo uprav `vzor.json`).
+1. Uprav `data/muj_projekt.json` (nebo zkopíruj `ukazka_projektu.json` jako `data/muj_projekt.json`).
 2. V JSONu nastav období, lékaře, dostupnost, úvazky, obsazení a pravidla.
-3. Spusť `python3 main.py` (výchozí `data/projekt.json`) nebo `python3 main.py vzor.json`.
-4. Zkontroluj výpis v konzoli a otevřený HTML v prohlížeči; soubory jsou v `outputs/schedule-1/`.
+3. Spusť `python3 main.py` (výchozí `data/muj_projekt.json`) nebo `python3 main.py ukazka_projektu.json`.
+4. Zkontroluj výpis v konzoli a otevřený HTML v prohlížeči; soubory jsou v nové složce `vystupy/<nazev>_<od>_<do>/`.
 5. Při chybě v JSONu oprav pole uvedené v hlášce a spusť znovu.
 
 ## 8.4 Přehled příkazů
 
 | Kde | Příkaz | Význam |
 |---|---|---|
-| Příkazová řádka | `python3 main.py` | načte výchozí `data/projekt.json` |
-| Příkazová řádka | `python3 main.py vzor.json` | načte zadaný soubor |
+| Příkazová řádka | `python3 main.py` | načte výchozí `data/muj_projekt.json` |
+| Příkazová řádka | `python3 main.py ukazka_projektu.json` | načte zadaný soubor |
 | Během generování | `s` | stav výpočtu a tabulka procesů |
 | Během generování | `p` | pauza |
 | Během generování | `o` | pokračuj |
@@ -694,10 +690,28 @@ Kompletní ukázka je v souboru `vzor.json` v kořeni projektu. Začátek:
 
 ## 8.5 Výstupy a PDF
 
-`outputs/schedule-1/` obsahuje:
+Každé spuštění vytvoří **novou složku** v `vystupy/`. Název složky i souborů vychází z názvu projektu a období:
 
-- `overview.html` – hlavička (projekt, období, čas, skóre, stav), tabulka po dnech (u jmen lékařů telefon a e-mail), tabulka **Počet hodin** (minimum/maximum každého lékaře, 1. týden, …, zbylé dny, denní/noční celkem, celkem; pod minimem / nad maximem červeně), přehled lékařů se samostatnými sloupci Telefon a E-mail, tlačítko **Vytisknout / uložit jako PDF**, upozornění.
-- `calendar/<Jmeno>_<Prijmeni>.ics` – jen při `vystup.ics: true`; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
+```text
+vystupy/
+  Moje_nemocnice_2027-01-04_2027-01-10/
+    Moje_nemocnice_2027-01-04_2027-01-10.json
+    Moje_nemocnice_2027-01-04_2027-01-10.html
+    Moje_nemocnice_2027-01-04_2027-01-10_Jan_Zabal.ics
+    ...
+```
+
+Pravidla názvů (`med_file`, `med_run_name`):
+
+- mezery se nahradí `_`, diakritika se převede na ASCII (`Novák` → `Novak`),
+- období má tvar `RRRR-MM-DD_RRRR-MM-DD` (začátek_konec),
+- když stejná složka už existuje, použije se `..._2`, `..._3` atd.; starší výstupy se nikdy nepřepíšou.
+
+Obsah složky:
+
+- `<nazev>_<od>_<do>.json` – přesná kopie vstupního JSONu, ze kterého byl rozpis vygenerován (záloha pro pozdější dohledání i opakované spuštění).
+- `<nazev>_<od>_<do>.html` – hlavička (projekt, období, čas, skóre, stav), tabulka po dnech (u jmen lékařů telefon a e-mail), tabulka **Počet hodin** (minimum/maximum každého lékaře, 1. týden, …, zbylé dny, denní/noční celkem, celkem; pod minimem / nad maximem červeně), přehled lékařů se samostatnými sloupci Telefon a E-mail, tlačítko **Vytisknout / uložit jako PDF**, upozornění.
+- `<nazev>_<od>_<do>_<Jmeno>_<Prijmeni>.ics` – jen při `vystup.ics: true`; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
 
 CSV se neexportuje. **PDF:** HTML se otevře v prohlížeči, klikni na „Vytisknout / uložit jako PDF“ a zvol Uložit jako PDF.
 
@@ -719,7 +733,7 @@ Aplikace používá české texty. Chyby v JSONu a za běhu se vypisují jako `C
 
 | Situace | Chování aplikace | Řešení |
 |---|---|---|
-| Chybějící soubor | `CHYBA: Soubor projektu '…' neexistuje. Vytvoř ho podle vzoru vzor.json…` | Zkopírovat `vzor.json` nebo zadat správnou cestu. |
+| Chybějící soubor | `CHYBA: Soubor projektu '…' neexistuje. Vytvoř ho podle vzoru ukazka_projektu.json…` | Zkopírovat `ukazka_projektu.json` nebo zadat správnou cestu. |
 | Poškozený JSON | `CHYBA: Soubor projektu '…' se nepodařilo načíst: …` | Opravit syntaxi JSONu (čárky, uvozovky, závorky). |
 | Neznámý klíč | `Chyba v JSONu – …: neznámý klíč '…'` | Opravit překlep v názvu klíče. |
 | Chybějící povinné pole | `chybí '…'` / `chybí část 'obdobi'` | Doplnit pole podle kapitoly 7. |
@@ -736,7 +750,7 @@ Aplikace používá české texty. Chyby v JSONu a za běhu se vypisují jako `C
 | Týdenní minimum nelze vůbec splnit | `Lékař Jan Zabal může v 5. týdnu (od 01.02.2027) odpracovat nejvýše 1 směnu, ale pravidlo vyžaduje alespoň 2 (denní směny).` | Upravit pravidlo, minimum lékaře, dostupnost nebo zvolit delší období. |
 | Žádný úplný rozpis | `Žádný úplný rozpis se nepodařilo najít ani se spravedlivým rozdělením.` + důvod nebo diagnostika konkrétních dnů/směn | Upravit dostupnost, pravidla, úvazky nebo přidat lékaře. |
 | Časový limit pokusu | `Časový limit pro tento způsob rozdělení vypršel – zkouším další možnost…` | Zkusit znovu nebo upravit pravidla. |
-| Chyba zápisu exportu | `CHYBA: …` (`OSError`) | Zkontrolovat práva a složku `outputs/`. |
+| Chyba zápisu exportu | `CHYBA: …` (`OSError`) | Zkontrolovat práva a složku `vystupy/`. |
 
 ---
 
@@ -745,7 +759,7 @@ Aplikace používá české texty. Chyby v JSONu a za běhu se vypisují jako `C
 ## 10.1 Způsob ověření
 
 - Automatické testy `unittest` v `test/`.
-- Živé spuštění `main.py` na `vzor.json` a na datech z původního projektu převedených do nového JSONu.
+- Živé spuštění `main.py` na `ukazka_projektu.json` a na datech z původního projektu převedených do nového JSONu, včetně zálohy JSONu a pojmenovaných výstupů.
 - Ruční zkušební protokol na školním PC bez IDE.
 
 ## 10.2 Automatické testy
@@ -761,19 +775,19 @@ python -m unittest discover -s test -t . -v
 | Soubor | Co ověřuje |
 |---|---|
 | `test/helpers.py` | Dočasná složka, čekání na doběhnutí běhu, scénáře VO1, VT2, VU3, O4V, R5X přes `Project`. |
-| `test/test_input.py` | Načtení a mapování JSONu, výchozí hodnoty, výběr lékařů, přes 30 chybových případů JSONu, chybějící/poškozený soubor, platnost `vzor.json` a živý průběh `main.run_project` (HTML + `.ics`, neexistence řešení, chybný JSON, použití příkazové řádky). |
+| `test/test_input.py` | Načtení a mapování JSONu, výchozí hodnoty, výběr lékařů, přes 30 chybových případů JSONu, chybějící/poškozený soubor, platnost `ukazka_projektu.json`, bezpečné názvy souborů (`med_file`) a živý průběh `main.run_project` (HTML + `.ics`, záloha JSONu, názvy výstupů, neexistence řešení, chybný JSON, použití příkazové řádky). |
 | `test/test_project.py` | Pomocné funkce, lékaři, dostupnost a volna, převod na `Config`, výběr podmnožiny, generování a validace, diagnostika. |
 | `test/test_workload.py` | Týdenní úvazky: `med_week_bounds` (individuální minima, maxima), validace min/max, spravedlivé generování, fallback při málo směnách, nulová minima, příliš malý součet maxim, úvazek jen pro plné týdny, statický důvod pro nesplnitelné minimum a rozpor min/max, rychlé hledání pro 7 lékařů. |
 | `test/test_validation.py` | Detailní validátor: chybějící/přebývající/duplicitní lékař, `max_denne`, zákaz dne, kvalifikace, dvojice, společník, počty, série, diagnostika. |
-| `test/test_schedule_export.py` | Textová tabulka, výpočet hodin, HTML s tlačítkem PDF a tabulkou po týdnech, export jen HTML, `.ics` (UID, CRLF, názvy), escapování, žádné CSV. |
+| `test/test_schedule_export.py` | Textová tabulka, výpočet hodin, HTML s tlačítkem PDF a tabulkou po týdnech, export jen HTML, `.ics` (UID, CRLF, názvy s projektem a obdobím), escapování, záloha JSONu, suffix `_2` při opakování, žádné CSV. |
 | `test/test_solver.py` | Hledač na scénářích VO1, R5X, VU3, O4V, VT2, dělení úloh, validace pravidel, preference, bez duplicit. |
 | `test/test_output.py` | Formát času a generování `.ics` kalendářů. |
 | `test/test_parallel.py` | Skutečné procesy: VO1, R5X, VU3, O4V, TIMEOUT, pauza/pokračování/restart, VT2 přesný počet 4 066 278, logy. |
 
 **Výsledek posledního spuštění (autorčin Mac):**
 
-- Python 3.13: `Ran 85 tests ... OK`, přibližně 13 s.
-- Python 3.14.7 ve `.venv` PyCharmu: `Ran 85 tests ... OK`, přibližně 16–17 s.
+- Python 3.13: `Ran 83 tests ... OK`, přibližně 13 s.
+- Python 3.14.7 ve `.venv` PyCharmu: `Ran 83 tests ... OK`, přibližně 16–17 s.
 
 ## 10.3 Scénáře ze zadání
 
@@ -787,17 +801,17 @@ python -m unittest discover -s test -t . -v
 
 ## 10.4 Ověření aplikace
 
-- **`vzor.json`:** 3 lékaři, 7 dní, 14 směn → nalezen platný rozpis (4/5/5 směn, tj. 48/60/60 h), HTML i `.ics` se vytvoří.
+- **`ukazka_projektu.json`:** 3 lékaři, 7 dní, 14 směn → nalezen platný rozpis (4/5/5 směn, tj. 48/60/60 h), HTML i `.ics` se vytvoří; výstup je v `vystupy/Moje_nemocnice_2027-01-04_2027-01-10/` se zálohou JSONu.
 - **Převedená data z původního projektu:** 7 lékařů, obsazení 2+1, minima 24 h, maxima 24/48/60 h, pravidlo Edik max. 2 směny týdně → aplikace okamžitě pozná rozpor fair minima 3 směny vs. maximum 2 směny, zkusí záložní pokusy a najde rozpis s upozorněním; export HTML + 7× `.ics` funguje.
 - **Chybný JSON:** vypíše `CHYBA: Chyba v JSONu – …` a skončí kódem 1.
 - **Bez řešení:** vypíše důvod a seznam chybějících směn, rozpis nevytvoří.
 
 ## 10.5 Ruční zkušební protokol
 
-1. Spustit `bin\run.bat` (nebo `python3 main.py vzor.json`).
+1. Spustit `bin\run.bat` (nebo `python3 main.py ukazka_projektu.json`).
 2. Ověřit výpis období, lékařů, obsazení, úvazků a průběh generování.
-3. Ověřit `outputs/schedule-1/overview.html` a otevření v prohlížeči; vyzkoušet tlačítko „Vytisknout / uložit jako PDF“.
-4. V `vzor.json` přepnout `"ics": true`, spustit znovu a ověřit `calendar/*.ics`.
+3. Ověřit novou složku v `vystupy/Moje_nemocnice_2027-01-04_2027-01-10/` – HTML, zálohu JSONu a otevření HTML v prohlížeči; vyzkoušet tlačítko „Vytisknout / uložit jako PDF“.
+4. V `ukazka_projektu.json` přepnout `"ics": true`, spustit znovu a ověřit `.ics` soubory s názvem projektu a období (a novou složku `..._2`).
 5. Upravit JSON (např. neplatné datum, `maximum_hodin_tydne` menší než minimum, neznámý klíč) a ověřit českou chybu.
 6. Nastavit lékaři malé maximum (`24`) a obsazení 2+1 s jedním lékařem → ověřit hlášku o součtu maxim.
 7. Během delšího běhu vyzkoušet `s`, `p`, `o`, `r`, `x`.
@@ -822,7 +836,7 @@ python -m unittest discover -s test -t . -v
 5. **Ruční úprava není součástí této zjednodušené verze:** rozpis se po vygenerování jen vypíše a exportuje; změny se dělají úpravou JSONu a novým spuštěním.
 6. **Pevný katalog kvalifikací:** 10 položek v `QUALIFICATION_CATALOG`; novou kvalifikaci lze přidat jen do katalogu v kódu.
 7. **Kontakty jsou nepovinné:** telefon a e-mail se validují jen když jsou v JSONu vyplněné.
-8. **Jeden rozpis na běh:** aplikace pokaždé vytvoří `outputs/schedule-1/` a starou složku přepíše.
+8. **Jeden rozpis na běh, ale nic se nepřepisuje:** aplikace pokaždé vytvoří novou složku v `vystupy/` pojmenovanou `<nazev>_<od>_<do>` (při kolizi `_2`, `_3`). Uvnitř je záloha vstupního JSONu, HTML a případné `.ics` kalendáře se stejným základem názvu.
 9. **Časové limity pokusů:** první pokus 3 s, záložní 8 s aktivního času; záložní rozpis může být méně spravedlivý.
 10. **Bez databáze a sítě:** vše je lokální.
 11. **Windows nebyl při vývoji fyzicky k dispozici:** ověřeno na macOS (Python 3.13 a 3.14.7); `bin\run.bat` je připraven pro Windows.
@@ -847,7 +861,7 @@ python -m unittest discover -s test -t . -v
 | Popis běhu, sekvenční diagramy | Kapitola 4 |
 | Rozhraní, protokoly, závislosti, knihovny | Kapitola 5 |
 | Právní a licenční aspekty, AI vs. autorka | Kapitola 6 |
-| Konfigurace, formáty, JSON schéma | Kapitola 7 + `vzor.json` |
+| Konfigurace, formáty, JSON schéma | Kapitola 7 + `ukazka_projektu.json` |
 | Instalace, spuštění, návod | Kapitola 8 + README |
 | Chybové stavy | Kapitola 9 |
 | Ověření, testování, výsledky | Kapitola 10 + `test/` |

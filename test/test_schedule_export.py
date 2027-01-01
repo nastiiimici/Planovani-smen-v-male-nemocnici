@@ -1,10 +1,10 @@
 import os
 import unittest
 from datetime import date
-from test.helpers import create_temp_dir, remove_temp_dir
-from src.configuration import med_mkdir
+from test.helpers import create_temp_dir, remove_temp_dir, add_test_doctor
 from src.project import Project
 from src.schedule_export import med_table, med_hours, med_write_html, med_export
+BASE_NAME = "Nemocnice_U_Sv_Anny_2026-01-05_2026-01-06"
 def hours_map(project, schedule):
     return {
         doctor.name: (weeks, rest_hours, day_hours, night_hours, total_hours)
@@ -13,9 +13,9 @@ def hours_map(project, schedule):
 class TestExportSchedule(unittest.TestCase):
     def setUp(self):
         self.p = Project("Nemocnice U Sv. Anny")
-        self.a = self.p.add_doctor("Adam", "Novák", "+420 777 123 456", "adam@email.cz", "1")
-        self.b = self.p.add_doctor("Barbora", "Svobodová", "777 123 456", "barbora@email.cz", [])
-        self.c = self.p.add_doctor("Cyril", "Dvořák", "601 222 333", "cyril@email.cz", ["1"])
+        self.a = add_test_doctor(self.p, "Adam", "Novák", "+420 777 123 456", "adam@email.cz", ["chirurgie"])
+        self.b = add_test_doctor(self.p, "Barbora", "Svobodová", "777 123 456", "barbora@email.cz", [])
+        self.c = add_test_doctor(self.p, "Cyril", "Dvořák", "601 222 333", "cyril@email.cz", ["chirurgie"])
         self.start = date(2026, 1, 5)
         ids = [self.a.id, self.b.id, self.c.id]
         self.schedule = self.p.add_schedule(
@@ -52,8 +52,8 @@ class TestExportSchedule(unittest.TestCase):
     def test_week_hours_and_remainder(self):
         p = Project("Nemocnice")
         p.after_night = False
-        a = p.add_doctor("Adam", "Novák", "777 123 456", "adam@email.cz")
-        b = p.add_doctor("Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
+        a = add_test_doctor(p, "Adam", "Novák", "777 123 456", "adam@email.cz")
+        b = add_test_doctor(p, "Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
         teams = []
         for day in range(10):
             if day < 7:
@@ -87,7 +87,8 @@ class TestExportSchedule(unittest.TestCase):
         self.addCleanup(remove_temp_dir, tmp)
         directory = os.path.join(tmp, "vystup")
         result_value = med_export(self.p, self.schedule, directory)
-        self.assertEqual(result_value["directory"], os.path.join(directory, "schedule-1"))
+        self.assertEqual(result_value["directory"], os.path.join(directory, BASE_NAME))
+        self.assertEqual(result_value["html"], os.path.join(directory, BASE_NAME, BASE_NAME + ".html"))
         self.assertTrue(os.path.isfile(result_value["html"]))
         self.assertFalse(os.path.exists(os.path.join(result_value["directory"], "schedule.csv")))
         self.assertEqual(len(result_value["calendars"]), 3)
@@ -121,9 +122,9 @@ class TestExportSchedule(unittest.TestCase):
     def test_html_weekly_hours_and_warnings(self):
         p = Project("Nemocnice")
         p.after_night = False
-        a = p.add_doctor("Adam", "Novák", "777 123 456", "adam@email.cz", max_hours=24)
-        b = p.add_doctor("Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
-        c = p.add_doctor("Cyril", "Dvořák", "601 222 333", "cyril@email.cz")
+        a = add_test_doctor(p, "Adam", "Novák", "777 123 456", "adam@email.cz", max_hours=24)
+        b = add_test_doctor(p, "Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
+        c = add_test_doctor(p, "Cyril", "Dvořák", "601 222 333", "cyril@email.cz")
         teams = []
         for day in range(7):
             teams.append([a.id])
@@ -158,24 +159,26 @@ class TestExportSchedule(unittest.TestCase):
         result_value = med_export(self.p, self.schedule, tmp, with_calendars=False)
         self.assertTrue(os.path.isfile(result_value["html"]))
         self.assertEqual(result_value["calendars"], [])
-        self.assertFalse(os.path.exists(os.path.join(result_value["directory"], "calendar")))
-        self.assertFalse(os.path.exists(os.path.join(result_value["directory"], "schedule.csv")))
+        self.assertEqual(os.listdir(result_value["directory"]), [BASE_NAME + ".html"])
     def test_calendar_ics(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         result_value = med_export(self.p, self.schedule, tmp)
         name_list = sorted(os.path.basename(c) for c in result_value["calendars"])
-        self.assertEqual(name_list, ["Adam_Novák.ics", "Barbora_Svobodová.ics", "Cyril_Dvořák.ics"])
+        self.assertEqual(name_list, [
+            BASE_NAME + "_Adam_Novak.ics",
+            BASE_NAME + "_Barbora_Svobodova.ics",
+            BASE_NAME + "_Cyril_Dvorak.ics",
+        ])
         all_uids = set()
-        for doctor, first_name in enumerate(self.p.doctors):
-            path_value = os.path.join(tmp, "schedule-1", "calendar", first_name.name.replace(" ", "_") + ".ics")
+        for doctor, path_value in zip(self.p.doctors, result_value["calendars"]):
             with open(path_value, "rb") as f:
                 content = f.read()
             self.assertIn(b"\r\n", content)
             text = content.decode("utf-8")
             self.assertTrue(text.startswith("BEGIN:VCALENDAR\r\n"))
-            self.assertIn("X-WR-CALNAME:Služby – " + first_name.name, text)
-            expected = sum(1 for team in self.schedule.teams if first_name.id in team)
+            self.assertIn("X-WR-CALNAME:Služby – " + doctor.name, text)
+            expected = sum(1 for team in self.schedule.teams if doctor.id in team)
             self.assertEqual(text.count("BEGIN:VEVENT"), expected)
             self.assertEqual(text.count("END:VEVENT"), expected)
             for line in text.split("\r\n"):
@@ -185,8 +188,8 @@ class TestExportSchedule(unittest.TestCase):
         self.assertEqual(len(all_uids), 4)
     def test_html_missing_and_escaping(self):
         p = Project("Nemocnice <Test> & syn")
-        a = p.add_doctor("Adam", "<Novák>", "777 123 456", "adam&syn@email.cz")
-        b = p.add_doctor("Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
+        a = add_test_doctor(p, "Adam", "<Novák>", "777 123 456", "adam&syn@email.cz")
+        b = add_test_doctor(p, "Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
         schedule = p.add_schedule(date(2026, 1, 5), 1, [a.id, b.id], [[a.id], []])
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
@@ -203,15 +206,24 @@ class TestExportSchedule(unittest.TestCase):
                       "<td>12 h</td><td>12 h</td><td>0 h</td><td><strong>12 h</strong></td></tr>", text)
         self.assertIn("<tr><td>Barbora Svobodová</td><td>24 h</td><td>bez maxima</td>"
                       "<td>0 h</td><td>0 h</td><td>0 h</td><td><strong>0 h</strong></td></tr>", text)
-    def test_export_keeps_existing_folder(self):
+    def test_duplicate_run_creates_suffix_and_json_backup(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        directory = os.path.join(tmp, "outputs")
-        med_mkdir(os.path.join(directory, "schedule-1", "old"))
-        with open(os.path.join(directory, "schedule-1", "old", "file.txt"), "w") as f:
-            f.write("x")
-        result_value = med_export(self.p, self.schedule, directory)
-        self.assertFalse(os.path.exists(os.path.join(directory, "schedule-1", "old")))
-        self.assertTrue(os.path.isfile(result_value["html"]))
+        source = os.path.join(tmp, "muj_projekt.json")
+        with open(source, "w", encoding="utf-8") as f:
+            f.write('{"nazev": "test"}\n')
+        outputs = os.path.join(tmp, "vystupy")
+        first = med_export(self.p, self.schedule, outputs, with_calendars=False, source_path=source)
+        second = med_export(self.p, self.schedule, outputs, with_calendars=False, source_path=source)
+        self.assertEqual(os.path.basename(first["directory"]), BASE_NAME)
+        self.assertEqual(os.path.basename(second["directory"]), BASE_NAME + "_2")
+        self.assertEqual(os.path.basename(first["json"]), BASE_NAME + ".json")
+        self.assertEqual(os.path.basename(second["json"]), BASE_NAME + "_2.json")
+        self.assertEqual(os.path.basename(first["html"]), BASE_NAME + ".html")
+        self.assertEqual(os.path.basename(second["html"]), BASE_NAME + "_2.html")
+        with open(first["json"], encoding="utf-8") as f:
+            self.assertEqual(f.read(), '{"nazev": "test"}\n')
+        self.assertTrue(os.path.isfile(os.path.join(first["directory"], BASE_NAME + ".html")))
+        self.assertTrue(os.path.isfile(os.path.join(second["directory"], BASE_NAME + "_2.html")))
 if __name__ == "__main__":
     unittest.main()

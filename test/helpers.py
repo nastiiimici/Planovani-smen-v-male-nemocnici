@@ -21,16 +21,45 @@ def remove_temp_dir(path_value):
 if PROJECT_DIR not in sys.path:
     sys.path.insert(0, PROJECT_DIR)
 from src.configuration import DAY, NIGHT
-from src.project import Project
+from src.project import Project, Doctor
 from src.solver import med_candidates, med_check
 DEFAULT_START = date(2026, 1, 5)
+def add_test_doctor(project, first_name, last_name="Test", phone="", email="",
+                    qualifications=None, availability=None, days_off=None,
+                    max_hours=None, min_hours=24):
+    doctor_id_value = max([doctor.id for doctor in project.doctors], default=0) + 1
+    doctor = Doctor(
+        doctor_id_value, first_name, last_name, phone, email,
+        qualifications=qualifications or [], availability=availability,
+        days_off=days_off, max_hours=max_hours, min_hours=min_hours,
+    )
+    project.doctors.append(doctor)
+    return doctor
+def set_availability(project, doctor_id_value, day_shift, night_shift):
+    doctor = project.find_doctor(doctor_id_value)
+    if doctor is None:
+        raise ValueError("Lékař s číslem %s neexistuje." % doctor_id_value)
+    day_shift = set(day_shift)
+    night_shift = set(night_shift)
+    if not day_shift and not night_shift:
+        raise ValueError("Musíš vybrat alespoň jeden den alespoň pro denní nebo noční směnu.")
+    doctor.availability = [day_shift, night_shift]
+    return doctor
+def add_test_day_off(project, doctor_id_value, date_from, date_to, shift=None):
+    doctor = project.find_doctor(doctor_id_value)
+    if doctor is None:
+        raise ValueError("Lékař s číslem %s neexistuje." % doctor_id_value)
+    if date_to < date_from:
+        raise ValueError("Konec volna je před začátkem.")
+    doctor.days_off.append({"od": date_from, "do": date_to, "smena": shift})
+    return doctor
 def make_project(names, quals=None, after_night=False, max_per_day=1,
                  day_weekday=1, day_weekend=1, night_weekday=1, night_weekend=1, min_hours=0):
     project = Project("Testovaci nemocnice")
     for index, name in enumerate(names, start=1):
         qualifications = (quals or {}).get(name, [])
-        project.add_doctor(
-            name, "Test", "+420 777 123 45%d" % index,
+        add_test_doctor(
+            project, name, "Test", "+420 777 123 45%d" % index,
             "%s@test.cz" % name.lower(), qualifications, min_hours=min_hours,
         )
     project.after_night = after_night
@@ -106,14 +135,14 @@ def o4v_config(processes=4, mode=("LIMIT", 1), max_store=None):
     project = make_project(
         names, day_weekday=3, day_weekend=2, night_weekday=2, night_weekend=2,
     )
-    project.add_day_off(
-        doctor_id(project, "Adam"),
+    add_test_day_off(
+        project, doctor_id(project, "Adam"),
         DEFAULT_START + timedelta(days=7), DEFAULT_START + timedelta(days=13),
     )
     set_unavailable(project, "Barbora", [0])
-    project.add_day_off(doctor_id(project, "Barbora"), date(2026, 1, 26), date(2026, 1, 26))
-    project.add_day_off(
-        doctor_id(project, "Cyril"), DEFAULT_START, DEFAULT_START + timedelta(days=13), NIGHT,
+    add_test_day_off(project, doctor_id(project, "Barbora"), date(2026, 1, 26), date(2026, 1, 26))
+    add_test_day_off(
+        project, doctor_id(project, "Cyril"), DEFAULT_START, DEFAULT_START + timedelta(days=13), NIGHT,
     )
     add_count(project, "David", "max", 8, area="celkem")
     project.pairs.append({

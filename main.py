@@ -183,10 +183,15 @@ def generate_schedule(project, settings, controller, input_queue):
         for problem in schedule.problems:
             print("  - " + problem)
     return schedule
-def export_schedule(project, schedule, settings, outputs_dir):
-    result = med_export(project, schedule, outputs_dir, with_calendars=settings["ics"])
-    print("\nExport rozpisu uložen do složky: %s" % result["directory"])
+def export_schedule(project, schedule, settings, outputs_dir, source_path=None):
+    result = med_export(
+        project, schedule, outputs_dir,
+        with_calendars=settings["ics"], source_path=source_path,
+    )
+    print("\nVýstup a záloha uloženy do složky: %s" % result["directory"])
     print("HTML přehled: %s" % result["html"])
+    if result["json"]:
+        print("Záloha JSONu: %s" % result["json"])
     if result["calendars"]:
         print("Kalendáře .ics (%d):" % len(result["calendars"]))
         for path_value in result["calendars"]:
@@ -208,17 +213,17 @@ def run_project(path_value, logs_dir=None, outputs_dir=None, input_queue=None):
     if logs_dir is None:
         logs_dir = os.path.join(PROJECT_ROOT, "logs")
     if outputs_dir is None:
-        outputs_dir = os.path.join(PROJECT_ROOT, "outputs")
+        outputs_dir = os.path.join(PROJECT_ROOT, "vystupy")
     if input_queue is None:
         input_queue = queue.Queue()
         thread = threading.Thread(target=_input_thread, args=(input_queue,), daemon=True)
         thread.start()
-    controller = Controller(logs_dir=logs_dir, outputs_dir=outputs_dir)
+    controller = Controller(logs_dir=logs_dir)
     try:
         schedule = generate_schedule(project, settings, controller, input_queue)
         if schedule is None:
             return 1
-        export_schedule(project, schedule, settings, outputs_dir)
+        export_schedule(project, schedule, settings, outputs_dir, path_value)
         return 0
     except (ValueError, OSError) as error:
         print("CHYBA: %s" % error)
@@ -234,7 +239,7 @@ def main(argv=None):
     if argv:
         path_value = argv[0]
     else:
-        path_value = os.path.join(PROJECT_ROOT, "data", "projekt.json")
+        path_value = os.path.join(PROJECT_ROOT, "data", "muj_projekt.json")
     return run_project(path_value)
 if __name__ == "__main__":
     raise SystemExit(main())

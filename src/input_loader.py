@@ -1,5 +1,5 @@
 import json
-from .configuration import DAY, NIGHT
+from .configuration import DAY, NIGHT, med_strip
 from .project import (
     Project, Doctor, med_to_date, med_phone, med_email, med_quals,
     med_min_hours, med_max_hours, med_range, med_qual,
@@ -82,10 +82,11 @@ def _load_doctor(project, data, index, used_ids):
     if "prijmeni" not in data:
         _fail(label, "chybí 'prijmeni'.")
     last_name = _string(data["prijmeni"], label + ".prijmeni")
-    try:
-        first_name, last_name = project._validate_names(first_name, last_name, excluded_id=doctor_id)
-    except ValueError as error:
-        _fail(label, str(error))
+    new_name = med_strip(("%s %s" % (first_name, last_name)).strip()).lower()
+    for doctor in project.doctors:
+        if med_strip(doctor.name).lower() == new_name:
+            _fail(label, "lékař '%s %s' už v projektu je. Použij jiné jméno." % (
+                first_name, last_name))
     phone_value = data.get("telefon", "")
     if phone_value is None:
         phone_value = ""
@@ -157,8 +158,6 @@ def _load_doctor(project, data, index, used_ids):
         max_hours=max_hours, min_hours=min_hours,
     )
     project.doctors.append(doctor)
-    if doctor_id >= project.next_doctor_id:
-        project.next_doctor_id = doctor_id + 1
     return doctor
 def _load_rules(project, data, doctor_ids):
     rules = _object(data, "pravidla")
@@ -332,7 +331,7 @@ def med_load_input_file(path_value):
             data = json.load(file_name)
     except FileNotFoundError:
         raise ValueError(
-            "Soubor projektu '%s' neexistuje. Vytvoř ho podle vzoru vzor.json nebo návodu v README." % path_value)
+            "Soubor projektu '%s' neexistuje. Vytvoř ho podle vzoru ukazka_projektu.json nebo návodu v README." % path_value)
     except (OSError, json.JSONDecodeError) as error:
         raise ValueError("Soubor projektu '%s' se nepodařilo načíst: %s" % (path_value, error))
     return med_load_input(data)

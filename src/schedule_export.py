@@ -2,7 +2,7 @@ import os
 import shutil
 import webbrowser
 from datetime import datetime, timedelta
-from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFT_HOURS, med_mkdir
+from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFT_HOURS, med_mkdir, med_file
 from .output import med_calendar, med_html
 def _export_doctor(project, doctor_id):
     doctor = project.find_doctor(doctor_id)
@@ -257,24 +257,43 @@ def _calendar_config(project, schedule):
     for team in schedule.teams:
         teams.append(tuple(index_by_id[i] for i in team if i in index_by_id))
     return k, tuple(teams)
-def med_export(project, schedule, outputs_dir, with_calendars=True):
+def med_run_name(project, schedule):
+    end = schedule.start + timedelta(days=schedule.day_count - 1)
+    return "%s_%s_%s" % (
+        med_file(project.name, "projekt"),
+        schedule.start.strftime("%Y-%m-%d"),
+        end.strftime("%Y-%m-%d"),
+    )
+def _unique_directory(outputs_dir, base_name):
     med_mkdir(outputs_dir)
-    directory = os.path.join(outputs_dir, "schedule-%d" % schedule.id)
-    if os.path.isdir(directory):
-        shutil.rmtree(directory)
+    name = base_name
+    number = 2
+    while os.path.exists(os.path.join(outputs_dir, name)):
+        name = "%s_%d" % (base_name, number)
+        number += 1
+    directory = os.path.join(outputs_dir, name)
     med_mkdir(directory)
-    html_path = os.path.join(directory, "overview.html")
+    return name, directory
+def med_export(project, schedule, outputs_dir, with_calendars=True, source_path=None):
+    name, directory = _unique_directory(outputs_dir, med_run_name(project, schedule))
+    html_path = os.path.join(directory, name + ".html")
     med_write_html(html_path, project, schedule)
+    json_path = None
+    if source_path:
+        json_path = os.path.join(directory, name + ".json")
+        shutil.copy2(source_path, json_path)
     calendars = []
     if with_calendars and project.doctors:
-        cal_dir = os.path.join(directory, "calendar")
         k, teams = _calendar_config(project, schedule)
         calendars = med_calendar(
-            k, teams, cal_dir, number=schedule.id, run_id="project-schedule-%d" % schedule.id
+            k, teams, directory, number=schedule.id,
+            run_id="project-schedule-%d" % schedule.id, prefix=name,
         )
     return {
         "directory": directory,
+        "name": name,
         "html": html_path,
+        "json": json_path,
         "calendars": calendars,
     }
 def med_open(path_value):

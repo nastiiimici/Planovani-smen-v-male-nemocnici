@@ -9,7 +9,7 @@ from src.solver import med_check
 from src.controller import Controller
 class TestParallel(unittest.TestCase):
     def create_controller(self, tmp):
-        return Controller(logs_dir=os.path.join(tmp, "logs"), outputs_dir=os.path.join(tmp, "outputs"))
+        return Controller(logs_dir=os.path.join(tmp, "logs"))
     def test_vo1(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)

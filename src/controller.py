@@ -82,9 +82,8 @@ class Run:
 from .run_messages import MessageMixin
 from .controller_status import StatusMixin, med_text, med_max_text, med_mode_text
 class Controller(MessageMixin, StatusMixin):
-    def __init__(self, logs_dir=None, outputs_dir=None):
+    def __init__(self, logs_dir=None):
         self.logs_dir = logs_dir if logs_dir is not None else os.path.join(PROJECT_ROOT, "logs")
-        self.outputs_dir = outputs_dir if outputs_dir is not None else os.path.join(PROJECT_ROOT, "outputs")
         self.config = None
         self.settings = Settings()
         self.state = "BEZ_KONFIGURACE"

@@ -39,6 +39,19 @@ def med_strip(text):
     for character in str(text).lower():
         result.append(DIACRITICS.get(character, character))
     return "".join(result)
+def med_file(text, default_value="projekt"):
+    characters = []
+    for character in str(text).strip():
+        lower = med_strip(character)
+        if lower.isalnum() or character == "-":
+            characters.append(character if character.isascii() and character.isalnum() else lower)
+        else:
+            characters.append("_")
+    name = "".join(characters)
+    while "__" in name:
+        name = name.replace("__", "_")
+    name = name.strip("_")
+    return name or default_value
 def med_mkdir(path_value):
     if not path_value or os.path.isdir(path_value):
         return

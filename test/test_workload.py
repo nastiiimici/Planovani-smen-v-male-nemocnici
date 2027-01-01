@@ -1,5 +1,6 @@
 import unittest
 from datetime import date
+from test.helpers import add_test_doctor, set_availability
 from src.project import Project, med_min_hours, med_max_hours, med_week_bounds
 from src.solver import med_candidates, med_find_all, med_reason, med_tasks
 class TestWorkloadHelpers(unittest.TestCase):
@@ -29,36 +30,9 @@ class TestWorkloadHelpers(unittest.TestCase):
         for bad_value in (0, -12, 13, 180, "abc", True):
             with self.assertRaises(ValueError):
                 med_max_hours(bad_value)
-    def test_min_max_validation_on_project(self):
-        p = Project("Test")
-        a = p.add_doctor("Adam", "A", "777 111 111", "a@x.cz")
-        self.assertEqual(a.min_hours, 24)
-        self.assertIsNone(a.max_hours)
-        with self.assertRaises(ValueError):
-            p.set_max_hours(a.id, 12)
-        p.set_max_hours(a.id, 48)
-        self.assertEqual(a.max_hours, 48)
-        with self.assertRaises(ValueError):
-            p.set_min_hours(a.id, 60)
-        p.set_min_hours(a.id, 36)
-        self.assertEqual(a.min_hours, 36)
-        with self.assertRaises(ValueError):
-            p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=12)
-        with self.assertRaises(ValueError):
-            p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=24, min_hours=36)
-        b = p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=36)
-        self.assertEqual(b.min_hours, 24)
-        self.assertEqual(b.max_hours, 36)
-        with self.assertRaises(ValueError):
-            p.set_min_hours(b.id, 48)
-        p.set_min_hours(a.id, 0)
-        p.set_max_hours(a.id, None)
-        self.assertIsNone(a.max_hours)
-        with self.assertRaises(ValueError):
-            p.set_max_hours(999, 48)
     def test_static_reason_min_max_conflict(self):
         p = Project("Test")
-        a = p.add_doctor("Adam", "X", "777 111 111", "adam@x.cz")
+        a = add_test_doctor(p, "Adam", "X", "777 111 111", "adam@x.cz")
         p.after_night = False
         p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
         p.shift_counts.append({
@@ -82,7 +56,7 @@ class TestWorkloadHelpers(unittest.TestCase):
         med_candidates(attempts[3][0])
         self.assertNotIn("musí v 1. týdnu", med_reason(attempts[3][0]))
         p2 = Project("Test2")
-        b = p2.add_doctor("Barbora", "Y", "777 111 112", "b@x.cz", min_hours=24)
+        b = add_test_doctor(p2, "Barbora", "Y", "777 111 112", "b@x.cz", min_hours=24)
         p2.after_night = False
         p2.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
         p2.shift_counts.append({
@@ -106,8 +80,8 @@ class TestWorkloadGeneration(unittest.TestCase):
         for index, name in enumerate(names):
             max_value = max_hours.get(name) if max_hours else None
             minimum = min_hours.get(name, 24) if isinstance(min_hours, dict) else min_hours
-            doctors.append(p.add_doctor(
-                name, "X", "777 111 11%d" % index, name.lower() + "@x.cz",
+            doctors.append(add_test_doctor(
+                p, name, "X", "777 111 11%d" % index, name.lower() + "@x.cz",
                 max_hours=max_value, min_hours=minimum))
         return p, doctors
     def counts(self, config, schedule):
@@ -147,7 +121,7 @@ class TestWorkloadGeneration(unittest.TestCase):
     def test_relaxed_fair_when_rules_prevent_ideal_bounds(self):
         p, doctors = self.make_project(["Adam", "Barbora"], max_per_day=2)
         a, b = doctors
-        p.set_availability(b.id, {0, 1}, {0, 1})
+        set_availability(p, b.id, {0, 1}, {0, 1})
         ids = [a.id, b.id]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertIsNone(attempts[0][1])
@@ -227,7 +201,7 @@ class TestWorkloadGeneration(unittest.TestCase):
         p, doctors = self.make_project(["Adam", "Barbora"], min_hours=0)
         p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
         a, b = doctors
-        p.set_availability(a.id, {0, 2}, {0, 2})
+        set_availability(p, a.id, {0, 2}, {0, 2})
         p.shift_counts.append({
             "doktor": a.id, "druh": "min", "cislo": 2, "oblast": "tyden", "typ": "DENNI",
         })
@@ -244,9 +218,9 @@ class TestWorkloadGeneration(unittest.TestCase):
         names = ["Adam", "Barbora", "Cyril", "David", "Eva", "Filip", "Gabriela"]
         p, doctors = self.make_project(names, after_night=True, min_hours=24)
         p.staffing = {"DENNI": {"vsedni": 2, "vikend": 2}, "NOCNI": {"vsedni": 1, "vikend": 1}}
-        p.set_availability(doctors[0].id, {0, 2, 4}, {5, 6})
-        p.set_availability(doctors[1].id, {1, 2, 3}, {1, 4, 6})
-        p.set_availability(doctors[2].id, {0, 5}, {0, 2, 5})
+        set_availability(p, doctors[0].id, {0, 2, 4}, {5, 6})
+        set_availability(p, doctors[1].id, {1, 2, 3}, {1, 4, 6})
+        set_availability(p, doctors[2].id, {0, 5}, {0, 2, 5})
         ids = [d.id for d in doctors]
         attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
         self.assertIsNone(attempts[0][1])

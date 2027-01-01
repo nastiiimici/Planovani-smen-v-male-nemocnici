@@ -7,8 +7,10 @@ import unittest
 from datetime import date
 from test.helpers import PROJECT_DIR, create_temp_dir, remove_temp_dir
 import main
+from src.configuration import med_file
 from src.input_loader import med_load_input, med_load_input_file
 from src.project import Project
+RUN_BASE = "Nemocnice_Test_2026-01-05_2026-01-11"
 def base_input():
     return {
         "nazev": "Nemocnice Test",
@@ -183,13 +185,17 @@ class TestInputLoader(unittest.TestCase):
             with self.subTest(label=label):
                 with self.assertRaises(ValueError):
                     med_load_input(data)
-    def test_vzor_file_is_valid(self):
-        project, settings = med_load_input_file(os.path.join(PROJECT_DIR, "vzor.json"))
+    def test_ukazka_file_is_valid_and_safe_names(self):
+        project, settings = med_load_input_file(os.path.join(PROJECT_DIR, "ukazka_projektu.json"))
         self.assertEqual(len(project.doctors), 3)
         self.assertEqual(settings["day_count"], 7)
         self.assertEqual(settings["selected_ids"], [1, 2, 3])
         self.assertEqual(project.shift_counts[0]["cislo"], 4)
         self.assertEqual(project.requirements[0]["kvalifikace"], "chirurgie")
+        self.assertEqual(med_file("Moje nemocnice"), "Moje_nemocnice")
+        self.assertEqual(med_file("Novák"), "Novak")
+        self.assertEqual(med_file("Nemocnice U Sv. Anny"), "Nemocnice_U_Sv_Anny")
+        self.assertEqual(med_file("///"), "projekt")
     def test_missing_or_broken_file(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
@@ -229,14 +235,21 @@ class TestMainFlow(unittest.TestCase):
         self.write_input(data)
         code = main.run_project(self.path, self.logs_dir, self.outputs_dir, queue.Queue())
         self.assertEqual(code, 0)
-        directory = os.path.join(self.outputs_dir, "schedule-1")
-        self.assertTrue(os.path.isfile(os.path.join(directory, "overview.html")))
-        self.assertEqual(len(os.listdir(os.path.join(directory, "calendar"))), 2)
+        directory = os.path.join(self.outputs_dir, RUN_BASE)
+        html_path = os.path.join(directory, RUN_BASE + ".html")
+        json_path = os.path.join(directory, RUN_BASE + ".json")
+        self.assertTrue(os.path.isfile(html_path))
+        self.assertTrue(os.path.isfile(json_path))
+        self.assertTrue(os.path.isfile(os.path.join(directory, RUN_BASE + "_Adam_Novak.ics")))
+        self.assertTrue(os.path.isfile(os.path.join(directory, RUN_BASE + "_Barbora_Svobodova.ics")))
+        self.assertEqual(len(os.listdir(directory)), 4)
+        with open(json_path, encoding="utf-8") as file_name:
+            self.assertEqual(json.load(file_name), data)
         text = "\n".join(self.output_lines)
-        self.assertIn("Export rozpisu uložen do složky", text)
+        self.assertIn("Výstup a záloha uloženy do složky", text)
         self.assertIn("Stav: v pořádku", text)
         self.assertIn("1. týden", text)
-        with open(os.path.join(directory, "overview.html"), encoding="utf-8") as file_name:
+        with open(html_path, encoding="utf-8") as file_name:
             html_text = file_name.read()
         self.assertIn("Adam Novák", html_text)
         self.assertIn("Barbora Svobodová", html_text)

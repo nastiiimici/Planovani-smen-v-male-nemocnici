@@ -10,6 +10,7 @@ venv/
 
 # Výstupy běhu aplikace (vytvářejí se až za běhu)
 logs/
+vystupy/
 outputs/
 test/_tmp/
 *.log
