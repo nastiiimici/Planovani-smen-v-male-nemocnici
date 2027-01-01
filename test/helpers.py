@@ -27,12 +27,11 @@ DEFAULT_START = date(2026, 1, 5)
 def make_project(names, quals=None, after_night=False, max_per_day=1,
                  day_weekday=1, day_weekend=1, night_weekday=1, night_weekend=1, min_hours=0):
     project = Project("Testovaci nemocnice")
-    project.min_hours = min_hours
     for index, name in enumerate(names, start=1):
         qualifications = (quals or {}).get(name, [])
         project.add_doctor(
             name, "Test", "+420 777 123 45%d" % index,
-            "%s@test.cz" % name.lower(), qualifications,
+            "%s@test.cz" % name.lower(), qualifications, min_hours=min_hours,
         )
     project.after_night = after_night
     project.max_per_day = max_per_day

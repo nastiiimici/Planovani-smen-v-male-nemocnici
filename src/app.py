@@ -97,15 +97,19 @@ class App(MenuBase, RuleMenu, ScheduleMenu):
 NÁPOVĚDA – jak na to
   1. L → P  Přidej lékaře: jméno, příjmení, telefon, e-mail (zvlášť, oba povinné),
             kvalifikace se vybírají jen čísly z katalogu (nepovinné) a maximum
-            hodin týdně (nepovinné – prázdné = bez maxima).
+            hodin týdně (nepovinné – prázdné = bez maxima). Minimum hodin týdně
+            má nový lékař výchozí 24 h (0 = bez minima).
+     L → U  Uprav lékaře: vyber číslo pole (1 jméno, 2 příjmení, 3 telefon,
+            4 e-mail, 5 kvalifikace, 6 minimum, 7 maximum, 8 dostupnost).
   2. D → U  Vyber dny a směny, které může lékař pracovat (čísla 1–7 = denní,
             8–14 = noční; Enter = ponechat, Z = zrušit). Nový lékař může vždy
             všechny dny – upravit to jde hned po přidání nebo tady.
      D → V  Přidej volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
   3. P → O  Nastav obsazení směn (kolik lékařů denně/nocně, všední/víkend).
-     P → Ú  Nastav minimum hodin týdně na lékaře (výchozí 24 h; 0 = bez minima).
      Ostatní pravidla (P) jsou nepovinná – výchozí je max. 1 služba na den
-     a zákaz denní služby hned po noční. Úvazek platí pro celé 7denní týdny.
+     a zákaz denní služby hned po noční. Úvazek (minimum a maximum hodin
+     týdně) se nastavuje u každého lékaře zvlášť v L → U a platí pro celé
+     7denní týdny.
   4. R → N  Vytvoř nový rozpis: vyber období (příští týden, měsíc, vlastní),
             vyber lékaře a potvrď generování. Aplikace sama najde první platný rozpis.
   5. R → V  Zobraz rozpis (včetně počtu hodin), R → U ho ručně uprav,

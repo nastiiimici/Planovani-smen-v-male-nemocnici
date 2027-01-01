@@ -94,11 +94,9 @@ class ScheduleMenu:
             self.project.max_per_day, "zákaz denní" if self.project.after_night else "bez omezení",
             self.project.processes))
         if full_weeks > 0:
-            maxima = ["%s: %s" % (d.name, d.max_hours_text) for d in selected if d.max_hours is not None]
-            print("  Úvazek (plné týdny: %d): min. %s | max. %s" % (
-                full_weeks,
-                "%d h/týden" % self.project.min_hours if self.project.min_hours else "bez minima",
-                ", ".join(maxima) if maxima else "bez omezení"))
+            print("  Úvazek (plné týdny: %d):" % full_weeks)
+            for doctor in selected:
+                print("    - %s: %s" % (doctor.name, self.project.doctor_workload_text(doctor)))
         else:
             print("  Úvazek: období nemá plný 7denní týden, týdenní min/max se nepoužije.")
         if not self.ask("Spustit generování? [A/n]: ", True):
@@ -161,8 +159,8 @@ class ScheduleMenu:
             if reason:
                 print("Důvod: %s" % reason)
             else:
-                if full_weeks > 0 and self.project.min_hours > 0:
-                    print("  - Zkontroluj úvazek (P → Ú, maxima lékařů v L → U).")
+                if full_weeks > 0:
+                    print("  - Zkontroluj úvazek lékařů (L → U, položky Minimum a Maximum).")
                 print("Kde chybí lékaři nebo co brání rozpisu:")
                 for line in med_diagnose(last_config):
                     print("  - " + line)

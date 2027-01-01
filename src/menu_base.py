@@ -2,7 +2,7 @@ import queue
 from .configuration import med_strip, DAY, NIGHT
 from .project import (
     med_to_date, med_range, QUALIFICATION_CATALOG, med_catalog, med_numbers, med_quals,
-    med_phone, med_email, med_date, med_max_hours, DAY_ABBREVIATIONS,
+    med_phone, med_email, med_date, med_min_hours, med_max_hours, DAY_ABBREVIATIONS,
 )
 def _normalize_key(text):
     return med_strip((text or "").strip()).lower()
@@ -83,6 +83,8 @@ class MenuBase:
     def parse_choice(self, text, count, default_all=True):
         return med_numbers(text, count, default_all=default_all)
     def save(self):
+        for schedule in self.project.schedules:
+            self.project.med_check(schedule)
         try:
             self.project.save(self.project_path)
             self.project_loaded = True
@@ -156,7 +158,7 @@ class MenuBase:
                 return med_quals(text)
             except ValueError as error:
                 print(error)
-    def ask_max_hours(self, prompt, current=None, allow_back=False):
+    def ask_max_hours(self, prompt, current=None, allow_back=False, min_hours=24):
         while True:
             text = self.read_line(prompt)
             if not text:
@@ -168,9 +170,9 @@ class MenuBase:
             except ValueError as error:
                 print(error)
                 continue
-            if hours is not None and self.project.min_hours > 0 and hours < self.project.min_hours:
-                print("Maximum (%d h/týden) nesmí být menší než společné minimum (%d h/týden)." % (
-                    hours, self.project.min_hours))
+            if hours is not None and min_hours > 0 and hours < min_hours:
+                print("Maximum (%d h/týden) nesmí být menší než minimum lékaře (%d h/týden)." % (
+                    hours, min_hours))
                 continue
             return hours
     def ask_int0(self, prompt, maximum):
@@ -264,7 +266,7 @@ class MenuBase:
             return
         max_hours = self.ask_max_hours(
             "Maximální počet hodin týdně (násobek 12; Enter = bez maxima; Z = zrušit): ",
-            None, allow_back=True)
+            None, allow_back=True, min_hours=24)
         if max_hours == "back":
             print("Zrušeno.")
             return
@@ -282,38 +284,108 @@ class MenuBase:
         doctor = self.pick_doctor("Kterého lékaře upravit")
         if doctor is None:
             return
-        print("Aktuální údaje:")
-        print("  Jméno a příjmení: %s" % doctor.name)
-        print("  Telefon: %s | E-mail: %s" % (doctor.phone_text, doctor.email_text))
-        print("  Kvalifikace: %s" % doctor.quals_text)
-        print("  Úvazek: %s" % self.project.doctor_workload_text(doctor))
-        print("  Dostupnost: %s" % doctor.availability_text())
-        first_name = self.read_line("Nové jméno (Enter = ponechat):")
-        last_name = self.read_line("Nové příjmení (Enter = ponechat):")
-        phone = self.ask_contact(
-            "Telefon", med_phone,
-            "Nový telefon (Enter = ponechat): ", default_value=doctor.phone)
-        email = self.ask_contact(
-            "E-mail", med_email,
-            "Nový e-mail (Enter = ponechat): ", default_value=doctor.email)
-        print("Nynější kvalifikace: %s" % doctor.quals_text)
-        qualifications = self.ask_quals(
-            "Nové kvalifikace – čísla z katalogu (Enter = ponechat, '-' = smazat): ",
-            default_value=list(doctor.qualifications))
-        max_hours = self.ask_max_hours(
-            "Nové maximum hodin týdně (násobek 12; Enter = ponechat, '-' = bez maxima): ",
-            current=doctor.max_hours)
-        self.project.update_doctor(
-            doctor.id, first_name=first_name or None, last_name=last_name or None,
-            phone=phone, email=email, qualifications=qualifications,
-        )
-        self.project.set_max_hours(doctor.id, max_hours)
-        print("Uloženo: %s | telefon: %s | e-mail: %s | kvalifikace: %s | úvazek: %s" % (
-            doctor.name, doctor.phone_text, doctor.email_text, doctor.quals_text,
-            self.project.doctor_workload_text(doctor)))
-        self.save()
-        if self.ask("Chceš upravit dny, které může pracovat? [a/N]:", False):
-            self.edit_availability(doctor)
+        while True:
+            print("\n--- ÚPRAVA LÉKAŘE: %s ---" % doctor.name)
+            print("  Jméno a příjmení: %s" % doctor.name)
+            print("  Telefon: %s | E-mail: %s" % (doctor.phone_text, doctor.email_text))
+            print("  Kvalifikace: %s" % doctor.quals_text)
+            print("  Úvazek: %s" % self.project.doctor_workload_text(doctor))
+            print("  Dostupnost: %s" % doctor.availability_text())
+            print("  [1] Jméno")
+            print("  [2] Příjmení")
+            print("  [3] Telefon")
+            print("  [4] E-mail")
+            print("  [5] Kvalifikace")
+            print("  [6] Minimum hodin týdně (nyní: %s)" % (
+                "%d h/týden" % doctor.min_hours if doctor.min_hours else "bez minima"))
+            print("  [7] Maximum hodin týdně (nyní: %s)" % doctor.max_hours_text)
+            print("  [8] Dostupnost – dny a směny")
+            print("  [Z] Zpět")
+            choice = _normalize_key(self.read_line())
+            if choice in ("z", ""):
+                return
+            if choice == "1":
+                first_name = self.read_line("Nové jméno (Enter = ponechat):")
+                if not first_name:
+                    continue
+                try:
+                    self.project.update_doctor(doctor.id, first_name=first_name)
+                except ValueError as error:
+                    print(error)
+                    continue
+                print("Uloženo: %s" % doctor.name)
+                self.save()
+            elif choice == "2":
+                last_name = self.read_line("Nové příjmení (Enter = ponechat):")
+                if not last_name:
+                    continue
+                try:
+                    self.project.update_doctor(doctor.id, last_name=last_name)
+                except ValueError as error:
+                    print(error)
+                    continue
+                print("Uloženo: %s" % doctor.name)
+                self.save()
+            elif choice == "3":
+                phone = self.ask_contact(
+                    "Telefon", med_phone,
+                    "Nový telefon (Enter = ponechat): ", default_value=doctor.phone)
+                try:
+                    self.project.update_doctor(doctor.id, phone=phone)
+                except ValueError as error:
+                    print(error)
+                    continue
+                print("Uloženo: telefon %s" % doctor.phone_text)
+                self.save()
+            elif choice == "4":
+                email = self.ask_contact(
+                    "E-mail", med_email,
+                    "Nový e-mail (Enter = ponechat): ", default_value=doctor.email)
+                try:
+                    self.project.update_doctor(doctor.id, email=email)
+                except ValueError as error:
+                    print(error)
+                    continue
+                print("Uloženo: e-mail %s" % doctor.email_text)
+                self.save()
+            elif choice == "5":
+                print("Nynější kvalifikace: %s" % doctor.quals_text)
+                qualifications = self.ask_quals(
+                    "Nové kvalifikace – čísla z katalogu (Enter = ponechat, '-' = smazat): ",
+                    default_value=list(doctor.qualifications))
+                try:
+                    self.project.update_doctor(doctor.id, qualifications=qualifications)
+                except ValueError as error:
+                    print(error)
+                    continue
+                print("Uloženo: kvalifikace %s" % doctor.quals_text)
+                self.save()
+            elif choice == "6":
+                while True:
+                    text = self.read_line(
+                        "Nové minimum hodin týdně (násobek 12; 0 = bez minima; Enter = ponechat):")
+                    if not text:
+                        break
+                    try:
+                        hours = med_min_hours(text)
+                        self.project.set_min_hours(doctor.id, hours)
+                    except ValueError as error:
+                        print(error)
+                        continue
+                    print("Minimum nastaveno: %s" % ("%d h/týden" % hours if hours else "bez minima"))
+                    self.save()
+                    break
+            elif choice == "7":
+                max_hours = self.ask_max_hours(
+                    "Nové maximum hodin týdně (násobek 12; Enter = ponechat, '-' = bez maxima): ",
+                    current=doctor.max_hours, min_hours=doctor.min_hours)
+                self.project.set_max_hours(doctor.id, max_hours)
+                print("Maximum nastaveno: %s" % doctor.max_hours_text)
+                self.save()
+            elif choice == "8":
+                self.edit_availability(doctor)
+            else:
+                print("Neznámá volba.")
     def delete_doctor(self):
         doctor = self.pick_doctor("Kterého lékaře smazat")
         if doctor is None:

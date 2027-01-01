@@ -227,38 +227,45 @@ def med_max_hours(value):
     return hours
 def med_week_bounds(total_shifts, min_shifts, caps):
     doctor_count = len(caps)
-    if doctor_count == 0 or total_shifts < doctor_count * min_shifts:
+    if isinstance(min_shifts, (list, tuple)):
+        mins = [int(value) for value in min_shifts]
+    else:
+        mins = [int(min_shifts)] * doctor_count
+    if len(mins) != doctor_count or doctor_count == 0 or total_shifts < sum(mins):
         return None
-    for cap in caps:
-        if cap is not None and cap < min_shifts:
+    for cap, minimum in zip(caps, mins):
+        if cap is not None and cap < minimum:
             return None
     if all(cap is not None for cap in caps) and sum(caps) < total_shifts:
         return None
     def lower_at(level):
         result_value = 0
-        for cap in caps:
+        for cap, minimum in zip(caps, mins):
             value = level if cap is None else min(cap, level)
-            result_value += max(min_shifts, value)
+            result_value += max(minimum, value)
         return result_value
-    level = min_shifts
+    level = 0
     while lower_at(level + 1) <= total_shifts:
         level += 1
     bounds = []
-    for cap in caps:
+    for cap, minimum in zip(caps, mins):
         if cap is not None and cap <= level:
             bounds.append((cap, cap))
+        elif minimum > level:
+            bounds.append((minimum, minimum))
         else:
             bounds.append((level, level + 1))
     return bounds
 class Doctor:
     def __init__(self, id, first_name, last_name, phone="", email="", qualifications=None,
-                 availability=None, days_off=None, max_hours=None):
+                 availability=None, days_off=None, max_hours=None, min_hours=24):
         self.id = int(id)
         self.first_name = first_name
         self.last_name = last_name
         self.phone = phone or ""
         self.email = email or ""
         self.qualifications = _safe_quals(qualifications or [])
+        self.min_hours = med_min_hours(min_hours)
         self.max_hours = med_max_hours(max_hours)
         if availability is None:
             self.availability = [set(range(7)), set(range(7))]
@@ -328,6 +335,7 @@ class Doctor:
             "telefon": self.phone,
             "email": self.email,
             "kvalifikace": list(self.qualifications),
+            "min_hodiny": self.min_hours,
             "max_hodiny": self.max_hours,
             "dostupnost": [sorted(self.availability[DAY]), sorted(self.availability[NIGHT])],
             "volna": [
@@ -336,11 +344,12 @@ class Doctor:
             ],
         }
     @classmethod
-    def from_dict(cls, data):
+    def from_dict(cls, data, default_min_hours=24):
         return cls(
             data["id"], data.get("jmeno", ""), data.get("prijmeni", ""),
             data.get("telefon", ""), data.get("email", ""), data.get("kvalifikace", []),
             data.get("dostupnost"), data.get("volna", []), data.get("max_hodiny"),
+            data.get("min_hodiny", default_min_hours),
         )
 class Schedule:
     def __init__(self, id, name, created_at, start, day_count, selected_ids, teams,
@@ -404,7 +413,6 @@ class Project:
         self.next_schedule_id = 1
         self.doctors = []
         self.max_per_day = 1
-        self.min_hours = 24
         self.after_night = True
         self.staffing = {
             "DENNI": {"vsedni": 1, "vikend": 1},
@@ -444,46 +452,42 @@ class Project:
                 raise ValueError("Lékař '%s %s' už v projektu je. Použij jiné jméno (třeba střední jméno)." % (
                     first_name, last_name))
         return first_name, last_name
-    def set_min_hours(self, value):
-        hours = med_min_hours(value)
-        if hours > 0:
-            for doctor in self.doctors:
-                if doctor.max_hours is not None and doctor.max_hours < hours:
-                    raise ValueError(
-                        "Minimum %d h/týden je větší než maximum lékaře %s (%d h/týden)." % (
-                            hours, doctor.name, doctor.max_hours))
-        self.min_hours = hours
-        return self.min_hours
-    def _check_max_hours(self, hours):
-        if hours is not None and self.min_hours > 0 and hours < self.min_hours:
+    def _check_hours_pair(self, min_hours, max_hours):
+        if max_hours is not None and min_hours > 0 and max_hours < min_hours:
             raise ValueError(
-                "Maximum lékaře (%d h/týden) je menší než společné minimum (%d h/týden)." % (
-                    hours, self.min_hours))
+                "Maximum lékaře (%d h/týden) je menší než jeho minimum (%d h/týden)." % (
+                    max_hours, min_hours))
+    def set_min_hours(self, doctor_id, min_hours):
+        doctor = self.find_doctor(doctor_id)
+        if doctor is None:
+            raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
+        hours = med_min_hours(min_hours)
+        self._check_hours_pair(hours, doctor.max_hours)
+        doctor.min_hours = hours
+        return doctor
     def set_max_hours(self, doctor_id, max_hours):
         doctor = self.find_doctor(doctor_id)
         if doctor is None:
             raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
         hours = med_max_hours(max_hours)
-        self._check_max_hours(hours)
+        self._check_hours_pair(doctor.min_hours, hours)
         doctor.max_hours = hours
         return doctor
-    def workload_text(self):
-        if self.min_hours:
-            return "min. %d h/týden" % self.min_hours
-        return "bez minima"
     def doctor_workload_text(self, doctor):
-        return "%s | max. %s" % (self.workload_text(), doctor.max_hours_text)
+        min_text = "%d h/týden" % doctor.min_hours if doctor.min_hours else "bez minima"
+        return "min. %s | max. %s" % (min_text, doctor.max_hours_text)
     def add_doctor(self, first_name, last_name, phone="", email="", qualifications=None,
-                   max_hours=None):
+                   max_hours=None, min_hours=24):
         first_name, last_name = self._validate_names(first_name, last_name)
         phone = med_phone(phone)
         email = med_email(email)
         qualifications = med_quals(qualifications) if qualifications is not None else []
+        min_value = med_min_hours(min_hours)
         hours = med_max_hours(max_hours)
-        self._check_max_hours(hours)
+        self._check_hours_pair(min_value, hours)
         doctor = Doctor(
             self.next_doctor_id, first_name, last_name, phone, email, qualifications=qualifications,
-            max_hours=hours,
+            max_hours=hours, min_hours=min_value,
         )
         self.next_doctor_id += 1
         self.doctors.append(doctor)
@@ -682,18 +686,16 @@ class Project:
             ))
         full_weeks = day_count // 7
         for doctor in selected:
-            if self.min_hours > 0 and doctor.max_hours is not None and doctor.max_hours < self.min_hours:
-                raise ValueError(
-                    "Lékař %s má maximum %d h/týden, ale minimum je %d h/týden." % (
-                        doctor.name, doctor.max_hours, self.min_hours))
+            self._check_hours_pair(doctor.min_hours, doctor.max_hours)
         if full_weeks > 0:
-            min_shifts = self.min_hours // SHIFT_HOURS
-            if include_min and min_shifts > 0:
-                for index in range(len(selected)):
-                    rules.append(Rule(
-                        "pocet", doctor=index, kind="min", number=min_shifts,
-                        area="tyden", type_value=None, full_weeks=True,
-                    ))
+            if include_min:
+                for index, doctor in enumerate(selected):
+                    min_shifts = doctor.min_hours // SHIFT_HOURS
+                    if min_shifts > 0:
+                        rules.append(Rule(
+                            "pocet", doctor=index, kind="min", number=min_shifts,
+                            area="tyden", type_value=None, full_weeks=True,
+                        ))
             if include_max:
                 for index, doctor in enumerate(selected):
                     if doctor.max_hours is not None:
@@ -720,6 +722,7 @@ class Project:
         full_weeks = day_count // 7
         if full_weeks == 0:
             return [(self.build_config(start, day_count, selected_ids, processes), None)]
+        mins = [doctor.min_hours // SHIFT_HOURS for doctor in selected]
         caps = [
             doctor.max_hours // SHIFT_HOURS if doctor.max_hours is not None else None
             for doctor in selected
@@ -727,12 +730,11 @@ class Project:
         week_shifts = self.week_shift_total(start)
         if all(cap is not None for cap in caps) and sum(caps) < week_shifts:
             return []
-        min_shifts = self.min_hours // SHIFT_HOURS
-        min_possible = week_shifts >= len(selected) * min_shifts
+        min_possible = week_shifts >= sum(mins)
         warning = "Spravedlivé rozdělení podle úvazků se nepodařilo přesně dodržet – zkontroluj tabulku Počet hodin."
         attempts = []
-        if min_shifts == 0:
-            bounds = med_week_bounds(week_shifts, 0, caps)
+        if not any(mins):
+            bounds = med_week_bounds(week_shifts, mins, caps)
             if bounds is not None:
                 attempts.append((self.build_config(
                     start, day_count, selected_ids, processes, fair_bounds=bounds), None))
@@ -740,12 +742,12 @@ class Project:
                 start, day_count, selected_ids, processes, include_min=False), warning))
             return attempts
         if min_possible:
-            bounds = med_week_bounds(week_shifts, min_shifts, caps)
+            bounds = med_week_bounds(week_shifts, mins, caps)
             if bounds is not None:
                 attempts.append((self.build_config(
                     start, day_count, selected_ids, processes, fair_bounds=bounds), None))
             attempts.append((self.build_config(start, day_count, selected_ids, processes), warning))
-        bounds_zero = med_week_bounds(week_shifts, 0, caps)
+        bounds_zero = med_week_bounds(week_shifts, [0] * len(selected), caps)
         if bounds_zero is not None:
             attempts.append((self.build_config(
                 start, day_count, selected_ids, processes, include_min=False,
@@ -819,7 +821,6 @@ class Project:
             "dalsi_id_rozpisu": self.next_schedule_id,
             "doktori": [d.to_dict() for d in self.doctors],
             "max_denne": self.max_per_day,
-            "min_hodiny": self.min_hours,
             "po_noci": self.after_night,
             "obsazeni": self.staffing,
             "pocty": self.shift_counts,
@@ -836,7 +837,11 @@ class Project:
         if not isinstance(data, dict):
             raise ValueError("Soubor projektu nemá správný formát.")
         project = cls(name=data.get("nazev", "Moje nemocnice"))
-        project.doctors = [Doctor.from_dict(d) for d in data.get("doktori", [])]
+        default_min_hours = med_min_hours(data.get("min_hodiny", 24))
+        project.doctors = [
+            Doctor.from_dict(doctor_data, default_min_hours)
+            for doctor_data in data.get("doktori", [])
+        ]
         project.next_doctor_id = max(
             int(data.get("dalsi_id_doktora", 1)),
             max((d.id for d in project.doctors), default=0) + 1,
@@ -847,7 +852,6 @@ class Project:
             max((r.id for r in project.schedules), default=0) + 1,
         )
         project.max_per_day = int(data.get("max_denne", 1))
-        project.min_hours = med_min_hours(data.get("min_hodiny", 24))
         project.after_night = bool(data.get("po_noci", True))
         staffing = data.get("obsazeni", {})
         for shift in ("DENNI", "NOCNI"):
@@ -870,6 +874,8 @@ class Project:
             project.requirements.append(requirement)
         project.preferences = list(data.get("preference", []))
         project.processes = max(1, min(128, int(data.get("procesy", project.processes))))
+        for schedule in project.schedules:
+            project.med_check(schedule)
         return project
     def save(self, path_value):
         folder = os.path.dirname(os.path.abspath(path_value))

@@ -367,6 +367,7 @@ class TestProject(unittest.TestCase):
         self.p.companions.append({"doktor": self.c.id, "spolecnici": [self.a.id, self.b.id]})
         self.p.requirements.append({"smena": "DENNI", "dny": "vsedni", "kvalifikace": "chirurgie", "minimum": 1})
         self.p.preferences.append({"doktor": self.b.id, "smena": "NOCNI", "dny": "vse"})
+        self.p.med_check(schedule)
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         path_value = os.path.join(tmp, "project.json")

@@ -1,8 +1,9 @@
+import json
 import unittest
 from datetime import date
 from test.helpers import create_temp_dir, remove_temp_dir
 from src.project import Project, med_min_hours, med_max_hours, med_week_bounds
-from src.solver import med_candidates, med_find_all, med_tasks
+from src.solver import med_candidates, med_find_all, med_reason, med_tasks
 class TestWorkloadHelpers(unittest.TestCase):
     def test_week_bounds_fair_distribution(self):
         self.assertEqual(med_week_bounds(14, 2, [2, 4, 3, None]), [(2, 2), (4, 4), (3, 3), (5, 6)])
@@ -10,6 +11,10 @@ class TestWorkloadHelpers(unittest.TestCase):
         self.assertEqual(med_week_bounds(12, 2, [2, 4, 3, None]), [(2, 2), (3, 4), (3, 3), (3, 4)])
         self.assertEqual(med_week_bounds(5, 0, [2, 4, 3, None]), [(1, 2), (1, 2), (1, 2), (1, 2)])
         self.assertEqual(med_week_bounds(12, 2, [None, None]), [(6, 7), (6, 7)])
+        self.assertEqual(med_week_bounds(10, [1, 2, 5], [None, None, None]),
+                         [(2, 3), (2, 3), (5, 5)])
+        self.assertEqual(med_week_bounds(10, [1, 2, 5], [2, None, None]),
+                         [(2, 2), (3, 4), (5, 5)])
     def test_week_bounds_impossible(self):
         self.assertIsNone(med_week_bounds(14, 2, [2, 2, 2, 2]))
         self.assertIsNone(med_week_bounds(3, 2, [None, None]))
@@ -28,30 +33,34 @@ class TestWorkloadHelpers(unittest.TestCase):
                 med_max_hours(bad_value)
     def test_min_max_validation_on_project(self):
         p = Project("Test")
-        self.assertEqual(p.min_hours, 24)
         a = p.add_doctor("Adam", "A", "777 111 111", "a@x.cz")
+        self.assertEqual(a.min_hours, 24)
         self.assertIsNone(a.max_hours)
         with self.assertRaises(ValueError):
             p.set_max_hours(a.id, 12)
         p.set_max_hours(a.id, 48)
         self.assertEqual(a.max_hours, 48)
         with self.assertRaises(ValueError):
-            p.set_min_hours(60)
-        p.set_min_hours(36)
-        self.assertEqual(p.min_hours, 36)
+            p.set_min_hours(a.id, 60)
+        p.set_min_hours(a.id, 36)
+        self.assertEqual(a.min_hours, 36)
         with self.assertRaises(ValueError):
-            p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=24)
+            p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=12)
+        with self.assertRaises(ValueError):
+            p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=24, min_hours=36)
         b = p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz", max_hours=36)
+        self.assertEqual(b.min_hours, 24)
         self.assertEqual(b.max_hours, 36)
-        p.set_min_hours(0)
+        with self.assertRaises(ValueError):
+            p.set_min_hours(b.id, 48)
+        p.set_min_hours(a.id, 0)
         p.set_max_hours(a.id, None)
         self.assertIsNone(a.max_hours)
         with self.assertRaises(ValueError):
             p.set_max_hours(999, 48)
     def test_json_roundtrip_min_max_notes(self):
         p = Project("Test")
-        p.min_hours = 36
-        a = p.add_doctor("Adam", "A", "777 111 111", "a@x.cz", max_hours=48)
+        a = p.add_doctor("Adam", "A", "777 111 111", "a@x.cz", max_hours=48, min_hours=36)
         b = p.add_doctor("Barbora", "B", "777 111 112", "b@x.cz")
         schedule = p.add_schedule(
             date(2026, 1, 5), 7, [a.id, b.id], [[] for _ in range(14)],
@@ -62,24 +71,83 @@ class TestWorkloadHelpers(unittest.TestCase):
         path_value = tmp + "/project.json"
         p.save(path_value)
         loaded = Project.load(path_value)
-        self.assertEqual(loaded.min_hours, 36)
+        self.assertEqual(loaded.doctors[0].min_hours, 36)
+        self.assertEqual(loaded.doctors[1].min_hours, 24)
         self.assertEqual(loaded.doctors[0].max_hours, 48)
         self.assertIsNone(loaded.doctors[1].max_hours)
         self.assertEqual(loaded.schedules[0].notes, ["Spravedlivé rozdělení se nepodařilo přesně dodržet."])
         self.assertIn("poznamky", loaded.schedules[0].to_dict())
-        self.assertIn("min_hodiny", loaded.to_dict())
+        self.assertIn("min_hodiny", loaded.doctors[0].to_dict())
         self.assertIn("max_hodiny", loaded.doctors[0].to_dict())
+        self.assertNotIn("min_hodiny", loaded.to_dict())
+    def test_legacy_global_min_migrates_to_doctors(self):
+        data = {
+            "nazev": "Stary projekt",
+            "min_hodiny": 36,
+            "doktori": [
+                {"id": 1, "jmeno": "Adam", "prijmeni": "A"},
+                {"id": 2, "jmeno": "Barbora", "prijmeni": "B", "min_hodiny": 12},
+            ],
+        }
+        loaded = Project.from_dict(data)
+        self.assertEqual(loaded.doctors[0].min_hours, 36)
+        self.assertEqual(loaded.doctors[1].min_hours, 12)
+        self.assertNotIn("min_hodiny", loaded.to_dict())
+        self.assertEqual(loaded.to_dict()["doktori"][0]["min_hodiny"], 36)
+        self.assertEqual(loaded.to_dict()["doktori"][1]["min_hodiny"], 12)
+    def test_static_reason_min_max_conflict(self):
+        p = Project("Test")
+        a = p.add_doctor("Adam", "X", "777 111 111", "adam@x.cz")
+        p.after_night = False
+        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        p.shift_counts.append({
+            "doktor": a.id, "druh": "max", "cislo": 1, "oblast": "tyden", "typ": "vse",
+        })
+        start = date(2026, 1, 5)
+        cfg = p.build_config(start, 7, [a.id])
+        med_candidates(cfg)
+        reason = med_reason(cfg)
+        self.assertIn("Lékař Adam X musí v 1. týdnu", reason)
+        self.assertIn("alespoň 2 směny", reason)
+        self.assertIn("nejvýše 1 směnu", reason)
+        attempts = p.build_attempts(start, 7, [a.id])
+        self.assertEqual(len(attempts), 4)
+        for config, warning in attempts[:3]:
+            med_candidates(config)
+            reason = med_reason(config)
+            self.assertIn("musí v 1. týdnu", reason)
+            self.assertIn("nejvýše 1 směnu", reason)
+            self.assertEqual(med_find_all(config, limit=1), [])
+        med_candidates(attempts[3][0])
+        self.assertNotIn("musí v 1. týdnu", med_reason(attempts[3][0]))
+        p2 = Project("Test2")
+        b = p2.add_doctor("Barbora", "Y", "777 111 112", "b@x.cz", min_hours=24)
+        p2.after_night = False
+        p2.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        p2.shift_counts.append({
+            "doktor": b.id, "druh": "min", "cislo": 3, "oblast": "tyden", "typ": "DENNI",
+        })
+        p2.shift_counts.append({
+            "doktor": b.id, "druh": "max", "cislo": 2, "oblast": "tyden", "typ": "DENNI",
+        })
+        cfg2 = p2.build_config(start, 7, [b.id])
+        med_candidates(cfg2)
+        reason2 = med_reason(cfg2)
+        self.assertIn("musí v 1. týdnu", reason2)
+        self.assertIn("alespoň 3 směny", reason2)
+        self.assertIn("nejvýše 2 směny", reason2)
 class TestWorkloadGeneration(unittest.TestCase):
     def make_project(self, names, min_hours=24, max_hours=None, after_night=False, max_per_day=1):
         p = Project("Test")
-        p.min_hours = min_hours
         p.after_night = after_night
         p.max_per_day = max_per_day
         doctors = []
         for index, name in enumerate(names):
             max_value = max_hours.get(name) if max_hours else None
+            minimum = min_hours.get(name, 24) if isinstance(min_hours, dict) else min_hours
             doctors.append(p.add_doctor(
-                name, "X", "777 111 11%d" % index, name.lower() + "@x.cz", max_hours=max_value))
+                name, "X", "777 111 11%d" % index, name.lower() + "@x.cz",
+                max_hours=max_value, min_hours=minimum))
         return p, doctors
     def counts(self, config, schedule):
         result = {index: 0 for index in range(len(config.doctor_list))}
@@ -130,6 +198,52 @@ class TestWorkloadGeneration(unittest.TestCase):
         self.assertTrue(all(value >= 2 for value in counts.values()))
         created = p.add_result(date(2026, 1, 5), 7, ids, schedule, notes=[attempts[1][1]])
         self.assertEqual(created.problems, [attempts[1][1]])
+    def test_load_revalidates_schedule_after_file_max_change(self):
+        p, doctors = self.make_project(["Adam", "Barbora"], after_night=False)
+        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        a, b = doctors
+        teams = []
+        for day in range(7):
+            teams.extend([[a.id if day < 5 else b.id], []])
+        schedule = p.add_schedule(date(2026, 1, 5), 7, [a.id, b.id], teams)
+        self.assertEqual(schedule.problems, [])
+        tmp = create_temp_dir()
+        self.addCleanup(remove_temp_dir, tmp)
+        path_value = tmp + "/project.json"
+        p.save(path_value)
+        data = p.to_dict()
+        data["doktori"][0]["max_hodiny"] = 48
+        with open(path_value, "w", encoding="utf-8") as file_name:
+            json.dump(data, file_name, ensure_ascii=False)
+        loaded = Project.load(path_value)
+        self.assertTrue(any(
+            "maximum je 48 h/týden" in problem
+            for problem in loaded.schedules[0].problems
+        ))
+    def test_per_doctor_minima_and_caps_are_used(self):
+        p, doctors = self.make_project(
+            ["Adam", "Barbora", "Cyril", "David"],
+            min_hours={"Adam": 12, "Barbora": 24, "Cyril": 36, "David": 0},
+            max_hours={"Adam": 24, "Barbora": 36},
+            after_night=False,
+        )
+        ids = [d.id for d in doctors]
+        attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
+        self.assertIsNone(attempts[0][1])
+        schedule = med_find_all(attempts[0][0], limit=1)[0]
+        counts = self.counts(attempts[0][0], schedule)
+        self.assertEqual(counts[0], 2)
+        self.assertEqual(counts[1], 3)
+        self.assertEqual(sorted([counts[2], counts[3]]), [4, 5])
+        self.assertTrue(counts[0] >= 1 and counts[1] >= 2 and counts[2] >= 3)
+        self.assertEqual(counts[3] >= 0, True)
+    def test_zero_minima_use_fair_attempt_without_warning(self):
+        p, doctors = self.make_project(["Adam", "Barbora"], min_hours=0)
+        ids = [d.id for d in doctors]
+        attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
+        self.assertEqual(len(attempts), 2)
+        self.assertIsNone(attempts[0][1])
+        self.assertIsNotNone(attempts[1][1])
     def test_caps_too_small_returns_no_attempts(self):
         p, doctors = self.make_project(
             ["Adam", "Barbora"], min_hours=0, max_hours={"Adam": 12, "Barbora": 12})

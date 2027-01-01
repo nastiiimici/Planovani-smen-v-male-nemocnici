@@ -176,10 +176,29 @@ class TestApplicationHelpers(unittest.TestCase):
         doctor2 = self.application.project.doctors[1]
         self.assertEqual(doctor2.availability[0], set(range(7)))
         self.assertEqual(doctor2.availability[1], set(range(7)))
-    def test_edit_doctor_including_availability(self):
+    def test_edit_doctor_field_menu_edits_only_chosen_field(self):
+        p = self.application.project
+        a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", "1", max_hours=48)
+        for value in ("1", "3", "abc", "888 999 000", "Z"):
+            self.input_queue.put(value)
+        self.application.edit_doctor()
+        self.assertEqual(a.first_name, "Adam")
+        self.assertEqual(a.last_name, "Novák")
+        self.assertEqual(a.phone, "888 999 000")
+        self.assertEqual(a.email, "adam@test.cz")
+        self.assertEqual(a.qualifications, ["chirurgie"])
+        self.assertEqual(a.min_hours, 24)
+        self.assertEqual(a.max_hours, 48)
+        text = "\n".join(self.output_lines)
+        self.assertIn("--- ÚPRAVA LÉKAŘE: Adam Novák ---", text)
+        for item in ("[1] Jméno", "[2] Příjmení", "[3] Telefon", "[4] E-mail",
+                     "[5] Kvalifikace", "[6] Minimum hodin týdně", "[7] Maximum hodin týdně",
+                     "[8] Dostupnost"):
+            self.assertIn(item, text)
+    def test_edit_doctor_field_menu_availability(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", "1")
-        for value in ("1", "", "", "", "", "", "", "a", "1,2,4,5,6,7,9-14"):
+        for value in ("1", "8", "1,2,4,5,6,7,9-14", "Z"):
             self.input_queue.put(value)
         self.application.edit_doctor()
         self.assertEqual(a.phone, "777 111 222")
@@ -187,9 +206,12 @@ class TestApplicationHelpers(unittest.TestCase):
         self.assertEqual(a.qualifications, ["chirurgie"])
         self.assertEqual(a.availability[0], {0, 1, 3, 4, 5, 6})
         self.assertEqual(a.availability[1], {1, 2, 3, 4, 5, 6})
+    def test_edit_doctor_field_menu_contacts_and_quals(self):
+        p = self.application.project
         b = p.add_doctor("Barbora", "Svobodová", "777 333 444", "barbora@test.cz", [])
-        for value in ("2", "", "", "abc", "888 999 000", "nesmysl", "barbora@nova.cz",
-                        "nesmysl", "2", "", "n"):
+        for value in ("1", "3", "abc", "888 999 000",
+                      "4", "nesmysl", "barbora@nova.cz",
+                      "5", "nesmysl", "2", "Z"):
             self.input_queue.put(value)
         self.application.edit_doctor()
         self.assertEqual(b.phone, "888 999 000")
@@ -200,39 +222,91 @@ class TestApplicationHelpers(unittest.TestCase):
             self.input_queue.put(value)
         self.application.add_doctor()
         doctor = self.application.project.doctors[0]
+        self.assertEqual(doctor.min_hours, 24)
         self.assertEqual(doctor.max_hours, 48)
         text = "\n".join(self.output_lines)
-        self.assertIn("Maximum (12 h/týden) nesmí být menší než společné minimum (24 h/týden).", text)
+        self.assertIn("Maximum (12 h/týden) nesmí být menší než minimum lékaře (24 h/týden).", text)
         self.assertIn("Úvazek: min. 24 h/týden | max. 48 h/týden", text)
     def test_edit_doctor_clears_max_hours(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", "1", max_hours=48)
-        for value in ("1", "", "", "", "", "", "-", "n"):
+        for value in ("1", "7", "-", "Z"):
             self.input_queue.put(value)
         self.application.edit_doctor()
         self.assertIsNone(a.max_hours)
-        self.assertIn("úvazek: min. 24 h/týden | max. bez maxima", "\n".join(self.output_lines))
-    def test_set_min_hours_menu_checks_doctor_max(self):
+        text = "\n".join(self.output_lines)
+        self.assertIn("Maximum nastaveno: bez maxima", text)
+        self.assertIn("Úvazek: min. 24 h/týden | max. bez maxima", text)
+    def test_edit_doctor_minimum_checks_doctor_max(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", max_hours=36)
-        for value in ("48", "abc", "36"):
+        for value in ("1", "6", "48", "abc", "36", "Z"):
             self.input_queue.put(value)
-        self.application.set_min_hours()
-        self.assertEqual(p.min_hours, 36)
+        self.application.edit_doctor()
+        self.assertEqual(a.min_hours, 36)
         self.assertEqual(a.max_hours, 36)
         text = "\n".join(self.output_lines)
-        self.assertIn("Minimum 48 h/týden je větší než maximum lékaře Adam Novák (36 h/týden).", text)
+        self.assertIn("Maximum lékaře (36 h/týden) je menší než jeho minimum (48 h/týden).", text)
         self.assertIn("Minimum hodin týdně musí být násobek 12", text)
-        self.assertIn("Nastaveno: každý vybraný lékař musí mít alespoň 36 h/týden.", text)
+        self.assertIn("Minimum nastaveno: 36 h/týden", text)
+    def test_edit_doctor_maximum_checks_doctor_minimum(self):
+        p = self.application.project
+        a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", min_hours=36)
+        for value in ("1", "7", "12", "48", "Z"):
+            self.input_queue.put(value)
+        self.application.edit_doctor()
+        self.assertEqual(a.min_hours, 36)
+        self.assertEqual(a.max_hours, 48)
+        text = "\n".join(self.output_lines)
+        self.assertIn("Maximum (12 h/týden) nesmí být menší než minimum lékaře (36 h/týden).", text)
+        self.assertIn("Maximum nastaveno: 48 h/týden", text)
+    def test_edit_doctor_minimum_zero_means_no_minimum(self):
+        p = self.application.project
+        a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", max_hours=36)
+        for value in ("1", "6", "0", "Z"):
+            self.input_queue.put(value)
+        self.application.edit_doctor()
+        self.assertEqual(a.min_hours, 0)
+        self.assertEqual(a.max_hours, 36)
+        self.assertIn("Minimum nastaveno: bez minima", "\n".join(self.output_lines))
+    def test_save_revalidates_schedules_after_max_change(self):
+        p = self.application.project
+        p.after_night = False
+        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz")
+        b = p.add_doctor("Barbora", "Nováková", "777 333 444", "barbora@test.cz")
+        teams = []
+        for day in range(7):
+            teams.append([a.id if day < 5 else b.id])
+            teams.append([])
+        schedule = p.add_schedule(date(2026, 1, 5), 7, [a.id, b.id], teams)
+        self.assertEqual(schedule.problems, [])
+        p.set_max_hours(a.id, 48)
+        self.assertTrue(self.application.save())
+        self.assertTrue(any("maximum je 48 h/týden" in problem for problem in schedule.problems))
+        with open(self.application.project_path, encoding="utf-8") as file_name:
+            data = json.load(file_name)
+        self.assertTrue(any("maximum je 48 h/týden" in problem for problem in data["rozpisy"][0]["problemy"]))
+        p.set_max_hours(a.id, 60)
+        self.assertTrue(self.application.save())
+        self.assertEqual(schedule.problems, [])
     def test_show_rules_and_help_contain_workload(self):
         p = self.application.project
         p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", max_hours=48)
         self.application.show_rules()
         self.application.help()
         text = "\n".join(self.output_lines)
-        self.assertIn("Minimum hodin týdně na lékaře: 24 h/týden", text)
-        self.assertIn("Adam Novák: max. 48 h/týden", text)
-        self.assertIn("P → Ú", text)
+        self.assertIn("Úvazky lékařů (minimum | maximum hodin týdně):", text)
+        self.assertIn("Adam Novák: min. 24 h/týden | max. 48 h/týden", text)
+        self.assertIn("L → U", text)
+        self.assertNotIn("P → " + "Ú", text)
+        self.assertNotIn("Minimum hodin týdně na lékaře", text)
+    def test_show_rules_menu_has_no_global_minimum(self):
+        self.application.project.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz")
+        self.input_queue.put("z")
+        self.application.menu_rules()
+        text = "\n".join(self.output_lines)
+        self.assertNotIn("[Ú]", text)
     def test_new_schedule_weekly_workload_fair_distribution(self):
         p = self.application.project
         p.after_night = False

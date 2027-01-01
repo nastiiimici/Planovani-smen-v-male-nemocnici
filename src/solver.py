@@ -499,7 +499,82 @@ def _shift_count_text(count):
     if 2 <= count <= 4:
         return "%d směny" % count
     return "%d směn" % count
+def _limit_conflict(values, week, full_weeks):
+    min_all = 0
+    min_day = 0
+    min_night = 0
+    max_all = None
+    max_day = None
+    max_night = None
+    for data_values in values:
+        if data_values["area"] == "celkem":
+            if week is not None:
+                continue
+        else:
+            if week is None:
+                continue
+            if data_values.get("full_weeks") and week >= full_weeks:
+                continue
+        type_value = data_values["type_value"]
+        number = data_values["number"]
+        if data_values["kind"] == "min":
+            if type_value is None:
+                min_all = max(min_all, number)
+            elif type_value == DAY:
+                min_day = max(min_day, number)
+            else:
+                min_night = max(min_night, number)
+        else:
+            if type_value is None:
+                max_all = number if max_all is None else min(max_all, number)
+            elif type_value == DAY:
+                max_day = number if max_day is None else min(max_day, number)
+            else:
+                max_night = number if max_night is None else min(max_night, number)
+    if max_all is not None and min_all > max_all:
+        return min_all, max_all
+    if max_day is not None and min_day > max_day:
+        return min_day, max_day
+    if max_night is not None and min_night > max_night:
+        return min_night, max_night
+    if max_day is not None and max_night is not None and min_all > max_day + max_night:
+        return min_all, max_day + max_night
+    if max_all is not None and min_day + min_night > max_all:
+        return min_day + min_night, max_all
+    return None
+def _limit_reason(config):
+    groups = _rule_groups(config)
+    values = [rule.data_values for rule in groups.get("pocet", [])]
+    if not values:
+        return None
+    full_weeks = config.day_count // 7
+    number_of_weeks = (config.day_count + 6) // 7
+    for doctor in range(len(config.doctor_list)):
+        doctor_values = [value for value in values if value["doctor"] == doctor]
+        if not doctor_values:
+            continue
+        pair = _limit_conflict(doctor_values, None, full_weeks)
+        if pair is not None:
+            return (
+                "Lékař %s musí za celé období mít alespoň %s, "
+                "ale jeho maximum dovoluje nejvýše %s."
+                % (config.doctor_list[doctor], _shift_count_text(pair[0]), _shift_count_text(pair[1]))
+            )
+        for week in range(number_of_weeks):
+            pair = _limit_conflict(doctor_values, week, full_weeks)
+            if pair is not None:
+                date_from = (config.start + timedelta(days=week * 7)).strftime("%d.%m.%Y")
+                return (
+                    "Lékař %s musí v %d. týdnu (od %s) mít alespoň %s, "
+                    "ale jeho maximum dovoluje nejvýše %s."
+                    % (config.doctor_list[doctor], week + 1, date_from,
+                       _shift_count_text(pair[0]), _shift_count_text(pair[1]))
+                )
+    return None
 def _count_reason(config):
+    conflict = _limit_reason(config)
+    if conflict is not None:
+        return conflict
     _prepare_doctor_rest(config)
     groups = _rule_groups(config)
     day_count = config.day_count

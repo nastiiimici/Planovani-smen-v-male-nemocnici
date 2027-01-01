@@ -79,11 +79,11 @@ def med_table(project, schedule):
         lines.append(" | ".join(line[i].ljust(widths[i]) for i in range(5)))
     lines.append("")
     lines.append("Počet hodin:")
-    min_hours = project.min_hours
     for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule):
         parts = ["%d. týden %d h" % (index + 1, hours) for index, hours in enumerate(weeks)]
         if schedule.day_count % 7:
             parts.append("zbytek %d h" % rest_hours)
+        min_hours = doctor.min_hours
         min_text = "%d h/týden" % min_hours if min_hours else "bez minima"
         line = "  %s: celkem %d h (%s) | min. %s, max. %s" % (
             doctor.name, total_hours, ", ".join(parts) if parts else "bez plného týdne",
@@ -211,12 +211,12 @@ def _html_page(project, schedule, export_time):
         hours_header += "<th>Zbylé dny</th>"
     hours_header += "<th>Denní celkem</th><th>Noční celkem</th><th>Celkem hodin</th></tr>"
     parts.append("<table><thead>" + hours_header + "</thead><tbody>")
-    min_hours = project.min_hours
     for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule):
+        min_hours = doctor.min_hours
         cells = []
         cells.append("<td>%s</td>" % esc(doctor.name))
         cells.append("<td>%s</td>" % ("%d h" % min_hours if min_hours else "bez minima"))
-        cells.append("<td>%s</td>" % (doctor.max_hours_text if doctor.max_hours is not None else "bez maxima"))
+        cells.append("<td>%s</td>" % doctor.max_hours_text)
         for hours in weeks:
             class_name = ""
             if (min_hours and hours < min_hours) or (doctor.max_hours is not None and hours > doctor.max_hours):
