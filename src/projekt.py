@@ -10,6 +10,7 @@ Autor: Anastasiia Liashenko
 
 import json
 import os
+import re
 from datetime import date, datetime, timedelta
 
 from .konfigurace import (
@@ -17,6 +18,21 @@ from .konfigurace import (
 )
 from .hledac import ohodnot_rozpis
 from .kontrola import zkontroluj_tymy
+
+# Pevný číselný katalog kvalifikací. Uživatel nikdy nepíše kvalifikaci ručně,
+# vybírá jen čísla z tohoto seznamu (aby nevznikaly překlepy a nesmysly).
+KATALOG_KVALIFIKACI = (
+    "chirurgie",
+    "intenzivní medicína",
+    "anesteziologie",
+    "vnitřní lékařství",
+    "všeobecné lékařství",
+    "pediatrie",
+    "gynekologie a porodnictví",
+    "ortopedie a traumatologie",
+    "kardiologie",
+    "neurologie",
+)
 
 DNY_ZKRATKY = ("po", "út", "st", "čt", "pá", "so", "ne")
 DNY_MAP = {
@@ -147,18 +163,152 @@ def rozsah_na_dny(konfigurace, rozsah):
     return vysledek
 
 
-def parsuj_kvalifikace(text):
-    """Rozdělí kvalifikace podle čárek/středníků."""
-    if isinstance(text, (list, tuple, set)):
-        casti = list(text)
-    else:
-        casti = text.replace(";", ",").split(",")
+_LEGACY_KVALIFIKACE = {
+    "intenzivni_medicina": "intenzivní medicína",
+    "intenzivni_medicina_": "intenzivní medicína",
+    "vseobecne_lekarstvi": "všeobecné lékařství",
+    "vnitrni_lekarstvi": "vnitřní lékařství",
+    "gynekologie_a_porodnictvi": "gynekologie a porodnictví",
+    "ortopedie_a_traumatologie": "ortopedie a traumatologie",
+}
+
+
+def normalizuj_kvalifikaci(text):
+    """Převede název/starý zápis kvalifikace na položku katalogu; jinak chyba."""
+    if not isinstance(text, str):
+        raise ValueError("Kvalifikace musí být název z katalogu.")
+    t = text.strip()
+    if not t:
+        raise ValueError("Prázdný název kvalifikace.")
+    for klic, hodnota in _LEGACY_KVALIFIKACE.items():
+        if bez_diakritiky(t) == klic:
+            return hodnota
+    for kvalifikace in KATALOG_KVALIFIKACI:
+        if bez_diakritiky(t) == bez_diakritiky(kvalifikace):
+            return kvalifikace
+    raise ValueError(
+        "Kvalifikace '%s' není v katalogu. Povolené jsou jen kvalifikace z číselného seznamu." % text
+    )
+
+
+def text_katalogu_kvalifikaci():
+    """Vrátí naformátovaný číselný seznam kvalifikací."""
+    return "\n".join("  %2d) %s" % (i, k) for i, k in enumerate(KATALOG_KVALIFIKACI, start=1))
+
+
+def parsuj_cisla(text, pocet, vychozi_vse=False):
+    """Převede '1,3-5' na seřazený seznam indexů 0..pocet-1.
+
+    Prázdný vstup znamená všechny (vychozi_vse=True), jinak chybu.
+    """
+    t = _klic(text)
+    if not t:
+        if vychozi_vse:
+            return list(range(pocet))
+        raise ValueError("Nic není vybráno.")
+    if t in ("vse", "vsechny", "vsechno", "all"):
+        return list(range(pocet))
     vysledek = []
-    for cast in casti:
-        cast = cast.strip()
-        if cast and cast not in vysledek:
-            vysledek.append(cast)
-    return vysledek
+    for token in str(text).replace(";", ",").replace(" ", ",").split(","):
+        token = token.strip()
+        if not token:
+            continue
+        if "-" in token:
+            casti = token.split("-")
+            if len(casti) != 2 or not casti[0].strip().isdigit() or not casti[1].strip().isdigit():
+                raise ValueError("Neplatný rozsah '%s'." % token)
+            od, do = int(casti[0]), int(casti[1])
+            if od > do:
+                raise ValueError("Rozsah '%s' je pozpátku." % token)
+            cisla = list(range(od, do + 1))
+        else:
+            if not token.isdigit():
+                raise ValueError("Neplatné číslo '%s'." % token)
+            cisla = [int(token)]
+        for cislo in cisla:
+            if cislo < 1 or cislo > pocet:
+                raise ValueError("Číslo %d není v nabídce (1 až %d)." % (cislo, pocet))
+            vysledek.append(cislo - 1)
+    if not vysledek:
+        raise ValueError("Nic není vybráno.")
+    return sorted(set(vysledek))
+
+
+def _klic(text):
+    return bez_diakritiky((text or "").strip()).lower()
+
+
+def parsuj_kvalifikace(hodnota):
+    """Převede čísla z katalogu (např. '1,3') nebo seznam názvů na kvalifikace.
+
+    Řetězec musí obsahovat jen čísla / rozsahy z číselného katalogu; volný text
+    není povolen. Prázdný řetězec znamená žádné kvalifikace.
+    """
+    if hodnota is None:
+        return []
+    if isinstance(hodnota, str):
+        if not hodnota.strip() or hodnota.strip() == "-":
+            return []
+        indexy = parsuj_cisla(hodnota, len(KATALOG_KVALIFIKACI), vychozi_vse=False)
+        return [KATALOG_KVALIFIKACI[i] for i in indexy]
+    if isinstance(hodnota, (list, tuple, set)):
+        vysledek = set()
+        for polozka in hodnota:
+            if isinstance(polozka, bool):
+                raise ValueError("Neplatná kvalifikace.")
+            if isinstance(polozka, int) or (isinstance(polozka, str) and polozka.strip().isdigit()):
+                cislo = int(polozka)
+                if 1 <= cislo <= len(KATALOG_KVALIFIKACI):
+                    vysledek.add(KATALOG_KVALIFIKACI[cislo - 1])
+                else:
+                    raise ValueError("Číslo kvalifikace %s není v katalogu (1 až %d)." % (
+                        polozka, len(KATALOG_KVALIFIKACI)))
+            else:
+                vysledek.add(normalizuj_kvalifikaci(polozka))
+        return [k for k in KATALOG_KVALIFIKACI if k in vysledek]
+    raise ValueError("Kvalifikace musí být zadané čísly z katalogu.")
+
+
+def _kvalifikace_bezpecne(seznam):
+    """Normalizuje kvalifikace z JSON; neznámé (staré) hodnoty přeskočí."""
+    vysledek = []
+    for polozka in seznam or []:
+        try:
+            kval = normalizuj_kvalifikaci(polozka)
+        except ValueError:
+            continue
+        if kval not in vysledek:
+            vysledek.append(kval)
+    return [k for k in KATALOG_KVALIFIKACI if k in vysledek]
+
+
+_TELEFON_ZNAKY = set("+0123456789 -()")
+
+
+def validuj_telefon(text):
+    """Zkontroluje telefon (jen číslice, +, mezery, pomlčky, závorky; min. 6 číslic)."""
+    telefon = (text or "").strip()
+    if not telefon:
+        raise ValueError("Telefon nesmí být prázdný.")
+    if any(znak not in _TELEFON_ZNAKY for znak in telefon):
+        raise ValueError("Neplatný telefon '%s'. Povolené jsou jen číslice, +, mezery, pomlčky a závorky." % telefon)
+    pocet_cislic = sum(1 for znak in telefon if znak.isdigit())
+    if pocet_cislic < 6 or pocet_cislic > 15:
+        raise ValueError("Telefon musí mít 6 až 15 číslic (např. +420 777 123 456).")
+    return telefon
+
+
+_EMAIL_VZOR = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
+def validuj_email(text):
+    """Základní kontrola e-mailu (něco@neco.tečka)."""
+    email = (text or "").strip()
+    if not email:
+        raise ValueError("E-mail nesmí být prázdný.")
+    if not _EMAIL_VZOR.match(email):
+        raise ValueError("Neplatný e-mail '%s'. Použij tvar jmeno@example.cz." % email)
+    return email
 
 
 def bezpecny_nazev_souboru(text, vychozi="projekt"):
@@ -173,15 +323,16 @@ def bezpecny_nazev_souboru(text, vychozi="projekt"):
 
 
 class Doktor:
-    """Jeden lékař včetně kontaktu, kvalifikací, dostupnosti a volna."""
+    """Jeden lékař včetně telefonu, e-mailu, kvalifikací, dostupnosti a volna."""
 
-    def __init__(self, id, jmeno, prijmeni, kontakt="", kvalifikace=None,
+    def __init__(self, id, jmeno, prijmeni, telefon="", email="", kvalifikace=None,
                  dostupnost=None, volna=None):
         self.id = int(id)
         self.jmeno = jmeno
         self.prijmeni = prijmeni
-        self.kontakt = kontakt or ""
-        self.kvalifikace = list(kvalifikace or [])
+        self.telefon = telefon or ""
+        self.email = email or ""
+        self.kvalifikace = _kvalifikace_bezpecne(kvalifikace or [])
         if dostupnost is None:
             self.dostupnost = [set(range(7)), set(range(7))]
         else:
@@ -204,8 +355,12 @@ class Doktor:
         return ("%s %s" % (self.jmeno, self.prijmeni)).strip()
 
     @property
-    def kontakt_text(self):
-        return self.kontakt if self.kontakt else "neuveden"
+    def telefon_text(self):
+        return self.telefon if self.telefon else "neuveden"
+
+    @property
+    def email_text(self):
+        return self.email if self.email else "neuveden"
 
     @property
     def kvalifikace_text(self):
@@ -245,7 +400,8 @@ class Doktor:
             "id": self.id,
             "jmeno": self.jmeno,
             "prijmeni": self.prijmeni,
-            "kontakt": self.kontakt,
+            "telefon": self.telefon,
+            "email": self.email,
             "kvalifikace": list(self.kvalifikace),
             "dostupnost": [sorted(self.dostupnost[DENNI]), sorted(self.dostupnost[NOCNI])],
             "volna": [
@@ -256,9 +412,18 @@ class Doktor:
 
     @classmethod
     def from_dict(cls, data):
+        telefon = data.get("telefon", "")
+        email = data.get("email", "")
+        if not telefon and not email and data.get("kontakt"):
+            # Migrace staršího formátu s jedním kontaktem (rozpozná e-mail / telefon).
+            stary = str(data.get("kontakt", "")).strip()
+            if "@" in stary:
+                email = stary
+            elif any(znak.isdigit() for znak in stary):
+                telefon = stary
         return cls(
             data["id"], data.get("jmeno", ""), data.get("prijmeni", ""),
-            data.get("kontakt", ""), data.get("kvalifikace", []),
+            telefon, email, data.get("kvalifikace", []),
             data.get("dostupnost"), data.get("volna", []),
         )
 
@@ -379,29 +544,34 @@ class Projekt:
                     jmeno, prijmeni))
         return jmeno, prijmeni
 
-    def pridej_doktora(self, jmeno, prijmeni, kontakt="", kvalifikace=None):
+    def pridej_doktora(self, jmeno, prijmeni, telefon="", email="", kvalifikace=None):
         jmeno, prijmeni = self._kontrola_jmena(jmeno, prijmeni)
+        telefon = validuj_telefon(telefon)
+        email = validuj_email(email)
+        kvalifikace = parsuj_kvalifikace(kvalifikace) if kvalifikace is not None else []
         doktor = Doktor(
-            self.dalsi_id_doktora, jmeno, prijmeni,
-            kontakt=(kontakt or "").strip(), kvalifikace=parsuj_kvalifikace(kvalifikace or ""),
+            self.dalsi_id_doktora, jmeno, prijmeni, telefon, email, kvalifikace=kvalifikace,
         )
         self.dalsi_id_doktora += 1
         self.doktori.append(doktor)
         return doktor
 
-    def uprav_doktora(self, id_doktora, jmeno=None, prijmeni=None, kontakt=None, kvalifikace=None):
+    def uprav_doktora(self, id_doktora, jmeno=None, prijmeni=None, telefon=None, email=None,
+                      kvalifikace=None):
         doktor = self.najdi_doktora(id_doktora)
         if doktor is None:
             raise ValueError("Lékař s číslem %s neexistuje." % id_doktora)
         nove_jmeno = doktor.jmeno if jmeno is None else jmeno
         nove_prijmeni = doktor.prijmeni if prijmeni is None else prijmeni
         nove_jmeno, nove_prijmeni = self._kontrola_jmena(nove_jmeno, nove_prijmeni, id_vynaty=id_doktora)
+        novy_telefon = doktor.telefon if telefon is None else validuj_telefon(telefon)
+        novy_email = doktor.email if email is None else validuj_email(email)
+        nove_kvalifikace = doktor.kvalifikace if kvalifikace is None else parsuj_kvalifikace(kvalifikace)
         doktor.jmeno = nove_jmeno
         doktor.prijmeni = nove_prijmeni
-        if kontakt is not None:
-            doktor.kontakt = kontakt.strip()
-        if kvalifikace is not None:
-            doktor.kvalifikace = parsuj_kvalifikace(kvalifikace)
+        doktor.telefon = novy_telefon
+        doktor.email = novy_email
+        doktor.kvalifikace = list(nove_kvalifikace)
         return doktor
 
     def rozpisy_s_doktorem(self, id_doktora):
@@ -445,11 +615,36 @@ class Projekt:
         self.doktori.remove(doktor)
         return smazano
 
-    def dostupnost_doktora(self, id_doktora, smena, dny):
+    def nastav_dostupnost(self, id_doktora, denni, nocni):
+        """Nastaví obě směny najednou. Lékař nesmí mít obě směny úplně zakázané."""
         doktor = self.najdi_doktora(id_doktora)
         if doktor is None:
             raise ValueError("Lékař s číslem %s neexistuje." % id_doktora)
-        doktor.dostupnost[smena] = set(dny)
+        denni = set(denni)
+        nocni = set(nocni)
+        for dny in (denni, nocni):
+            for den in dny:
+                if not isinstance(den, int) or den < 0 or den > 6:
+                    raise ValueError("Neplatný den v týdnu (0 = pondělí až 6 = neděle).")
+        if not denni and not nocni:
+            raise ValueError(
+                "Lékař nemůže pracovat ani na jedné směně. Povol mu alespoň jeden den "
+                "alespoň pro denní nebo noční směnu."
+            )
+        doktor.dostupnost[DENNI] = denni
+        doktor.dostupnost[NOCNI] = nocni
+        return doktor
+
+    def dostupnost_doktora(self, id_doktora, smena, dny):
+        """Změní dostupnost jen jedné směny; druhá zůstane, jak byla."""
+        doktor = self.najdi_doktora(id_doktora)
+        if doktor is None:
+            raise ValueError("Lékař s číslem %s neexistuje." % id_doktora)
+        if smena not in (DENNI, NOCNI):
+            raise ValueError("Neplatná směna.")
+        denni = set(dny) if smena == DENNI else set(doktor.dostupnost[DENNI])
+        nocni = set(dny) if smena == NOCNI else set(doktor.dostupnost[NOCNI])
+        return self.nastav_dostupnost(id_doktora, denni, nocni)
 
     def pridej_volno(self, id_doktora, od, do, smena=None):
         doktor = self.najdi_doktora(id_doktora)
@@ -712,7 +907,14 @@ class Projekt:
         projekt.serie = list(data.get("serie", []))
         projekt.dvojice = list(data.get("dvojice", []))
         projekt.spolecnici = list(data.get("spolecnici", []))
-        projekt.pozadavky = list(data.get("pozadavky", []))
+        projekt.pozadavky = []
+        for pozadavek in data.get("pozadavky", []):
+            pozadavek = dict(pozadavek)
+            try:
+                pozadavek["kvalifikace"] = normalizuj_kvalifikaci(pozadavek.get("kvalifikace", ""))
+            except ValueError:
+                continue
+            projekt.pozadavky.append(pozadavek)
         projekt.preference = list(data.get("preference", []))
         projekt.procesy = max(1, min(128, int(data.get("procesy", projekt.procesy))))
         return projekt
@@ -738,7 +940,7 @@ class Projekt:
             raise ValueError("Soubor projektu '%s' se nepodařilo načíst: %s" % (cesta, chyba))
         try:
             return cls.from_dict(data)
-        except (KeyError, TypeError, ValueError) as chyba:
+        except (KeyError, TypeError, ValueError, AttributeError, IndexError) as chyba:
             raise ValueError("Soubor projektu '%s' je poškozený: %s" % (cesta, chyba))
 
 

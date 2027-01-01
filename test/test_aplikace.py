@@ -2,6 +2,7 @@
 
 import contextlib
 import io
+import json
 import os
 import queue
 import subprocess
@@ -76,7 +77,7 @@ class TestRozhraniPomocne(unittest.TestCase):
             self.rozhrani.cti()
 
     def test_ulozeni_a_nacteni_projektu(self):
-        self.rozhrani.projekt.pridej_doktora("Adam", "Novák", "@adam", "chirurgie")
+        self.rozhrani.projekt.pridej_doktora("Adam", "Novák", "777 123 456", "adam@email.cz", "1")
         self.assertTrue(self.rozhrani.uloz())
         self.assertTrue(os.path.isfile(self.rozhrani.cesta_projektu))
         jiny = Rozhrani(
@@ -89,7 +90,9 @@ class TestRozhraniPomocne(unittest.TestCase):
             self.assertTrue(jiny.nacteny_projekt)
             self.assertEqual(len(jiny.projekt.doktori), 1)
             self.assertEqual(jiny.projekt.doktori[0].nazev, "Adam Novák")
-            self.assertEqual(jiny.projekt.doktori[0].kontakt, "@adam")
+            self.assertEqual(jiny.projekt.doktori[0].telefon, "777 123 456")
+            self.assertEqual(jiny.projekt.doktori[0].email, "adam@email.cz")
+            self.assertEqual(jiny.projekt.doktori[0].kvalifikace, ["chirurgie"])
         finally:
             jiny.ridici.shutdown()
 
@@ -114,9 +117,9 @@ class TestRozhraniPomocne(unittest.TestCase):
 
     def test_uprava_rozpisu_meni_tymy(self):
         p = self.rozhrani.projekt
-        a = p.pridej_doktora("Adam", "Novák", "", "")
-        b = p.pridej_doktora("Barbora", "Svobodová", "", "")
-        c = p.pridej_doktora("Cyril", "Dvořák", "", "")
+        a = p.pridej_doktora("Adam", "Novák", "777 111 222", "adam@test.cz")
+        b = p.pridej_doktora("Barbora", "Svobodová", "777 333 444", "barbora@test.cz")
+        c = p.pridej_doktora("Cyril", "Dvořák", "777 555 666", "cyril@test.cz")
         rozpis = p.pridej_rozpis(date(2026, 1, 5), 1, [a.id, b.id, c.id], [[a.id], [b.id]])
         self.assertTrue(rozpis.platny)
         # Přidání na plnou denní směnu -> hláška, beze změny (na výběr lékaře se ani nedojde).
@@ -145,6 +148,70 @@ class TestRozhraniPomocne(unittest.TestCase):
         self.rozhrani.upravit_smenu(rozpis, "vymenit")
         self.assertEqual(rozpis.tymy[0], [a.id])
         self.assertTrue(rozpis.platny)
+
+    def test_editor_dostupnosti_prepina_jednotlive_dny(self):
+        p = self.rozhrani.projekt
+        a = p.pridej_doktora("Adam", "Novák", "777 111 222", "adam@test.cz")
+        # Výchozí: vše ano. Vypneme středu denní (3) a celou noční (8-14).
+        self.fronta.put("3")
+        self.fronta.put("8-14")
+        self.fronta.put("")
+        self.assertTrue(self.rozhrani.upravit_dostupnost_editor(a))
+        self.assertEqual(a.dostupnost[0], {0, 1, 3, 4, 5, 6})
+        self.assertEqual(a.dostupnost[1], set())
+        # Zrušení editorem Q nesmí změnit dostupnost.
+        self.fronta.put("v")
+        self.fronta.put("q")
+        self.assertFalse(self.rozhrani.upravit_dostupnost_editor(a))
+        self.assertEqual(a.dostupnost[0], {0, 1, 3, 4, 5, 6})
+        self.assertEqual(a.dostupnost[1], set())
+
+    def test_editor_dostupnosti_nedovoli_vse_off(self):
+        p = self.rozhrani.projekt
+        a = p.pridej_doktora("Adam", "Novák", "777 111 222", "adam@test.cz")
+        self.fronta.put("z")      # všechny dny vypnout
+        self.fronta.put("")       # pokus uložit -> chyba, editor pokračuje
+        self.fronta.put("1")      # zapnout pondělí denní
+        self.fronta.put("")       # uložit
+        self.assertTrue(self.rozhrani.upravit_dostupnost_editor(a))
+        self.assertEqual(a.dostupnost[0], {0})
+        self.assertEqual(a.dostupnost[1], set())
+
+    def test_uprava_doktora_vcetne_dostupnosti(self):
+        p = self.rozhrani.projekt
+        a = p.pridej_doktora("Adam", "Novák", "777 111 222", "adam@test.cz", "1")
+        # L → U: Enter ponechá jméno, příjmení, telefon, e-mail i kvalifikace,
+        # na otázku dostupnosti Enter (výchozí A) otevře editor; tam vypneme
+        # středu denní (3) a pondělí noční (8), ostatní dny zůstanou.
+        for hodnota in ("1", "", "", "", "", "", "", "3", "8", ""):
+            self.fronta.put(hodnota)
+        self.rozhrani.upravit_doktora()
+        self.assertEqual(a.telefon, "777 111 222")
+        self.assertEqual(a.email, "adam@test.cz")
+        self.assertEqual(a.kvalifikace, ["chirurgie"])
+        self.assertEqual(a.dostupnost[0], {0, 1, 3, 4, 5, 6})
+        self.assertEqual(a.dostupnost[1], {1, 2, 3, 4, 5, 6})
+        # Druhá úprava: změna telefonu, e-mailu a kvalifikace (neplatné hodnoty se opakují).
+        b = p.pridej_doktora("Barbora", "Svobodová", "777 333 444", "barbora@test.cz", [])
+        for hodnota in ("2", "", "", "abc", "888 999 000", "nesmysl", "barbora@nova.cz",
+                        "nesmysl", "2", "n"):
+            self.fronta.put(hodnota)
+        self.rozhrani.upravit_doktora()
+        self.assertEqual(b.telefon, "888 999 000")
+        self.assertEqual(b.email, "barbora@nova.cz")
+        self.assertEqual(b.kvalifikace, ["intenzivní medicína"])
+
+    def test_nacti_kvalifikace_jen_cisly(self):
+        # Volný text je odmítnut, čísla vracejí názvy z katalogu.
+        self.fronta.put("chirurgie")
+        self.fronta.put("1,3")
+        self.assertEqual(self.rozhrani.nacti_kvalifikace("Kvalifikace: "),
+                         ["chirurgie", "anesteziologie"])
+        self.fronta.put("z")
+        self.assertIsNone(self.rozhrani.nacti_kvalifikace("Kvalifikace: ", zakaz_zpet=True))
+        # Výběr kvalifikace pro pravidlo je také jen číslem z katalogu.
+        self.fronta.put("2")
+        self.assertEqual(self.rozhrani.vyber_kvalifikaci(), "intenzivní medicína")
 
 
 class TestAplikaceSubprocess(unittest.TestCase):
@@ -202,13 +269,19 @@ class TestAplikaceSubprocess(unittest.TestCase):
                 self.assertIsNotNone(cekej("HLAVNÍ MENU", timeout=10))
                 self.assertEqual(os.listdir(data_dir), [])  # žádná předvyplněná data
 
-                # Přidání dvou lékařů (dostupnost hned neřešíme).
+                # Přidání dvou lékařů (telefon a e-mail zvlášť, kvalifikace číslem z katalogu).
                 od = len(radky)
-                posli("L", "P", "Adam", "Novák", "@adam.novak", "chirurgie", "n")
-                posli("P", "Barbora", "Svobodová", "777 123 456", "", "n")
+                posli("L", "P", "Adam", "Novák", "777 123 456", "adam@email.cz", "1", "n")
+                posli("P", "Barbora", "Svobodová", "777 654 321", "barbora@email.cz", "", "n")
                 posli("Z")
                 self.assertIsNotNone(cekej("HLAVNÍ MENU", od=od, timeout=10))
                 self.assertTrue(os.path.isfile(os.path.join(data_dir, "projekt.json")))
+                with open(os.path.join(data_dir, "projekt.json"), encoding="utf-8") as f:
+                    data = json.load(f)
+                self.assertEqual(data["doktori"][0]["telefon"], "777 123 456")
+                self.assertEqual(data["doktori"][0]["email"], "adam@email.cz")
+                self.assertEqual(data["doktori"][0]["kvalifikace"], ["chirurgie"])
+                self.assertNotIn("kontakt", data["doktori"][0])
 
                 # Nový rozpis: vlastní období 5. 1. 2026, 2 dny, všichni, potvrdit, první řešení.
                 od = len(radky)
@@ -235,7 +308,8 @@ class TestAplikaceSubprocess(unittest.TestCase):
                 with open(os.path.join(export_dir, "prehled.html"), encoding="utf-8") as f:
                     html_text = f.read()
                 self.assertIn("Vytisknout / uložit jako PDF", html_text)
-                self.assertIn("@adam.novak", html_text)
+                self.assertIn("777 123 456", html_text)
+                self.assertIn("adam@email.cz", html_text)
                 self.assertIsNotNone(cekej("ROZPISY", od=od, timeout=10))
 
                 # Konec

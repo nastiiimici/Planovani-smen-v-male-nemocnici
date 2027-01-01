@@ -28,7 +28,9 @@ from .ridici import KOREN_PROJEKTU, Ridici, popis_rezimu
 from .projekt import (
     Projekt, parsuj_datum, parsuj_dny_v_tydnu, text_dnu_v_tydnu, parsuj_rozsah_dnu,
     format_datum, format_obdobi, text_dni, bezpecny_nazev_souboru, seznam_projektu,
-    NAZVY_TYPU, NAZVY_OBLASTI, NAZVY_ROZSAHU,
+    NAZVY_TYPU, NAZVY_OBLASTI, NAZVY_ROZSAHU, DNY_ZKRATKY,
+    KATALOG_KVALIFIKACI, text_katalogu_kvalifikaci, parsuj_cisla, parsuj_kvalifikace,
+    validuj_telefon, validuj_email,
 )
 from .export_rozpisu import vypis_tabulku, exportuj_rozpis, otevri_v_prohlizeci
 
@@ -190,37 +192,7 @@ class Rozhrani:
 
     def parsuj_vyber(self, text, pocet, vychozi_vse=True):
         """Převede '1,3-5' na seznam indexů 0..pocet-1; prázdné = vše (nebo chyba)."""
-        t = _klic(text)
-        if not t:
-            if vychozi_vse:
-                return list(range(pocet))
-            raise ValueError("Nic není vybráno.")
-        if t in ("vse", "vsechny", "all"):
-            return list(range(pocet))
-        vysledek = []
-        for token in text.replace(";", ",").replace(" ", ",").split(","):
-            token = token.strip()
-            if not token:
-                continue
-            if "-" in token:
-                casti = token.split("-")
-                if len(casti) != 2 or not casti[0].strip().isdigit() or not casti[1].strip().isdigit():
-                    raise ValueError("Neplatný rozsah '%s'." % token)
-                od, do = int(casti[0]), int(casti[1])
-                if od > do:
-                    raise ValueError("Rozsah '%s' je pozpátku." % token)
-                cisla = list(range(od, do + 1))
-            else:
-                if not token.isdigit():
-                    raise ValueError("Neplatné číslo '%s'." % token)
-                cisla = [int(token)]
-            for cislo in cisla:
-                if cislo < 1 or cislo > pocet:
-                    raise ValueError("Číslo %d není v nabídce (1 až %d)." % (cislo, pocet))
-                vysledek.append(cislo - 1)
-        if not vysledek:
-            raise ValueError("Nic není vybráno.")
-        return sorted(set(vysledek))
+        return parsuj_cisla(text, pocet, vychozi_vse=vychozi_vse)
 
     def uloz(self):
         try:
@@ -254,7 +226,7 @@ class Rozhrani:
         _p(" HLAVNÍ MENU   |   Projekt: %s   |   Lékaři: %d   |   Rozpisy: %d" % (
             self.projekt.nazev, len(self.projekt.doktori), len(self.projekt.rozpisy)))
         _p("-" * 72)
-        _p("  [L] Lékaři       – přidat, upravit, smazat, vypsat (jméno, kontakt, kvalifikace)")
+        _p("  [L] Lékaři       – přidat, upravit, smazat, vypsat (jméno, telefon, e-mail, kvalifikace)")
         _p("  [D] Dostupnost   – které dny a směny může kdo pracovat, volno / dovolená")
         _p("  [P] Pravidla     – obsazení směn, počty služeb, vztahy, kvalifikace, preference")
         _p("  [R] Rozpisy      – vytvořit nový rozpis, zobrazit, upravit, exportovat")
@@ -298,9 +270,10 @@ class Rozhrani:
     def vypis_napovedu(self):
         _p("""
 NÁPOVĚDA – jak na to
-  1. L → P  Přidej lékaře: jméno, příjmení, kontakt (Instagram/telefon/e-mail),
-            kvalifikace (nepovinné, např. chirurgie, anesteziologie).
-  2. D → U  Nastav každému lékaři, které dny v týdnu může na denní a noční směnu.
+  1. L → P  Přidej lékaře: jméno, příjmení, telefon, e-mail (zvlášť, oba povinné),
+            kvalifikace se vybírají jen čísly z katalogu (nepovinné).
+  2. D → U  Přepínej jednotlivé dny a směny lékaře (čísla 1–7 denní, 8–14 noční;
+            Enter uloží). Lze vypnout celou denní nebo celou noční směnu, ale ne obě.
      D → V  Přidej volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
   3. P → O  Nastav obsazení směn (kolik lékařů denně/nocně, všední/víkend).
      Ostatní pravidla (P) jsou nepovinná – výchozí je max. 1 služba na den
@@ -349,11 +322,12 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         if not self.projekt.doktori:
             _p("Zatím žádní lékaři. Přidej je přes L → P.")
             return
-        _p("\nČ.  Jméno a příjmení        Kontakt                    Kvalifikace")
-        _p("-" * 80)
+        _p("\nLÉKAŘI (celkem %d):" % len(self.projekt.doktori))
         for i, d in enumerate(self.projekt.doktori, start=1):
-            _p("%-3d %-23s %-26s %s" % (i, d.nazev, d.kontakt_text, d.kvalifikace_text))
-            _p("    Dostupnost: %s" % d.popis_dostupnosti())
+            _p("  %d) %s" % (i, d.nazev))
+            _p("     Telefon: %s | E-mail: %s" % (d.telefon_text, d.email_text))
+            _p("     Kvalifikace: %s" % d.kvalifikace_text)
+            _p("     Dostupnost: %s" % d.popis_dostupnosti())
 
     def vyber_doktora(self, vyzva="Vyber lékaře", vyloucit=None):
         if not self.projekt.doktori:
@@ -392,50 +366,107 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             except ValueError as chyba:
                 _p("CHYBA: %s" % chyba)
 
+    def vypis_katalog(self):
+        _p("Katalog kvalifikací (vybírá se jen čísly):")
+        _p(text_katalogu_kvalifikaci())
+
+    def nacti_kontakt(self, nazev, validacni_funkce, vyzva, vychozi=None, zakaz_zpet=False):
+        """Načte telefon/e-mail a opakuje dotaz, dokud není hodnota platná."""
+        while True:
+            text = self.cti(vyzva)
+            if not text:
+                if vychozi is not None:
+                    return vychozi
+                _p("CHYBA: %s nesmí být prázdný." % nazev)
+                continue
+            if zakaz_zpet and _klic(text) == "z":
+                return None
+            try:
+                return validacni_funkce(text)
+            except ValueError as chyba:
+                _p("CHYBA: %s" % chyba)
+
+    def nacti_kvalifikace(self, vyzva, vychozi=None, zakaz_zpet=False):
+        """Načte čísla kvalifikací z katalogu. Prázdné = výchozí / žádné."""
+        self.vypis_katalog()
+        while True:
+            text = self.cti(vyzva)
+            if zakaz_zpet and _klic(text) in ("z", "zpet"):
+                return None
+            if not text:
+                return list(vychozi) if vychozi is not None else []
+            if text.strip() == "-":
+                return []
+            try:
+                return parsuj_kvalifikace(text)
+            except ValueError as chyba:
+                _p("CHYBA: %s" % chyba)
+
     def pridat_doktora(self):
         jmeno = self.cti("Jméno (Enter = zrušit):")
         if not jmeno:
             _p("Zrušeno.")
             return
-        prijmeni = self.cti("Příjmení:")
+        prijmeni = self.cti("Příjmení (Enter = zrušit):")
         if not prijmeni:
             _p("Zrušeno.")
             return
-        kontakt = self.cti("Kontakt – Instagram / telefon / e-mail (může být prázdné):")
-        kvalifikace = self.cti("Kvalifikace – např. chirurgie, anesteziologie (odděl čárkou; může být prázdné):")
-        doktor = self.projekt.pridej_doktora(jmeno, prijmeni, kontakt, kvalifikace)
-        _p("Přidán lékař č. %d: %s | kontakt: %s | kvalifikace: %s" % (
-            len(self.projekt.doktori), doktor.nazev, doktor.kontakt_text, doktor.kvalifikace_text))
+        telefon = self.nacti_kontakt(
+            "Telefon", validuj_telefon,
+            "Telefon (povinný, např. +420 777 123 456; Z = zrušit): ", zakaz_zpet=True)
+        if telefon is None:
+            _p("Zrušeno.")
+            return
+        email = self.nacti_kontakt(
+            "E-mail", validuj_email,
+            "E-mail (povinný, např. adam@email.cz; Z = zrušit): ", zakaz_zpet=True)
+        if email is None:
+            _p("Zrušeno.")
+            return
+        kvalifikace = self.nacti_kvalifikace(
+            "Čísla kvalifikací, které lékař má (např. 1,3; Enter = žádné; Z = zrušit): ",
+            zakaz_zpet=True)
+        if kvalifikace is None:
+            _p("Zrušeno.")
+            return
+        doktor = self.projekt.pridej_doktora(jmeno, prijmeni, telefon, email, kvalifikace)
+        _p("Přidán lékař č. %d: %s" % (len(self.projekt.doktori), doktor.nazev))
+        _p("  Telefon: %s | E-mail: %s" % (doktor.telefon_text, doktor.email_text))
+        _p("  Kvalifikace: %s | Dostupnost: %s" % (doktor.kvalifikace_text, doktor.popis_dostupnosti()))
         self.uloz()
-        if self.ano("Nastavit dostupnost hned? [A/n]:", True):
-            self.nastav_dostupnost_doktora(doktor)
+        if self.ano("Nastavit dostupnost hned? (můžeš přepínat jednotlivé dny a směny) [A/n]:", True):
+            self.upravit_dostupnost_editor(doktor)
 
     def upravit_doktora(self):
         doktor = self.vyber_doktora("Kterého lékaře upravit")
         if doktor is None:
             return
-        _p("Aktuální údaje: %s | kontakt: %s | kvalifikace: %s" % (
-            doktor.nazev, doktor.kontakt_text, doktor.kvalifikace_text))
+        _p("Aktuální údaje:")
+        _p("  Jméno a příjmení: %s" % doktor.nazev)
+        _p("  Telefon: %s | E-mail: %s" % (doktor.telefon_text, doktor.email_text))
+        _p("  Kvalifikace: %s" % doktor.kvalifikace_text)
+        _p("  Dostupnost: %s" % doktor.popis_dostupnosti())
         jmeno = self.cti("Nové jméno (Enter = ponechat):")
         prijmeni = self.cti("Nové příjmení (Enter = ponechat):")
-        kontakt = self.cti("Nový kontakt (Enter = ponechat, '-' = smazat):")
-        kvalifikace = self.cti("Nové kvalifikace (Enter = ponechat, '-' = smazat):")
-        novy_kontakt = None
-        if kontakt == "-":
-            novy_kontakt = ""
-        elif kontakt:
-            novy_kontakt = kontakt
-        nova_kval = None
-        if kvalifikace == "-":
-            nova_kval = ""
-        elif kvalifikace:
-            nova_kval = kvalifikace
+        telefon = self.nacti_kontakt(
+            "Telefon", validuj_telefon,
+            "Nový telefon (Enter = ponechat): ", vychozi=doktor.telefon)
+        email = self.nacti_kontakt(
+            "E-mail", validuj_email,
+            "Nový e-mail (Enter = ponechat): ", vychozi=doktor.email)
+        _p("Nynější kvalifikace: %s" % doktor.kvalifikace_text)
+        kvalifikace = self.nacti_kvalifikace(
+            "Nové kvalifikace – čísla z katalogu (Enter = ponechat, '-' = smazat): ",
+            vychozi=list(doktor.kvalifikace))
         self.projekt.uprav_doktora(
             doktor.id, jmeno=jmeno or None, prijmeni=prijmeni or None,
-            kontakt=novy_kontakt, kvalifikace=nova_kval,
+            telefon=telefon, email=email, kvalifikace=kvalifikace,
         )
-        _p("Uloženo: %s" % doktor.nazev)
+        _p("Uloženo: %s | telefon: %s | e-mail: %s | kvalifikace: %s" % (
+            doktor.nazev, doktor.telefon_text, doktor.email_text, doktor.kvalifikace_text))
         self.uloz()
+        if self.ano("Upravit dostupnost lékaře (jednotlivé dny a směny)? [A/n]:", True):
+            self.upravit_dostupnost_editor(doktor)
 
     def smazat_doktora(self):
         doktor = self.vyber_doktora("Kterého lékaře smazat")
@@ -455,7 +486,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
     def menu_dostupnost(self):
         while True:
             _p("\n--- DOSTUPNOST ---")
-            _p("  [U] Upravit týdenní dostupnost lékaře (denní/noční směna)")
+            _p("  [U] Upravit dostupnost lékaře (přepínat jednotlivé dny a směny)")
             _p("  [V] Přidat volno / dovolenou (konkrétní dny)")
             _p("  [S] Smazat volno / dovolenou")
             _p("  [P] Přehled dostupnosti všech lékařů")
@@ -476,19 +507,69 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             else:
                 _p("Neznámá volba.")
 
+    def popis_mrizky_dostupnosti(self, denni, nocni):
+        denni_casti = []
+        nocni_casti = []
+        for i in range(7):
+            denni_casti.append("%d %s=%s" % (i + 1, DNY_ZKRATKY[i], "ANO" if i in denni else "NE"))
+            nocni_casti.append("%d %s=%s" % (i + 8, DNY_ZKRATKY[i], "ANO" if i in nocni else "NE"))
+        return "  Denní: " + ", ".join(denni_casti) + "\n  Noční: " + ", ".join(nocni_casti)
+
+    def upravit_dostupnost_editor(self, doktor):
+        """Přepínání jednotlivých dnů a směn lékaře (ANO/NE) po jednom."""
+        denni = set(doktor.dostupnost[DENNI])
+        nocni = set(doktor.dostupnost[NOCNI])
+        _p("\nDOSTUPNOST LÉKAŘE – %s" % doktor.nazev)
+        _p("Čísla 1–7 = denní směna (1 = pondělí … 7 = neděle), 8–14 = noční směna (8 = pondělí … 14 = neděle).")
+        while True:
+            _p("")
+            _p(self.popis_mrizky_dostupnosti(denni, nocni))
+            _p("Zadej čísla pro přepnutí (např. '3' přepne středu denní, '4' čtvrtek denní, '8-14' celou noční).")
+            _p("  [V] všechny dny na obou směnách ANO | [Z] všechny dny na obou směnách NE | [Q] zrušit | Enter = uložit")
+            text = self.cti("Volba: ")
+            if not text:
+                if not denni and not nocni:
+                    _p("CHYBA: Lékař nemůže pracovat ani na jedné směně – musí mít alespoň jeden den "
+                       "na denní nebo noční směně. Zkus to znovu.")
+                    continue
+                self.projekt.nastav_dostupnost(doktor.id, denni, nocni)
+                _p("Dostupnost uložena: %s" % doktor.popis_dostupnosti())
+                self.uloz()
+                return True
+            klic = _klic(text)
+            if klic in ("q", "zpet", "zrusit"):
+                _p("Zrušeno (dostupnost zůstala beze změny).")
+                return False
+            if klic in ("v", "vse", "vsechny"):
+                denni = set(range(7))
+                nocni = set(range(7))
+                continue
+            if klic in ("z", "zadne", "zadny"):
+                denni = set()
+                nocni = set()
+                _p("Všechny dny vypnuty. Teď nějaký den zapni (např. '1' = pondělí denní), "
+                   "jinak nepůjde dostupnost uložit.")
+                continue
+            try:
+                indexy = parsuj_cisla(text, 14, vychozi_vse=False)
+            except ValueError as chyba:
+                _p("CHYBA: %s" % chyba)
+                continue
+            for index in indexy:
+                if index < 7:
+                    if index in denni:
+                        denni.remove(index)
+                    else:
+                        denni.add(index)
+                else:
+                    den = index - 7
+                    if den in nocni:
+                        nocni.remove(den)
+                    else:
+                        nocni.add(den)
+
     def nastav_dostupnost_doktora(self, doktor):
-        _p("\nAktuální dostupnost – %s: %s" % (doktor.nazev, doktor.popis_dostupnosti()))
-        _p("Zadej dny v týdnu, kdy může pracovat:")
-        _p("  vse = všechny dny | zadne = žádné | vsedni | vikend")
-        _p("  po út st čt pá so ne | čísla 1-7 (1 = pondělí) | rozsahy 1-5, po-pa")
-        dny_denni = self.nacti_dny_tydnu("Denní směna (Enter = ponechat současné):")
-        if dny_denni is not None:
-            self.projekt.dostupnost_doktora(doktor.id, DENNI, dny_denni)
-        dny_nocni = self.nacti_dny_tydnu("Noční směna (Enter = ponechat současné):")
-        if dny_nocni is not None:
-            self.projekt.dostupnost_doktora(doktor.id, NOCNI, dny_nocni)
-        _p("Nová dostupnost – %s: %s" % (doktor.nazev, doktor.popis_dostupnosti()))
-        self.uloz()
+        return self.upravit_dostupnost_editor(doktor)
 
     def pridat_volno(self):
         doktor = self.vyber_doktora("Komu přidat volno / dovolenou")
@@ -883,23 +964,23 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         self.uloz()
 
     def vyber_kvalifikaci(self):
-        kvalifikace = sorted({k for d in self.projekt.doktori for k in d.kvalifikace})
-        if not kvalifikace:
-            _p("Žádný lékař nemá zadanou kvalifikaci. Přidej ji v menu L → U.")
-            return None
-        for i, k in enumerate(kvalifikace, start=1):
-            _p("  %d) %s" % (i, k))
+        """Výběr z pevného číselného katalogu kvalifikací (žádný volný text)."""
+        self.vypis_katalog()
         while True:
-            text = self.cti("Vyber kvalifikaci (číslo, Enter = zpět):")
+            text = self.cti("Vyber kvalifikaci (číslo 1–%d, Enter = zpět): " % len(KATALOG_KVALIFIKACI))
             if not text:
                 return None
             try:
                 cislo = int(text)
-                if 1 <= cislo <= len(kvalifikace):
-                    return kvalifikace[cislo - 1]
+                if 1 <= cislo <= len(KATALOG_KVALIFIKACI):
+                    kvalifikace = KATALOG_KVALIFIKACI[cislo - 1]
+                    if not any(kvalifikace in d.kvalifikace for d in self.projekt.doktori):
+                        _p("Pozor: kvalifikaci '%s' nemá zatím žádný lékař – požadavek na ni "
+                           "půjde splnit jen tehdy, když ji nějakému lékaři přidáš (L → U)." % kvalifikace)
+                    return kvalifikace
             except ValueError:
                 pass
-            _p("Zadej číslo 1 až %d." % len(kvalifikace))
+            _p("Zadej číslo 1 až %d." % len(KATALOG_KVALIFIKACI))
 
     def popis_pozadavku(self, p):
         smena = "denní" if p["smena"] == "DENNI" else "noční"

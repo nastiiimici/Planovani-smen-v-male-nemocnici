@@ -14,9 +14,9 @@ class TestExportRozpisu(unittest.TestCase):
 
     def setUp(self):
         self.p = Projekt("Nemocnice U Sv. Anny")
-        self.a = self.p.pridej_doktora("Adam", "Novák", "@adam.novak", "chirurgie")
-        self.b = self.p.pridej_doktora("Barbora", "Svobodová", "777 123 456", "")
-        self.c = self.p.pridej_doktora("Cyril", "Dvořák", "cyril@email.cz", "chirurgie")
+        self.a = self.p.pridej_doktora("Adam", "Novák", "+420 777 123 456", "adam@email.cz", "1")
+        self.b = self.p.pridej_doktora("Barbora", "Svobodová", "777 123 456", "barbora@email.cz", [])
+        self.c = self.p.pridej_doktora("Cyril", "Dvořák", "601 222 333", "cyril@email.cz", ["1"])
         self.start = date(2026, 1, 5)
         ids = [self.a.id, self.b.id, self.c.id]
         # Platný rozpis na 2 dny: den 1 Adam / Barbora, den 2 Cyril / Adam.
@@ -59,12 +59,16 @@ class TestExportRozpisu(unittest.TestCase):
             self.assertIn("Vytisknout / uložit jako PDF", html_text)
             self.assertIn("window.print()", html_text)
             self.assertIn("Adam Novák", html_text)
-            self.assertIn("@adam.novak", html_text)
+            self.assertIn("+420 777 123 456", html_text)
+            self.assertIn("adam@email.cz", html_text)
+            self.assertIn("<th>Telefon</th><th>E-mail</th>", html_text)
             self.assertIn("777 123 456", html_text)
+            self.assertIn("barbora@email.cz", html_text)
             self.assertIn("05.01.2026", html_text)
             self.assertIn("Stav:", html_text)
             self.assertNotIn("CHYBÍ", html_text)
             self.assertNotIn("Upozornění k rozpisu", html_text)
+            self.assertNotIn("instagram", html_text.lower())
             # CSV
             with open(vysledek["csv"], "rb") as f:
                 self.assertEqual(f.read(3), b"\xef\xbb\xbf")
@@ -72,16 +76,19 @@ class TestExportRozpisu(unittest.TestCase):
                 radky = list(csv.reader(f, delimiter=";"))
             self.assertEqual(radky[0], [
                 "cislo_rozpisu", "nazev", "den", "datum", "den_v_tydnu", "smena",
-                "pozadovano", "pocet", "chybi", "lekari", "kontakty",
+                "pozadovano", "pocet", "chybi", "lekari", "telefony", "emaily",
             ])
             self.assertEqual(len(radky), 1 + 2 * 2)
             self.assertEqual(radky[1][0], "1")
             self.assertEqual(radky[1][5], "DENNI")
             self.assertEqual(radky[1][6:9], ["1", "1", "0"])
             self.assertEqual(radky[1][9], "Adam Novák")
-            self.assertEqual(radky[1][10], "@adam.novak")
+            self.assertEqual(radky[1][10], "+420 777 123 456")
+            self.assertEqual(radky[1][11], "adam@email.cz")
             self.assertEqual(radky[2][5], "NOCNI")
             self.assertEqual(radky[2][9], "Barbora Svobodová")
+            self.assertEqual(radky[2][10], "777 123 456")
+            self.assertEqual(radky[2][11], "barbora@email.cz")
 
     def test_calendare_ics(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -108,8 +115,8 @@ class TestExportRozpisu(unittest.TestCase):
 
     def test_html_chybejici_a_escapovani(self):
         p = Projekt("Nemocnice <Test> & syn")
-        a = p.pridej_doktora("Adam", "<Novák>", "@adam&syn")
-        b = p.pridej_doktora("Barbora", "Svobodová", "")
+        a = p.pridej_doktora("Adam", "<Novák>", "777 123 456", "adam&syn@email.cz")
+        b = p.pridej_doktora("Barbora", "Svobodová", "777 654 321", "barbora@email.cz")
         rozpis = p.pridej_rozpis(date(2026, 1, 5), 1, [a.id, b.id], [[a.id], []])
         # Schválně necháme chybět noční směnu.
         with tempfile.TemporaryDirectory() as tmp:
@@ -119,7 +126,7 @@ class TestExportRozpisu(unittest.TestCase):
                 text = f.read()
             self.assertIn("Nemocnice &lt;Test&gt; &amp; syn", text)
             self.assertIn("Adam &lt;Novák&gt;", text)
-            self.assertIn("@adam&amp;syn", text)
+            self.assertIn("adam&amp;syn@email.cz", text)
             self.assertIn("CHYBÍ – chybí 1", text)
             self.assertIn("Upozornění k rozpisu", text)
             cesta_csv = os.path.join(tmp, "x.csv")

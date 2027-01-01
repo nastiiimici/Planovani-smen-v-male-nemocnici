@@ -6,7 +6,7 @@
 - **Škola:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Kontakt:** GitHub [nastiiimici](https://github.com/nastiiimici)
 - **Repozitář:** <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici>
-- **Rok:** 2026–2027, verze 2.0
+- **Rok:** 2026–2027, verze 2.1
 - **Jazyk:** Python 3.8 nebo novější, pouze standardní knihovna (žádné knihovny třetích stran)
 
 Podrobná dokumentace je v souboru [doc/dokumentace.md](doc/dokumentace.md).
@@ -15,9 +15,9 @@ Podrobná dokumentace je v souboru [doc/dokumentace.md](doc/dokumentace.md).
 
 Aplikace je konzolová, ovládá se **krátkými příkazy** (jedno písmeno / číslo) v přehledném menu. Po spuštění je **prázdná – neobsahuje žádná předvyplněná data ani ukázkové rozpisy**. Všechno si uživatel vytváří sám:
 
-1. **Lékaři (L)** – přidání lékaře: jméno, příjmení, kontakt (Instagram / telefon / e-mail) a nepovinně kvalifikace (atestace). Lékaře lze upravit, vypsat i smazat.
-2. **Dostupnost (D)** – pro každého lékaře se nastaví, které dny v týdnu může na denní a noční směnu (např. `po út st čt pá`, `1-5`, `vsedni`, `vikend`, `vse`, `zadne`). Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
-3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci, preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
+1. **Lékaři (L)** – přidání lékaře: jméno, příjmení, **telefon** a **e-mail** (zvlášť, oba povinné – žádný Instagram) a nepovinně kvalifikace. Kvalifikace se neopisují ručně: aplikace nabídne **číslovaný katalog** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …) a zadáš jen čísla těch, které lékař má. Při úpravě lékaře (`L → U`) lze upravit i jeho dostupnost.
+2. **Dostupnost (D)** – přepínání **jednotlivých dnů a směn** lékaře (čísla 1–7 = denní pondělí–neděle, 8–14 = noční pondělí–neděle; `3` vypne/zapne středu denní, `4` čtvrtek denní…). Lze vypnout celou denní nebo celou noční směnu, ale **ne obě zároveň** – lékaře, který nemůže nikdy pracovat, aplikace vytvořit/nastavit nedovolí. Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
+3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
 4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. Rozpis lze zobrazit, **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
 5. **Export (R → E)** – vytvoří HTML přehled s tlačítkem **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF), CSV tabulku a kalendáře **`.ics`** pro každého lékaře.
 6. **Projekt (S)** – více projektů (různé nemocnice): uložit jako, načíst jiný, vytvořit nový prázdný. Data se automaticky ukládají do `data/projekt.json` (JSON se necommituje do Gitu).
@@ -70,11 +70,11 @@ V podmenu všude funguje `Z` = zpět a `Enter` často znamená výchozí hodnotu
 Příklad první práce s aplikací:
 
 ```text
-L → P   Adam / Novák / @adam.novak / chirurgie → n (dostupnost později)
-L → P   Barbora / Svobodová / 777 123 456 / Enter → n
+L → P   Adam / Novák / +420 777 123 456 / adam@email.cz / 1 (katalog: chirurgie) → n (dostupnost později)
+L → P   Barbora / Svobodová / 777 654 321 / barbora@email.cz / Enter (žádná kvalifikace) → n
+L → U   1 → Enter (jméno) → Enter (příjmení) → Enter (telefon) → Enter (e-mail) → Enter (kvalifikace)
+        → Enter (Ano, upravit dostupnost) → 3 (vypne středu denní) → 8-14 (vypne celou noční) → Enter (uložit)
 L → Z
-D → U   1 → Enter (denní všechny dny) → zadne (žádné noci)
-D → Z
 R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit) → 1 (první rozpis)
 R → V   1 (zobrazit)
 R → U   1 → O (odebrat lékaře) → 1 → d → 1 → a (ponechat i s upozorněním)
@@ -136,8 +136,8 @@ vystupy/                 vytváří se za běhu – exporty rozpisů (HTML, CSV,
 
 - **Logy** jsou v `logy/beh-<datum>-<cas>-<PID>/`: `hlavni.log` (řídicí proces) a `pracovnik-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě, takže jde dohledat průběh i po pádu nebo restartu PC. Při dalším spuštění aplikace upozorní na běhy bez řádku `KONEC`.
 - **Exporty** příkaz R → E ukládá do `vystupy/rozpis-<ID>/`:
-  - `prehled.html` – přehledný rozpis s kontakty a tlačítkem „Vytisknout / uložit jako PDF“,
-  - `rozpis.csv` – tabulka pro Excel (středník, UTF-8 s BOM),
+  - `prehled.html` – přehledný rozpis s oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“,
+  - `rozpis.csv` – tabulka pro Excel (středník, UTF-8 s BOM, sloupce `telefony` a `emaily` zvlášť),
   - `kalendar/Jmeno_Prijmeni.ics` – kalendář pro každého lékaře.
 
 ## Testy
@@ -155,7 +155,7 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu, dostupnost a volna, pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové konfigurace pro testy jsou ve složce `test/data/`, aby v `data/` nezůstala žádná předvyplněná data.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové konfigurace pro testy jsou ve složce `test/data/`, aby v `data/` nezůstala žádná předvyplněná data.
 
 ## Dokumentace, licence a známé chyby
 

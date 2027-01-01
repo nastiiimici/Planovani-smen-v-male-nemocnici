@@ -165,9 +165,14 @@ def _html_stranka(projekt, rozpis, cas_exportu):
                     if doktor is None:
                         obsah.append('<div class="osoba chybi">Neznámý lékař #%s</div>' % id_doktora)
                     else:
+                        kontakty = []
+                        if doktor.telefon:
+                            kontakty.append("tel. " + doktor.telefon)
+                        if doktor.email:
+                            kontakty.append(doktor.email)
                         kontakt = ""
-                        if doktor.kontakt:
-                            kontakt = '<span class="kontakt">%s</span>' % esc(doktor.kontakt)
+                        if kontakty:
+                            kontakt = '<span class="kontakt">%s</span>' % esc(" · ".join(kontakty))
                         obsah.append('<div class="osoba">%s%s</div>' % (esc(doktor.nazev), kontakt))
             elif pozadovano == 0:
                 obsah.append('<div class="osoba">–</div>')
@@ -178,15 +183,17 @@ def _html_stranka(projekt, rozpis, cas_exportu):
             den + 1, datum.strftime("%d.%m.%Y"), esc(NAZVY_DNU[datum.weekday()]), bunky[0], bunky[1]))
     casti.append("</tbody></table>")
 
-    # Přehled lékařů a kontaktů
+    # Přehled lékařů a kontaktů (telefon a e-mail zvlášť)
     casti.append("<h2>Lékaři a kontakty</h2>")
-    casti.append("<table><thead><tr><th>Lékař</th><th>Kontakt</th><th>Kvalifikace</th></tr></thead><tbody>")
+    casti.append("<table><thead><tr><th>Lékař</th><th>Telefon</th><th>E-mail</th>"
+                 "<th>Kvalifikace</th></tr></thead><tbody>")
     for id_doktora in rozpis.vybrani_ids:
         doktor = projekt.najdi_doktora(id_doktora)
         if doktor is None:
             continue
-        casti.append("<tr><td>%s</td><td>%s</td><td>%s</td></tr>" % (
-            esc(doktor.nazev), esc(doktor.kontakt_text), esc(doktor.kvalifikace_text)))
+        casti.append("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+            esc(doktor.nazev), esc(doktor.telefon_text), esc(doktor.email_text),
+            esc(doktor.kvalifikace_text)))
     casti.append("</tbody></table>")
 
     casti.append('<p class="paticka">Vygenerováno %s · Plánování služeb lékařů · '
@@ -208,7 +215,7 @@ def zapis_csv(cesta, projekt, rozpis):
         zapisovac = csv.writer(soubor, delimiter=";")
         zapisovac.writerow([
             "cislo_rozpisu", "nazev", "den", "datum", "den_v_tydnu", "smena",
-            "pozadovano", "pocet", "chybi", "lekari", "kontakty",
+            "pozadovano", "pocet", "chybi", "lekari", "telefony", "emaily",
         ])
         for den in range(rozpis.pocet_dni):
             datum = _datum(rozpis, den)
@@ -216,15 +223,18 @@ def zapis_csv(cesta, projekt, rozpis):
                 index = 2 * den + smena
                 ids = list(rozpis.tymy[index])
                 jmena = [_lekar(projekt, i) for i in ids]
-                kontakty = []
+                telefony = []
+                emaily = []
                 for i in ids:
                     doktor = projekt.najdi_doktora(i)
-                    kontakty.append(doktor.kontakt if doktor is not None and doktor.kontakt else "-")
+                    telefony.append(doktor.telefon if doktor is not None and doktor.telefon else "-")
+                    emaily.append(doktor.email if doktor is not None and doktor.email else "-")
                 pozadovano = projekt.pocet_pozadovany(datum, smena)
                 chybi = max(0, pozadovano - len(ids))
                 zapisovac.writerow([
                     rozpis.id, rozpis.nazev, den + 1, datum.isoformat(), NAZVY_DNU[datum.weekday()],
-                    SMENY[smena], pozadovano, len(ids), chybi, ", ".join(jmena), ", ".join(kontakty),
+                    SMENY[smena], pozadovano, len(ids), chybi, ", ".join(jmena),
+                    ", ".join(telefony), ", ".join(emaily),
                 ])
     return cesta
 

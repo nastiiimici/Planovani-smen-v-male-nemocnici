@@ -8,8 +8,9 @@ from datetime import date
 from test.pomocne import CESTA_PROJEKTU
 from src.projekt import (
     Projekt, parsuj_datum, parsuj_dny_v_tydnu, text_dnu_v_tydnu, parsuj_rozsah_dnu,
-    parsuj_kvalifikace, format_datum, format_obdobi, text_dni, bezpecny_nazev_souboru,
-    seznam_projektu,
+    parsuj_kvalifikace, parsuj_cisla, normalizuj_kvalifikaci, text_katalogu_kvalifikaci,
+    validuj_telefon, validuj_email, format_datum, format_obdobi, text_dni,
+    bezpecny_nazev_souboru, seznam_projektu, KATALOG_KVALIFIKACI,
 )
 from src.konfigurace import DENNI, NOCNI, bez_diakritiky, text_lekaru
 from src.hledac import priprav_kandidaty, najdi_vsechny
@@ -21,9 +22,9 @@ class TestProjekt(unittest.TestCase):
 
     def setUp(self):
         self.p = Projekt("Nemocnice Test")
-        self.a = self.p.pridej_doktora("Adam", "Novák", "@adam.novak", "chirurgie")
-        self.b = self.p.pridej_doktora("Barbora", "Svobodová", "777 123 456", "")
-        self.c = self.p.pridej_doktora("Cyril", "Dvořák", "cyril@email.cz", "chirurgie")
+        self.a = self.p.pridej_doktora("Adam", "Novák", "+420 777 123 456", "adam@email.cz", "1")
+        self.b = self.p.pridej_doktora("Barbora", "Svobodová", "777 123 456", "barbora@email.cz", [])
+        self.c = self.p.pridej_doktora("Cyril", "Dvořák", "+420 601 222 333", "cyril@email.cz", ["1"])
 
     # ------------------------------------------------------------------
     # Pomocné parsování
@@ -70,8 +71,42 @@ class TestProjekt(unittest.TestCase):
             parsuj_rozsah_dnu("neco")
 
     def test_dalsi_pomocne(self):
-        self.assertEqual(parsuj_kvalifikace("chirurgie, anesteziologie; chirurgie"), ["chirurgie", "anesteziologie"])
+        self.assertEqual(parsuj_kvalifikace("1,2;1"), ["chirurgie", "intenzivní medicína"])
+        self.assertEqual(parsuj_kvalifikace("1-3"), ["chirurgie", "intenzivní medicína", "anesteziologie"])
         self.assertEqual(parsuj_kvalifikace(""), [])
+        self.assertEqual(parsuj_kvalifikace("-"), [])
+        self.assertEqual(parsuj_kvalifikace(["chirurgie", "anesteziologie"]), ["chirurgie", "anesteziologie"])
+        self.assertEqual(parsuj_kvalifikace([]), [])
+        # Volný text kvalifikací není povolený.
+        for spatne in ("chirurgie", "nesmysl", "1,nesmysl", "11", "0", "1-11"):
+            with self.assertRaises(ValueError):
+                parsuj_kvalifikace(spatne)
+        with self.assertRaises(ValueError):
+            parsuj_kvalifikace(["vymyšlená kvalifikace"])
+        self.assertEqual(normalizuj_kvalifikaci("intenzivni_medicina"), "intenzivní medicína")
+        self.assertEqual(normalizuj_kvalifikaci("chirurgie"), "chirurgie")
+        self.assertEqual(normalizuj_kvalifikaci("Chirurgie"), "chirurgie")
+        with self.assertRaises(ValueError):
+            normalizuj_kvalifikaci("nesmysl")
+        self.assertIn("1) chirurgie", text_katalogu_kvalifikaci())
+        self.assertIn("2) intenzivní medicína", text_katalogu_kvalifikaci())
+        self.assertGreaterEqual(len(KATALOG_KVALIFIKACI), 8)
+        self.assertEqual(parsuj_cisla("1,3-4", 5), [0, 2, 3])
+        self.assertEqual(parsuj_cisla("", 3, vychozi_vse=True), [0, 1, 2])
+        with self.assertRaises(ValueError):
+            parsuj_cisla("", 3, vychozi_vse=False)
+        with self.assertRaises(ValueError):
+            parsuj_cisla("6", 5)
+        # Telefon a e-mail zvlášť, s validací.
+        self.assertEqual(validuj_telefon(" +420 777 123 456 "), "+420 777 123 456")
+        self.assertEqual(validuj_telefon("777-123-456"), "777-123-456")
+        self.assertEqual(validuj_email(" adam@email.cz "), "adam@email.cz")
+        for spatny_telefon in ("", "abc", "123", "12345678901234567", "777@email.cz"):
+            with self.assertRaises(ValueError):
+                validuj_telefon(spatny_telefon)
+        for spatny_email in ("", "adam", "adam@", "@email.cz", "adam@email", "adam@email.c z"):
+            with self.assertRaises(ValueError):
+                validuj_email(spatny_email)
         self.assertEqual(format_datum(date(2026, 1, 5)), "05.01.2026")
         self.assertEqual(format_obdobi(date(2026, 1, 5), 7), "05.01.2026 – 11.01.2026")
         self.assertEqual(format_obdobi(date(2026, 1, 5), 1), "05.01.2026")
@@ -91,35 +126,57 @@ class TestProjekt(unittest.TestCase):
     def test_pridani_doktoru(self):
         self.assertEqual([d.id for d in self.p.doktori], [1, 2, 3])
         self.assertEqual(self.a.nazev, "Adam Novák")
-        self.assertEqual(self.a.kontakt, "@adam.novak")
+        self.assertEqual(self.a.telefon, "+420 777 123 456")
+        self.assertEqual(self.a.email, "adam@email.cz")
+        self.assertEqual(self.a.telefon_text, "+420 777 123 456")
+        self.assertEqual(self.a.email_text, "adam@email.cz")
         self.assertEqual(self.a.kvalifikace, ["chirurgie"])
-        self.assertEqual(self.a.kontakt_text, "@adam.novak")
-        self.assertEqual(self.b.kontakt_text, "777 123 456")
-        self.assertEqual(self.a.kvalifikace_text, "chirurgie")
+        self.assertEqual(self.b.kvalifikace, [])
         self.assertEqual(self.b.kvalifikace_text, "-")
+        self.assertEqual(self.b.telefon, "777 123 456")
+        self.assertEqual(self.b.email, "barbora@email.cz")
         self.assertEqual(self.a.dostupnost, [set(range(7)), set(range(7))])
         self.assertIn("denní: všechny dny", self.a.popis_dostupnosti())
+        self.assertNotIn("instagram", (self.a.telefon + self.a.email).lower())
 
-    def test_duplicitni_jmeno(self):
+    def test_duplicitni_jmeno_a_neplatni_telefon_email(self):
         with self.assertRaises(ValueError):
-            self.p.pridej_doktora("Adam", "Novák", "", "")
+            self.p.pridej_doktora("Adam", "Novák", "777 111 222", "jiny@email.cz", "")
         with self.assertRaises(ValueError):
-            self.p.pridej_doktora("adam", "novak", "", "")
+            self.p.pridej_doktora("adam", "novak", "777 111 222", "jiny@email.cz", "")
         with self.assertRaises(ValueError):
-            self.p.pridej_doktora("", "Něco", "", "")
+            self.p.pridej_doktora("", "Něco", "777 111 222", "jiny@email.cz", "")
         with self.assertRaises(ValueError):
-            self.p.pridej_doktora("Něco", "   ", "", "")
+            self.p.pridej_doktora("Něco", "   ", "777 111 222", "jiny@email.cz", "")
+        with self.assertRaises(ValueError):
+            self.p.pridej_doktora("Nový", "Lékař", "", "novy@email.cz", "")
+        with self.assertRaises(ValueError):
+            self.p.pridej_doktora("Nový", "Lékař", "abc", "novy@email.cz", "")
+        with self.assertRaises(ValueError):
+            self.p.pridej_doktora("Nový", "Lékař", "777 111 222", "nesmysl", "")
+        with self.assertRaises(ValueError):
+            self.p.pridej_doktora("Nový", "Lékař", "777 111 222", "novy@email.cz", "chirurgie")
 
     def test_uprava_doktora(self):
-        self.p.uprav_doktora(self.a.id, jmeno="Adam", prijmeni="Novák-Hořejší", kontakt="", kvalifikace="")
+        self.p.uprav_doktora(
+            self.a.id, jmeno="Adam", prijmeni="Novák-Hořejší",
+            telefon="+420 111 222 333", email="novy@email.cz", kvalifikace="2,3")
         self.assertEqual(self.a.nazev, "Adam Novák-Hořejší")
-        self.assertEqual(self.a.kontakt, "")
+        self.assertEqual(self.a.telefon, "+420 111 222 333")
+        self.assertEqual(self.a.email, "novy@email.cz")
+        self.assertEqual(self.a.kvalifikace, ["intenzivní medicína", "anesteziologie"])
+        self.p.uprav_doktora(self.a.id, kvalifikace=[])
         self.assertEqual(self.a.kvalifikace, [])
-        self.p.uprav_doktora(self.a.id, kontakt="+420 123 456 789", kvalifikace="chirurgie, ortopedie")
-        self.assertEqual(self.a.kontakt, "+420 123 456 789")
-        self.assertEqual(self.a.kvalifikace, ["chirurgie", "ortopedie"])
+        self.p.uprav_doktora(self.a.id, kvalifikace=["chirurgie", "kardiologie"])
+        self.assertEqual(self.a.kvalifikace, ["chirurgie", "kardiologie"])
         with self.assertRaises(ValueError):
             self.p.uprav_doktora(self.a.id, jmeno="Barbora", prijmeni="Svobodová")
+        with self.assertRaises(ValueError):
+            self.p.uprav_doktora(self.a.id, email="nesmysl")
+        with self.assertRaises(ValueError):
+            self.p.uprav_doktora(self.a.id, telefon="abc")
+        with self.assertRaises(ValueError):
+            self.p.uprav_doktora(self.a.id, kvalifikace="neco")
         with self.assertRaises(ValueError):
             self.p.uprav_doktora(999, jmeno="X", prijmeni="Y")
 
@@ -148,6 +205,14 @@ class TestProjekt(unittest.TestCase):
         self.assertEqual(len(self.a.volna), 1)
         with self.assertRaises(ValueError):
             self.p.smaz_volno(self.a.id, 5)
+        # Lékař nesmí mít zakázané obě směny úplně (nemohl by nikdy pracovat).
+        with self.assertRaises(ValueError):
+            self.p.nastav_dostupnost(self.a.id, set(), set())
+        self.p.nastav_dostupnost(self.a.id, {0, 2, 4}, set())
+        self.assertEqual(self.a.dostupnost[DENNI], {0, 2, 4})
+        self.assertEqual(self.a.dostupnost[NOCNI], set())
+        with self.assertRaises(ValueError):
+            self.p.dostupnost_doktora(self.a.id, DENNI, set())  # obě prázdné -> chyba
 
     def test_smazani_doktora_a_pravidel(self):
         self.p.pocty.append({"doktor": self.a.id, "druh": "max", "cislo": 3, "oblast": "tyden", "typ": "vse"})
@@ -326,7 +391,8 @@ class TestProjekt(unittest.TestCase):
 
     def test_diagnostika_r5x(self):
         p = Projekt("R5X")
-        doktori = [p.pridej_doktora(j, "Test") for j in ("Adam", "Barbora", "Cyril", "David", "Eva", "Filip")]
+        doktori = [p.pridej_doktora(j, "Test", "777 111 222", "%s@test.cz" % j.lower())
+                   for j in ("Adam", "Barbora", "Cyril", "David", "Eva", "Filip")]
         p.obsazeni = {"DENNI": {"vsedni": 2, "vikend": 2}, "NOCNI": {"vsedni": 2, "vikend": 2}}
         for d in doktori[:4]:
             p.dostupnost_doktora(d.id, DENNI, {0, 1, 2, 3, 5, 6})  # bez pátku
@@ -340,8 +406,8 @@ class TestProjekt(unittest.TestCase):
 
     def test_diagnostika_chybejici_smena(self):
         p = Projekt("Nedostatek")
-        a = p.pridej_doktora("Adam", "Novák")
-        b = p.pridej_doktora("Barbora", "Nováková")
+        a = p.pridej_doktora("Adam", "Novák", "777 111 222", "adam@test.cz")
+        b = p.pridej_doktora("Barbora", "Nováková", "777 111 333", "barbora@test.cz")
         p.dostupnost_doktora(a.id, NOCNI, set())  # Adam nemůže na noc
         p.dostupnost_doktora(b.id, NOCNI, set())  # ani Barbora
         k = p.sestav_konfiguraci(date(2026, 1, 5), 1, [a.id, b.id])
@@ -351,8 +417,8 @@ class TestProjekt(unittest.TestCase):
 
     def test_diagnostika_obecna(self):
         p = Projekt("Obecne")
-        a = p.pridej_doktora("Adam", "Novák")
-        b = p.pridej_doktora("Barbora", "Nováková")
+        a = p.pridej_doktora("Adam", "Novák", "777 111 222", "adam@test.cz")
+        b = p.pridej_doktora("Barbora", "Nováková", "777 111 333", "barbora@test.cz")
         # Každý den 2 služby (denní+noční) po jednom, oba mohou všude, ale max. služeb
         # na den 1 a týdenní minimum 10 pro Adama -> nejde splnit, žádná směna ale není prázdná.
         p.pocty.append({"doktor": a.id, "druh": "min", "cislo": 10, "oblast": "tyden", "typ": "vse"})
@@ -387,7 +453,9 @@ class TestProjekt(unittest.TestCase):
             self.assertEqual(nacteny.to_dict(), self.p.to_dict())
             self.assertEqual(nacteny.nazev, "Nemocnice Test")
             self.assertEqual(len(nacteny.doktori), 3)
-            self.assertEqual(nacteny.doktori[0].kontakt, "@adam.novak")
+            self.assertEqual(nacteny.doktori[0].telefon, "+420 777 123 456")
+            self.assertEqual(nacteny.doktori[0].email, "adam@email.cz")
+            self.assertEqual(nacteny.doktori[0].kvalifikace, ["chirurgie"])
             self.assertEqual(nacteny.doktori[0].volna[0]["od"], date(2026, 1, 6))
             self.assertEqual(nacteny.rozpisy[0].tymy, rozpis.tymy)
             self.assertEqual(nacteny.rozpisy[0].start, date(2026, 1, 5))
@@ -409,7 +477,7 @@ class TestProjekt(unittest.TestCase):
             cesta = os.path.join(tmp, "p.json")
             self.p.uloz(cesta)
             nacteny = Projekt.nacti(cesta)
-            novy = nacteny.pridej_doktora("David", "Nový")
+            novy = nacteny.pridej_doktora("David", "Nový", "777 000 111", "david@email.cz")
             self.assertEqual(novy.id, 4)
             self.assertEqual(nacteny.dalsi_id_doktora, 5)
 
