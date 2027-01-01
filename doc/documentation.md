@@ -10,8 +10,7 @@
 | Repozitář | <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici> |
 | Škola | Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30 |
 | Typ práce | školní programátorský projekt |
-| Datum vypracování | 29. 12. 2026 – 1. 1. 2027 |
-| Verze | 2.5 |
+| Datum vypracování | 15. 12. 2026 – 1. 1. 2027 |
 | Programovací jazyk | Python 3.8 nebo novější, pouze standardní knihovna |
 | Dokument | `doc/documentation.md` |
 
@@ -1123,38 +1122,7 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 
 ---
 
-# 11. Přehled verzí a známé chyby
-
-## 11.1 Historie verzí
-
-| Verze | Datum | Změny |
-|---|---|---|
-| 1.0 | 29. 12. 2026 | První vydání: konfigurace v textových souborech, hledač, paralelní procesy, režimy, ovládání, logy, exporty, testy. |
-| 2.0 | 1. 1. 2027 | **Interaktivní aplikace s prázdným startem:** lékaři s kontakty a kvalifikacemi, týdenní dostupnost a volna, pravidla v menu, vytváření rozpisů na týden/2 týdny/měsíc/vlastní období, výběr lékařů, diagnostika chybějících směn, ruční úprava s okamžitou validací, HTML s tiskem/PDF, JSON projekty (více projektů), samostatné `test/data` fixtures (v `data/` žádné ukázky), nové testy. |
-| 2.1 | 1. 1. 2027 | **Telefon a e-mail zvlášť** (oba povinné a validované, bez Instagramu); **editor dostupnosti přepíná jednotlivé dny a směny** (1–7 denní, 8–14 noční) a je dostupný i při úpravě lékaře (`L → U`); nelze vytvořit/uložit lékaře s oběma směnami úplně zakázanými; **kvalifikace jen čísly z pevného katalogu** (1 chirurgie … 10 neurologie), volný text je odmítnut; export HTML/CSV se samostatnými sloupci Telefon a E-mail (CSV `telefony`, `emaily`); nové testy (celkem 105). |
-| 2.2 | 1. 1. 2027 | **Automatické hledání bez otázky na technologii:** `R → N` se uživatele neptá na režim, sám najde první platný rozpis. **Kód přejmenován do angličtiny:** třídy, funkce, proměnné, moduly, soubory, složky i výstupní adresáře (`src/app.py`, `solver.py`, `controller.py`, `logs/`, `outputs/`, `outputs/schedule-<ID>/overview.html`, `schedule.csv`, `calendar/`); české texty a hlášky zůstávají. Nový výchozí soubor projektu `data/project.json` (starší `projekt.json` se automaticky migruje). |
-| 2.3 | 1. 1. 2027 | **Zjednodušení podle učiva:** odstraněny moduly a konstrukce mimo probraná témata (`re`, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `contextlib`, `RawValue`); nahrazeny vlastními jednoduchými funkcemi (převod diakritiky, generátor kombinací, `med_html`). `RawValue` → `Value` (téma 12.12), `os.replace`/`fsync` odstraněny, výchozí počet procesů 2. Živý test aplikace je bez podprocesů. Doplněna kapitola 5.5 s přehledem použitých konstrukcí z výuky a přiznaná AI asistence v kapitole 6. |
-| 2.4 | 1. 1. 2027 | **HTML se po exportu automaticky otevírá v prohlížeči** (standardní modul `webbrowser`, `med_open`). V dokumentaci je uvedeno pouze obecné „AI“. |
-| 2.5 | 1. 1. 2027 | **Zjednodušení a zkrácení kódu:** odstraněny komentáře a docstringy; vlastní výjimky nahrazeny vestavěnými (`ValueError`, `SystemExit`) a tisk přes `print(error)`; odstraněna stará příkazová nadstavba řadiče a nepoužívané pomocné výstupy; `App` rozdělena do menších tříd (všechny třídy pod 500 řádků); zkráceny názvy tříd, metod a funkcí; testů je 105. |
-
-**Opravy a vylepšení během vývoje (verze 2.0):**
-
-- Nový model `Project` / `Doctor` / `Schedule` a převod na `Konfiguraci` (`build_config`), včetně automatického převodu dostupnosti a volna na pravidla `zakaz_smena`.
-- Nové `validation.med_check_teams` (detailní české zprávy i pro neúplné rozpisy) a `med_diagnose` (chybějící lékaři po dnech a směnách).
-- Nový `schedule_export.py` (HTML s tiskovým tlačítkem, CSV s kontakty, `.ics` pro všechny lékaře) a `Project` JSON ukládání.
-- Přepracované rozhraní `src/app.py` na krátké příkazy s prázdným startem; ovládání generování `s/p/o/r/x/k`; `Controller.prepare_run` pro předání hotové `Config`.
-- Opraveno: cesty nezávislé na pracovní složce (`PROJECT_ROOT`); spouštění je vždy přes `main.py`.
-- Opraveno: české tvary množství („1 lékař“, „2 lékaři“, „5 lékařů“, „2 služby“), název rozpisu bez duplicitního období, skrytí starých příkazových nápověd ze souhrnu generování.
-- Původní ukázková data přesunuta z `data/` do `test/data/`; aplikace startuje prázdná.
-
-**Změny ve verzi 2.1:**
-
-- `Doctor`: místo jednoho pole `contact` má samostatné `phone` a `email`; obě jsou povinné a validované (`med_phone`, `med_email`). Starší JSON s polem `contact` se při načtení migruje.
-- `QUALIFICATION_CATALOG` + `med_quals` (jen čísla/rozsahy z katalogu), `med_catalog`, `med_qual`; model i rozhraní odmítají volný text; výběr kvalifikace v `P → K` je také jen číselný.
-- `Project.set_availability` a `edit_availability`: mřížka 14 přepínatelných položek, invariant alespoň jedné dostupné směny; editor je součástí `D → U` i nabídky po `L → U`.
-- Export HTML/CSV přepracován na oddělené telefonní a e-mailové sloupce; aktualizovány testy, README a tato dokumentace.
-
-## 11.2 Známá omezení a otevřené problémy
+# 11 Známá omezení a otevřené problémy
 
 1. **Pevné typy směn:** pouze `DENNI` a `NOCNI` (dvanáctihodinové), jak odpovídá zadání. Jiné typy směn by vyžadovaly úpravu kódu.
 2. **Pevné časy v kalendáři:** denní 07:00–19:00, noční 19:00–07:00 (v zadání nejsou určeny); změna na jednom místě v `src/output.py`.
