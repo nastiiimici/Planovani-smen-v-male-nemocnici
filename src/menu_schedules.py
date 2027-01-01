@@ -1,8 +1,10 @@
 import os
 import queue
+import time
 from datetime import date, timedelta
 from .configuration import DAY, SHIFT_HOURS, med_doctors
 from .validation import med_diagnose
+from .solver import med_reason
 from .controller import PEN_GUINE_MODE
 from .project import med_date, med_period, med_days
 from .schedule_export import med_table, med_export, med_open
@@ -122,6 +124,7 @@ class ScheduleMenu:
         chosen_warning = None
         chosen_found = 0
         last_config = None
+        timed_out = False
         for index, (config, warning) in enumerate(attempts):
             config.source = "Projekt: %s | %s" % (self.project.name, med_period(start, day_count))
             config.settings = {"rezim": mode, "procesy": self.project.processes}
@@ -131,12 +134,17 @@ class ScheduleMenu:
             self.controller.prepare_run(config)
             print("\nSpouštím generování… (může to chvíli trvat)")
             answer = self.controller.start_run()
-            if answer:
+            if answer and index == 0:
                 print(answer)
+            outcome = "done"
             if self.controller.state in ("BEZI", "PAUZA"):
                 print("Během generování můžeš psát: s = stav, p = pauza, o = pokračuj, r = restart, "
                    "x = přerušit a vrátit se do menu, k = konec aplikace.")
-                self.wait_run()
+                time_limit = 3.0 if index == 0 and len(attempts) > 1 else 8.0
+                outcome = self.wait_run(time_limit)
+            if outcome == "timeout":
+                timed_out = True
+                continue
             if self.controller.run is None:
                 return
             stored = list(self.controller.run.stored)
@@ -147,12 +155,17 @@ class ScheduleMenu:
                 break
         if chosen is None:
             print("\nŽádný úplný rozpis se nepodařilo najít ani se spravedlivým rozdělením.")
-            if full_weeks > 0 and self.project.min_hours > 0:
-                print("  - Úvazek: každý lékař musí mít alespoň %d h/týden (P → Ú); zkontroluj maxima (L → U)." % (
-                    self.project.min_hours))
-            print("Kde chybí lékaři nebo co brání rozpisu:")
-            for line in med_diagnose(last_config):
-                print("  - " + line)
+            if timed_out:
+                print("  - Některé pokusy byly ukončeny po časovém limitu.")
+            reason = med_reason(last_config)
+            if reason:
+                print("Důvod: %s" % reason)
+            else:
+                if full_weeks > 0 and self.project.min_hours > 0:
+                    print("  - Zkontroluj úvazek (P → Ú, maxima lékařů v L → U).")
+                print("Kde chybí lékaři nebo co brání rozpisu:")
+                for line in med_diagnose(last_config):
+                    print("  - " + line)
             print("Můžeš upravit dostupnost (D), pravidla (P) nebo přidat další lékaře (L).")
             return
         try:
@@ -173,9 +186,23 @@ class ScheduleMenu:
             print("Upozornění:")
             for problem in schedule.problems:
                 print("  - " + problem)
-    def wait_run(self):
+    def wait_run(self, time_limit=None):
         print("> ", end="", flush=True)
+        active_time = 0.0
+        last_time = time.time()
         while self.controller.state in ("BEZI", "PAUZA"):
+            now = time.time()
+            if self.controller.state == "BEZI":
+                active_time += now - last_time
+            last_time = now
+            if (time_limit is not None and self.controller.state == "BEZI"
+                    and active_time >= time_limit):
+                self.controller.check_run()
+                if (self.controller.state in ("BEZI", "PAUZA")
+                        and self.controller.run is not None and not self.controller.run.stored):
+                    self.controller.stop_active(note="casovy limit pokusu", reason="TIMEOUT")
+                    print("\nČasový limit pro tento způsob rozdělení vypršel – zkouším další možnost…")
+                    return "timeout"
             try:
                 line = self.input_queue.get(timeout=0.1)
             except queue.Empty:
@@ -197,7 +224,7 @@ class ScheduleMenu:
             elif command in ("x", "prerusit", "zrusit", "stop"):
                 self.controller.stop_active(note="uzivatel prerusil", reason="PRERUSENO")
                 print("Generování přerušeno. Můžeš upravit lékaře, dostupnost nebo pravidla a zkusit to znovu.")
-                return
+                return "stopped"
             elif command in ("k", "konec", "exit", "quit"):
                 self.controller.shutdown()
                 raise SystemExit("Konec")
@@ -209,6 +236,7 @@ class ScheduleMenu:
             if self.controller.state in ("BEZI", "PAUZA"):
                 print("> ", end="", flush=True)
         print("")
+        return "done"
     def pick_schedule(self, prompt="Vyber rozpis"):
         if not self.project.schedules:
             print("Zatím žádné rozpisy. Vytvoř nový přes R → N.")

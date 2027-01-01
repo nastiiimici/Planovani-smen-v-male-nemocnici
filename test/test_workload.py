@@ -2,7 +2,7 @@ import unittest
 from datetime import date
 from test.helpers import create_temp_dir, remove_temp_dir
 from src.project import Project, med_min_hours, med_max_hours, med_week_bounds
-from src.solver import med_find_all
+from src.solver import med_candidates, med_find_all, med_tasks
 class TestWorkloadHelpers(unittest.TestCase):
     def test_week_bounds_fair_distribution(self):
         self.assertEqual(med_week_bounds(14, 2, [2, 4, 3, None]), [(2, 2), (4, 4), (3, 3), (5, 6)])
@@ -170,5 +170,38 @@ class TestWorkloadGeneration(unittest.TestCase):
         schedule2 = p2.add_schedule(date(2026, 1, 5), 10, ids2, teams2)
         minimum_errors = [problem for problem in schedule2.problems if "minimum je 24 h/týden" in problem]
         self.assertEqual(minimum_errors, ["Lékař Adam X má v 1. týdnu 0 h, ale minimum je 24 h/týden."])
+    def test_static_reason_for_weekly_rule_in_partial_week(self):
+        p, doctors = self.make_project(["Adam", "Barbora"], min_hours=0)
+        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        a, b = doctors
+        p.set_availability(a.id, {0, 2}, {0, 2})
+        p.shift_counts.append({
+            "doktor": a.id, "druh": "min", "cislo": 2, "oblast": "tyden", "typ": "DENNI",
+        })
+        start = date(2026, 1, 5)
+        cfg = p.build_config(start, 8, [a.id, b.id], processes=2)
+        med_candidates(cfg)
+        tasks, completed, reason = med_tasks(cfg, target_tasks=4)
+        self.assertEqual(tasks, [])
+        self.assertEqual(completed, [])
+        self.assertIn("nejvýše 1 směnu", reason)
+        self.assertIn("pravidlo vyžaduje alespoň 2", reason)
+        self.assertEqual(med_find_all(cfg, limit=1), [])
+    def test_limited_availability_seven_doctors_found_quickly(self):
+        names = ["Adam", "Barbora", "Cyril", "David", "Eva", "Filip", "Gabriela"]
+        p, doctors = self.make_project(names, after_night=True, min_hours=24)
+        p.staffing = {"DENNI": {"vsedni": 2, "vikend": 2}, "NOCNI": {"vsedni": 1, "vikend": 1}}
+        p.set_availability(doctors[0].id, {0, 2, 4}, {5, 6})
+        p.set_availability(doctors[1].id, {1, 2, 3}, {1, 4, 6})
+        p.set_availability(doctors[2].id, {0, 5}, {0, 2, 5})
+        ids = [d.id for d in doctors]
+        attempts = p.build_attempts(date(2026, 1, 5), 7, ids)
+        self.assertIsNone(attempts[0][1])
+        schedule = med_find_all(attempts[0][0], limit=1)[0]
+        self.assertEqual(self.counts(attempts[0][0], schedule), {index: 3 for index in range(7)})
+        attempts14 = p.build_attempts(date(2026, 1, 5), 14, ids)
+        self.assertIsNone(attempts14[0][1])
+        schedule14 = med_find_all(attempts14[0][0], limit=1)[0]
+        self.assertEqual(len(schedule14), 28)
 if __name__ == "__main__":
     unittest.main()

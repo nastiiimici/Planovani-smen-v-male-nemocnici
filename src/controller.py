@@ -325,6 +325,7 @@ class Controller(MessageMixin, StatusMixin):
                     ),
                     name="_stethoscope_worker_%d" % i,
                 )
+                process.daemon = True
                 process.start()
                 run.processes.append(process)
                 run.pids[i] = process.pid

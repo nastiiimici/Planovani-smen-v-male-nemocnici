@@ -88,6 +88,8 @@ Při vytváření nového rozpisu (R → N) se uživatel **na žádnou technolog
 
 **Úvazek (minimum a maximum hodin týdně):** platí jen pro plné 7denní týdny od začátku období. V každém plném týdnu se nejdřív naplní minima všech lékařů, pak se zbylé směny spravedlivě rozdělují mezi všechny lékaře (dokud nedosáhnou svého maxima) a zbytek dostanou lékaři bez maxima. Když minimum nejde splnit všem (málo směn nebo to nedovolí dostupnost/ostatní pravidla), aplikace zkusí spravedlivé rozdělení, rozpis označí jako „s upozorněními“ a vypíše červené upozornění v konzoli i v HTML reportu. Když součet maxim všech lékařů nestačí na pokrytí směn v týdnu, aplikace vypíše důvod a rozpis nevytvoří.
 
+Hledání je zrychlené: prořezává větve podle toho, kolik směn ještě který lékař může stihnout (dostupnost + max. služeb na den), a sestavy zkouší přednostně s lékaři, kteří mají nejméně možností. Před spuštěním navíc staticky ověří, zda vůbec někdo může splnit týdenní/celková minima (např. pravidlo `P → C` na poslední neúplný týden) – když ne, hned vypíše konkrétní důvod. První pokus (ideálně spravedlivé rozdělení) má časový limit 3 s, záložní pokusy 8 s aktivního času (bez pauzy), takže se aplikace nikdy nezasekne a v nejhorším přejde na záložní rozpis s upozorněním.
+
 Režimy hledání (LIMIT / BEZ OMEZENÍ / TIMEOUT) zůstávají jen jako vnitřní možnost pro testy a odborné použití, v menu se neobjevují.
 
 Během generování (běží skutečné paralelní pracovní procesy) lze psát krátké příkazy:
@@ -161,7 +163,7 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), týdenní úvazky a spravedlivé rozdělení směn (`test/test_workload.py`), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **98 testů**.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), týdenní úvazky a spravedlivé rozdělení směn (`test/test_workload.py`), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **100 testů**.
 
 ## Použité konstrukce z výuky
 

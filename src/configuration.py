@@ -24,6 +24,10 @@ class Config:
         self._max_day = None
         self._remaining_total = None
         self._remaining_week = None
+        self._remaining_doctor_week = None
+        self._remaining_doctor_total = None
+        self._doctor_day_caps = None
+        self._doctor_priorities = None
         self._reason_cache = False
 DIACRITICS = {
     "á": "a", "č": "c", "ď": "d", "é": "e", "ě": "e", "í": "i",

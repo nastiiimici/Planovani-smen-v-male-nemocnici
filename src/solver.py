@@ -58,6 +58,100 @@ def _prepare_rest(config):
         remaining_week.append(week)
     config._remaining_total = remaining_total
     config._remaining_week = remaining_week
+def _prepare_doctor_rest(config):
+    if config._remaining_doctor_week is not None:
+        return
+    groups = _rule_groups(config)
+    day_count = config.day_count
+    doctor_count = len(config.doctor_list)
+    max_per_day_value = config._max_day if config._max_day is not None else 2
+    day_caps = [[[0, 0, 0] for _ in range(day_count)] for _ in range(doctor_count)]
+    for doctor in range(doctor_count):
+        for day in range(day_count):
+            allowed_day = 1 if med_can_work(config, doctor, day, DAY) else 0
+            allowed_night = 1 if med_can_work(config, doctor, day, NIGHT) else 0
+            day_caps[doctor][day][0] = min(allowed_day + allowed_night, max_per_day_value)
+            day_caps[doctor][day][1] = allowed_day
+            day_caps[doctor][day][2] = allowed_night
+    week_rem = [[[0, 0, 0] for _ in range(doctor_count)] for _ in range(2 * day_count)]
+    total_rem = [[[0, 0, 0] for _ in range(doctor_count)] for _ in range(2 * day_count)]
+    number_of_weeks = (day_count + 6) // 7
+    for doctor in range(doctor_count):
+        total_suffix = [[0, 0, 0] for _ in range(day_count + 1)]
+        for day in range(day_count - 1, -1, -1):
+            for code in range(3):
+                total_suffix[day][code] = total_suffix[day + 1][code] + day_caps[doctor][day][code]
+        for week_index in range(number_of_weeks):
+            week_start = week_index * 7
+            week_end = min(day_count, week_start + 7) - 1
+            week_suffix = [[0, 0, 0] for _ in range(week_end + 2)]
+            for day in range(week_end, week_start - 1, -1):
+                for code in range(3):
+                    week_suffix[day][code] = week_suffix[day + 1][code] + day_caps[doctor][day][code]
+            for day in range(week_start, week_end + 1):
+                for shift in (DAY, NIGHT):
+                    index = 2 * day + shift
+                    same_day = [0, 0, 0]
+                    if shift == DAY and day_caps[doctor][day][2]:
+                        same_day[0] = 1
+                        same_day[2] = 1
+                    for code in range(3):
+                        week_rem[index][doctor][code] = week_suffix[day + 1][code] + same_day[code]
+                        total_rem[index][doctor][code] = total_suffix[day + 1][code] + same_day[code]
+    config._doctor_day_caps = day_caps
+    config._remaining_doctor_week = week_rem
+    config._remaining_doctor_total = total_rem
+def _prepare_priorities(config):
+    if config._doctor_priorities is not None:
+        return config._doctor_priorities
+    _prepare_doctor_rest(config)
+    groups = _rule_groups(config)
+    day_count = config.day_count
+    doctor_count = len(config.doctor_list)
+    full_weeks = day_count // 7
+    number_of_weeks = (day_count + 6) // 7
+    priorities = []
+    for week in range(number_of_weeks):
+        week_start = week * 7
+        week_end = min(day_count, week_start + 7)
+        possible = [[0, 0, 0] for _ in range(doctor_count)]
+        for doctor in range(doctor_count):
+            for day in range(week_start, week_end):
+                for code in range(3):
+                    possible[doctor][code] += config._doctor_day_caps[doctor][day][code]
+        need_all = [0] * doctor_count
+        need_day = [0] * doctor_count
+        need_night = [0] * doctor_count
+        for rule in groups.get("pocet", []):
+            data_values = rule.data_values
+            if data_values["area"] != "tyden" or data_values["kind"] != "min":
+                continue
+            if data_values.get("full_weeks") and week >= full_weeks:
+                continue
+            doctor = data_values["doctor"]
+            type_value = data_values["type_value"]
+            number = data_values["number"]
+            if type_value is None:
+                need_all[doctor] = max(need_all[doctor], number)
+            elif type_value == DAY:
+                need_day[doctor] = max(need_day[doctor], number)
+            else:
+                need_night[doctor] = max(need_night[doctor], number)
+        for shift in (DAY, NIGHT):
+            scores = []
+            for doctor in range(doctor_count):
+                possible_all, possible_day, possible_night = possible[doctor]
+                score = 0.0
+                if possible_all > 0:
+                    score += need_all[doctor] / float(possible_all) + 0.02 / float(possible_all)
+                if shift == DAY and possible_day > 0:
+                    score += need_day[doctor] / float(possible_day)
+                if shift == NIGHT and possible_night > 0:
+                    score += need_night[doctor] / float(possible_night)
+                scores.append(score)
+            priorities.append(scores)
+    config._doctor_priorities = priorities
+    return priorities
 def med_can_work(config, doctor, day, shift):
     groups = _rule_groups(config)
     for rule in groups.get("zakaz_smena", []):
@@ -105,12 +199,15 @@ def med_team_ok(config, index, team):
 def med_candidates(config):
     _rule_groups(config)
     _prepare_rest(config)
+    _prepare_doctor_rest(config)
+    priorities = _prepare_priorities(config)
     day_count = config.day_count
     doctor_count = len(config.doctor_list)
     candidates = []
     for index in range(2 * day_count):
         day = index // 2
         shift = index % 2
+        week = day // 7
         required = config.shift_counts[day][shift]
         if required == 0:
             candidates.append([()])
@@ -124,6 +221,8 @@ def med_candidates(config):
             for team in med_combinations(suitable, required):
                 if med_team_ok(config, index, team):
                     teams.append(team)
+        scores = priorities[week * 2 + shift]
+        teams.sort(key=lambda team: sum(scores[doctor] for doctor in team), reverse=True)
         candidates.append(teams)
     config.candidates = candidates
     return candidates
@@ -139,16 +238,19 @@ def _remove_changes(config, state, index, team):
     state.schedule[index] = None
 def _check_add(config, state, index, team, week):
     groups = _rule_groups(config)
+    if config._remaining_doctor_week is None:
+        _prepare_doctor_rest(config)
     for rule in groups.get("pocet", []):
         data_values = rule.data_values
         doctor = data_values["doctor"]
         type_value = data_values["type_value"]
+        code = _type_code(type_value)
         if data_values["area"] == "celkem":
             if type_value is None:
                 value = state.total[doctor][0] + state.total[doctor][1]
             else:
                 value = state.total[doctor][type_value]
-            remaining = config._remaining_total[index][_type_code(type_value)]
+            remaining = config._remaining_doctor_total[index][doctor][code]
         else:
             if data_values.get("full_weeks") and week >= config.day_count // 7:
                 continue
@@ -156,7 +258,7 @@ def _check_add(config, state, index, team, week):
                 value = state.week[doctor][week][0] + state.week[doctor][week][1]
             else:
                 value = state.week[doctor][week][type_value]
-            remaining = config._remaining_week[index][_type_code(type_value)]
+            remaining = config._remaining_doctor_week[index][doctor][code]
         if data_values["kind"] == "max":
             if value > data_values["number"]:
                 return True
@@ -391,6 +493,63 @@ def med_day_possible(config, day):
             if set(day_team).isdisjoint(night_team):
                 return True
     return False
+def _shift_count_text(count):
+    if count == 1:
+        return "1 směnu"
+    if 2 <= count <= 4:
+        return "%d směny" % count
+    return "%d směn" % count
+def _count_reason(config):
+    _prepare_doctor_rest(config)
+    groups = _rule_groups(config)
+    day_count = config.day_count
+    full_weeks = day_count // 7
+    number_of_weeks = (day_count + 6) // 7
+    for rule in groups.get("pocet", []):
+        data_values = rule.data_values
+        if data_values["kind"] != "min":
+            continue
+        doctor = data_values["doctor"]
+        type_value = data_values["type_value"]
+        number = data_values["number"]
+        code = _type_code(type_value)
+        kind_text = "všechny směny" if code == 0 else ("denní směny" if code == 1 else "noční směny")
+        if data_values["area"] == "celkem":
+            possible = 0
+            for day in range(day_count):
+                possible += config._doctor_day_caps[doctor][day][code]
+            if possible < number:
+                return (
+                    "Lékař %s může za celé období odpracovat nejvýše %s, "
+                    "ale pravidlo vyžaduje alespoň %d (%s)."
+                    % (config.doctor_list[doctor], _shift_count_text(possible), number, kind_text)
+                )
+        else:
+            for week in range(number_of_weeks):
+                if data_values.get("full_weeks") and week >= full_weeks:
+                    continue
+                week_start = week * 7
+                week_end = min(day_count, week_start + 7)
+                possible = 0
+                for day in range(week_start, week_end):
+                    possible += config._doctor_day_caps[doctor][day][code]
+                if possible < number:
+                    source_text = "úvazek" if data_values.get("full_weeks") else "pravidlo"
+                    if data_values.get("full_weeks"):
+                        return (
+                            "Lékař %s může v %d. týdnu odpracovat nejvýše %s, "
+                            "ale %s vyžaduje alespoň %d (%s)."
+                            % (config.doctor_list[doctor], week + 1, _shift_count_text(possible),
+                               source_text, number, kind_text)
+                        )
+                    date_from = (config.start + timedelta(days=week_start)).strftime("%d.%m.%Y")
+                    return (
+                        "Lékař %s může v %d. týdnu (od %s) odpracovat nejvýše %s, "
+                        "ale %s vyžaduje alespoň %d (%s)."
+                        % (config.doctor_list[doctor], week + 1, date_from, _shift_count_text(possible),
+                           source_text, number, kind_text)
+                    )
+    return None
 def _static_reason(config):
     if config._reason_cache is not False:
         return config._reason_cache
@@ -416,6 +575,8 @@ def _static_reason(config):
                        config._max_day)
                 )
                 break
+    if result_value is None:
+        result_value = _count_reason(config)
     config._reason_cache = result_value
     return result_value
 def med_reason(config):
