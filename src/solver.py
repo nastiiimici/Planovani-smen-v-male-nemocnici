@@ -150,6 +150,8 @@ def _check_add(config, state, index, team, week):
                 value = state.total[doctor][type_value]
             remaining = config._remaining_total[index][_type_code(type_value)]
         else:
+            if data_values.get("full_weeks") and week >= config.day_count // 7:
+                continue
             if type_value is None:
                 value = state.week[doctor][week][0] + state.week[doctor][week][1]
             else:
@@ -264,6 +266,8 @@ def med_check(config, schedule):
                 return False
         else:
             for w in range(number_of_weeks):
+                if data_values.get("full_weeks") and w >= day_count // 7:
+                    continue
                 if type_value is None:
                     value = week[doctor][w][0] + week[doctor][w][1]
                 else:

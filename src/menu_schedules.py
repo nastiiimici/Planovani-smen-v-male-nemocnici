@@ -1,7 +1,7 @@
 import os
 import queue
 from datetime import date, timedelta
-from .configuration import DAY, med_doctors
+from .configuration import DAY, SHIFT_HOURS, med_doctors
 from .validation import med_diagnose
 from .controller import PEN_GUINE_MODE
 from .project import med_date, med_period, med_days
@@ -81,6 +81,7 @@ class ScheduleMenu:
         if not selected:
             return
         selected_ids = [d.id for d in selected]
+        full_weeks = day_count // 7
         print("\nPřipravuji rozpis:")
         print("  Období: %s (%s)" % (med_period(start, day_count), med_days(day_count)))
         print("  Lékaři (%d): %s" % (len(selected), ", ".join(d.name for d in selected)))
@@ -90,49 +91,82 @@ class ScheduleMenu:
         print("  Pravidla: max. %d služba na den, po noční %s, procesy: %d" % (
             self.project.max_per_day, "zákaz denní" if self.project.after_night else "bez omezení",
             self.project.processes))
+        if full_weeks > 0:
+            maxima = ["%s: %s" % (d.name, d.max_hours_text) for d in selected if d.max_hours is not None]
+            print("  Úvazek (plné týdny: %d): min. %s | max. %s" % (
+                full_weeks,
+                "%d h/týden" % self.project.min_hours if self.project.min_hours else "bez minima",
+                ", ".join(maxima) if maxima else "bez omezení"))
+        else:
+            print("  Úvazek: období nemá plný 7denní týden, týdenní min/max se nepoužije.")
         if not self.ask("Spustit generování? [A/n]: ", True):
             print("Zrušeno.")
             return
         mode_name, mode_value = PEN_GUINE_MODE.split()
         mode = (mode_name, int(mode_value))
         try:
-            config = self.project.build_config(start, day_count, selected_ids, processes=self.project.processes)
+            attempts = self.project.build_attempts(
+                start, day_count, selected_ids, processes=self.project.processes)
         except ValueError as error:
             print(error)
             return
-        config.source = "Projekt: %s | %s" % (self.project.name, med_period(start, day_count))
-        config.settings = {"rezim": mode, "procesy": self.project.processes}
-        self.controller.prepare_run(config)
-        print("\nSpouštím generování… (může to chvíli trvat)")
-        answer = self.controller.start_run()
-        if answer:
-            print(answer)
-        if self.controller.state in ("BEZI", "PAUZA"):
-            print("Během generování můžeš psát: s = stav, p = pauza, o = pokračuj, r = restart, "
-               "x = přerušit a vrátit se do menu, k = konec aplikace.")
-            self.wait_run()
-        if self.controller.run is None:
+        if not attempts:
+            week_shifts = self.project.week_shift_total(start)
+            caps = [d.max_hours // SHIFT_HOURS for d in selected if d.max_hours is not None]
+            print("\nRozpis nejde sestavit: v plném týdnu je potřeba %d směn (%d h), "
+                  "ale součet maxim všech lékařů je jen %d směn (%d h)." % (
+                      week_shifts, week_shifts * SHIFT_HOURS, sum(caps), sum(caps) * SHIFT_HOURS))
+            print("Zvyš maxima lékařů (L → U) nebo sniž obsazení směn (P → O).")
             return
-        run = self.controller.run
-        stored = list(run.stored)
-        found_count = run.nocturnalCounter
-        if not stored:
-            print("\nŽádný úplný rozpis se nepodařilo najít (nalezeno %d řešení)." % found_count)
+        chosen = None
+        chosen_warning = None
+        chosen_found = 0
+        last_config = None
+        for index, (config, warning) in enumerate(attempts):
+            config.source = "Projekt: %s | %s" % (self.project.name, med_period(start, day_count))
+            config.settings = {"rezim": mode, "procesy": self.project.processes}
+            last_config = config
+            if index > 0:
+                print("\nZkouším další způsob rozdělení (%d/%d)…" % (index + 1, len(attempts)))
+            self.controller.prepare_run(config)
+            print("\nSpouštím generování… (může to chvíli trvat)")
+            answer = self.controller.start_run()
+            if answer:
+                print(answer)
+            if self.controller.state in ("BEZI", "PAUZA"):
+                print("Během generování můžeš psát: s = stav, p = pauza, o = pokračuj, r = restart, "
+                   "x = přerušit a vrátit se do menu, k = konec aplikace.")
+                self.wait_run()
+            if self.controller.run is None:
+                return
+            stored = list(self.controller.run.stored)
+            if stored:
+                chosen = stored[0]
+                chosen_warning = warning
+                chosen_found = self.controller.run.nocturnalCounter
+                break
+        if chosen is None:
+            print("\nŽádný úplný rozpis se nepodařilo najít ani se spravedlivým rozdělením.")
+            if full_weeks > 0 and self.project.min_hours > 0:
+                print("  - Úvazek: každý lékař musí mít alespoň %d h/týden (P → Ú); zkontroluj maxima (L → U)." % (
+                    self.project.min_hours))
             print("Kde chybí lékaři nebo co brání rozpisu:")
-            for line in med_diagnose(config):
+            for line in med_diagnose(last_config):
                 print("  - " + line)
             print("Můžeš upravit dostupnost (D), pravidla (P) nebo přidat další lékaře (L).")
             return
-        print("\nNalezeno celkem %d řešení, uloženo %d." % (found_count, len(stored)))
-        first = stored[0]
         try:
             schedule = self.project.add_result(
-                start, day_count, selected_ids, first[0], score=first[1], source="vygenerováno")
+                start, day_count, selected_ids, chosen[0], score=chosen[1],
+                source="vygenerováno", notes=[chosen_warning] if chosen_warning else None)
         except ValueError as error:
             print(error)
             return
         self.save()
+        print("\nNalezeno celkem %d řešení, uloženo 1." % chosen_found)
         print("Uložen jako rozpis č. %d." % schedule.id)
+        if chosen_warning:
+            print("DŮLEŽITÉ UPOZORNĚNÍ: %s" % chosen_warning)
         print("")
         print(med_table(self.project, schedule))
         if not schedule.is_valid:

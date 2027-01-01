@@ -7,6 +7,7 @@ from datetime import date, timedelta
 from test.helpers import create_temp_dir, remove_temp_dir
 from src import menu_schedules
 from src.app import App, _normalize_key
+from src.schedule_export import med_hours
 class TestApplicationHelpers(unittest.TestCase):
     def setUp(self):
         self.output_lines = []
@@ -160,7 +161,7 @@ class TestApplicationHelpers(unittest.TestCase):
         self.assertIn("Neplatné číslo", text)
         self.assertIn("není v nabídce", text)
     def test_add_doctor_availability_flow(self):
-        for value in ("Adam", "Novák", "777 111 222", "adam@test.cz", "", "a", "1,2,8"):
+        for value in ("Adam", "Novák", "777 111 222", "adam@test.cz", "", "", "a", "1,2,8"):
             self.input_queue.put(value)
         self.application.add_doctor()
         doctor = self.application.project.doctors[0]
@@ -169,7 +170,7 @@ class TestApplicationHelpers(unittest.TestCase):
         text = "\n".join(self.output_lines)
         self.assertIn("Nový lékař může pracovat všechny dny", text)
         self.assertIn("Chceš upravit dny, které může pracovat? [a/N]:", text)
-        for value in ("Barbora", "Nováková", "777 333 444", "barbora@test.cz", "", ""):
+        for value in ("Barbora", "Nováková", "777 333 444", "barbora@test.cz", "", "", ""):
             self.input_queue.put(value)
         self.application.add_doctor()
         doctor2 = self.application.project.doctors[1]
@@ -178,7 +179,7 @@ class TestApplicationHelpers(unittest.TestCase):
     def test_edit_doctor_including_availability(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", "1")
-        for value in ("1", "", "", "", "", "", "a", "1,2,4,5,6,7,9-14"):
+        for value in ("1", "", "", "", "", "", "", "a", "1,2,4,5,6,7,9-14"):
             self.input_queue.put(value)
         self.application.edit_doctor()
         self.assertEqual(a.phone, "777 111 222")
@@ -188,12 +189,87 @@ class TestApplicationHelpers(unittest.TestCase):
         self.assertEqual(a.availability[1], {1, 2, 3, 4, 5, 6})
         b = p.add_doctor("Barbora", "Svobodová", "777 333 444", "barbora@test.cz", [])
         for value in ("2", "", "", "abc", "888 999 000", "nesmysl", "barbora@nova.cz",
-                        "nesmysl", "2", "n"):
+                        "nesmysl", "2", "", "n"):
             self.input_queue.put(value)
         self.application.edit_doctor()
         self.assertEqual(b.phone, "888 999 000")
         self.assertEqual(b.email, "barbora@nova.cz")
         self.assertEqual(b.qualifications, ["intenzivní medicína"])
+    def test_add_doctor_with_max_hours(self):
+        for value in ("Adam", "Novák", "777 111 222", "adam@test.cz", "", "12", "48", "n"):
+            self.input_queue.put(value)
+        self.application.add_doctor()
+        doctor = self.application.project.doctors[0]
+        self.assertEqual(doctor.max_hours, 48)
+        text = "\n".join(self.output_lines)
+        self.assertIn("Maximum (12 h/týden) nesmí být menší než společné minimum (24 h/týden).", text)
+        self.assertIn("Úvazek: min. 24 h/týden | max. 48 h/týden", text)
+    def test_edit_doctor_clears_max_hours(self):
+        p = self.application.project
+        a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", "1", max_hours=48)
+        for value in ("1", "", "", "", "", "", "-", "n"):
+            self.input_queue.put(value)
+        self.application.edit_doctor()
+        self.assertIsNone(a.max_hours)
+        self.assertIn("úvazek: min. 24 h/týden | max. bez maxima", "\n".join(self.output_lines))
+    def test_set_min_hours_menu_checks_doctor_max(self):
+        p = self.application.project
+        a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", max_hours=36)
+        for value in ("48", "abc", "36"):
+            self.input_queue.put(value)
+        self.application.set_min_hours()
+        self.assertEqual(p.min_hours, 36)
+        self.assertEqual(a.max_hours, 36)
+        text = "\n".join(self.output_lines)
+        self.assertIn("Minimum 48 h/týden je větší než maximum lékaře Adam Novák (36 h/týden).", text)
+        self.assertIn("Minimum hodin týdně musí být násobek 12", text)
+        self.assertIn("Nastaveno: každý vybraný lékař musí mít alespoň 36 h/týden.", text)
+    def test_show_rules_and_help_contain_workload(self):
+        p = self.application.project
+        p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", max_hours=48)
+        self.application.show_rules()
+        self.application.help()
+        text = "\n".join(self.output_lines)
+        self.assertIn("Minimum hodin týdně na lékaře: 24 h/týden", text)
+        self.assertIn("Adam Novák: max. 48 h/týden", text)
+        self.assertIn("P → Ú", text)
+    def test_new_schedule_weekly_workload_fair_distribution(self):
+        p = self.application.project
+        p.after_night = False
+        p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz")
+        p.add_doctor("Barbora", "Svobodová", "777 333 444", "barbora@test.cz")
+        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        for value in ("4", "2026-01-05", "7", "", ""):
+            self.input_queue.put(value)
+        self.application.new_schedule()
+        self.assertEqual(len(p.schedules), 1)
+        schedule = p.schedules[0]
+        self.assertTrue(schedule.is_valid)
+        self.assertEqual(schedule.problems, [])
+        self.assertEqual(schedule.notes, [])
+        hours = sorted(row[1][0] for row in med_hours(p, schedule))
+        self.assertEqual(hours, [36, 48])
+        text = "\n".join(self.output_lines)
+        self.assertIn("1. týden", text)
+        self.assertIn("Počet hodin:", text)
+    def test_new_schedule_warns_when_minimum_impossible(self):
+        p = self.application.project
+        p.after_night = False
+        for name in ("Adam", "Barbora", "Cyril", "David"):
+            p.add_doctor(name, "Novák", "777 111 222", name.lower() + "@test.cz")
+        p.staffing = {"DENNI": {"vsedni": 1, "vikend": 1}, "NOCNI": {"vsedni": 0, "vikend": 0}}
+        for value in ("4", "2026-01-05", "7", "", ""):
+            self.input_queue.put(value)
+        self.application.new_schedule()
+        self.assertEqual(len(p.schedules), 1)
+        schedule = p.schedules[0]
+        self.assertFalse(schedule.is_valid)
+        self.assertEqual(len(schedule.notes), 1)
+        self.assertIn("Spravedlivé rozdělení podle úvazků", schedule.notes[0])
+        self.assertTrue(any("minimum je 24 h/týden" in problem for problem in schedule.problems))
+        text = "\n".join(self.output_lines)
+        self.assertIn("DŮLEŽITÉ UPOZORNĚNÍ:", text)
+        self.assertIn("[POD MINIMEM]", text)
     def test_prompt_qualifications_numbers_only(self):
         self.input_queue.put("chirurgie")
         self.input_queue.put("1,3")
@@ -224,10 +300,10 @@ class TestApplicationFlow(unittest.TestCase):
         menu_schedules.med_open = fake_open_in_browser
         application = App(data_dir, logs_dir, outputs_dir, input_queue)
         try:
-            for value in ("Adam", "Novák", "777 123 456", "adam@email.cz", "1", "n"):
+            for value in ("Adam", "Novák", "777 123 456", "adam@email.cz", "1", "", "n"):
                 input_queue.put(value)
             application.add_doctor()
-            for value in ("Barbora", "Svobodová", "777 654 321", "barbora@email.cz", "", "n"):
+            for value in ("Barbora", "Svobodová", "777 654 321", "barbora@email.cz", "", "", "n"):
                 input_queue.put(value)
             application.add_doctor()
             self.assertTrue(os.path.isfile(os.path.join(data_dir, "project.json")))

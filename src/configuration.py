@@ -2,6 +2,7 @@ import os
 SHIFTS = ("DENNI", "NOCNI")
 DAY = 0
 NIGHT = 1
+SHIFT_HOURS = 12
 DAY_NAMES = ("pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle")
 class Rule:
     def __init__(self, rule_type, **data_values):

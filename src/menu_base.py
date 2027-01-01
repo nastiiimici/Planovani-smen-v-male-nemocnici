@@ -2,7 +2,7 @@ import queue
 from .configuration import med_strip, DAY, NIGHT
 from .project import (
     med_to_date, med_range, QUALIFICATION_CATALOG, med_catalog, med_numbers, med_quals,
-    med_phone, med_email, med_date, DAY_ABBREVIATIONS,
+    med_phone, med_email, med_date, med_max_hours, DAY_ABBREVIATIONS,
 )
 def _normalize_key(text):
     return med_strip((text or "").strip()).lower()
@@ -156,6 +156,23 @@ class MenuBase:
                 return med_quals(text)
             except ValueError as error:
                 print(error)
+    def ask_max_hours(self, prompt, current=None, allow_back=False):
+        while True:
+            text = self.read_line(prompt)
+            if not text:
+                return current
+            if allow_back and _normalize_key(text) in ("z", "zpet"):
+                return "back"
+            try:
+                hours = None if text.strip() == "-" else med_max_hours(text)
+            except ValueError as error:
+                print(error)
+                continue
+            if hours is not None and self.project.min_hours > 0 and hours < self.project.min_hours:
+                print("Maximum (%d h/týden) nesmí být menší než společné minimum (%d h/týden)." % (
+                    hours, self.project.min_hours))
+                continue
+            return hours
     def ask_int0(self, prompt, maximum):
         while True:
             text = self.read_line(prompt)
@@ -216,6 +233,7 @@ class MenuBase:
             print("  %d) %s" % (i, d.name))
             print("     Telefon: %s | E-mail: %s" % (d.phone_text, d.email_text))
             print("     Kvalifikace: %s" % d.quals_text)
+            print("     Úvazek: %s" % self.project.doctor_workload_text(d))
             print("     Dostupnost: %s" % d.availability_text())
     def add_doctor(self):
         first_name = self.read_line("Jméno (Enter = zrušit):")
@@ -244,10 +262,18 @@ class MenuBase:
         if qualifications is None:
             print("Zrušeno.")
             return
-        doctor = self.project.add_doctor(first_name, last_name, phone, email, qualifications)
+        max_hours = self.ask_max_hours(
+            "Maximální počet hodin týdně (násobek 12; Enter = bez maxima; Z = zrušit): ",
+            None, allow_back=True)
+        if max_hours == "back":
+            print("Zrušeno.")
+            return
+        doctor = self.project.add_doctor(
+            first_name, last_name, phone, email, qualifications, max_hours=max_hours)
         print("Přidán lékař č. %d: %s" % (len(self.project.doctors), doctor.name))
         print("  Telefon: %s | E-mail: %s" % (doctor.phone_text, doctor.email_text))
         print("  Kvalifikace: %s" % doctor.quals_text)
+        print("  Úvazek: %s" % self.project.doctor_workload_text(doctor))
         print("  Nový lékař může pracovat všechny dny – denní i noční směny.")
         self.save()
         if self.ask("Chceš upravit dny, které může pracovat? [a/N]:", False):
@@ -260,6 +286,7 @@ class MenuBase:
         print("  Jméno a příjmení: %s" % doctor.name)
         print("  Telefon: %s | E-mail: %s" % (doctor.phone_text, doctor.email_text))
         print("  Kvalifikace: %s" % doctor.quals_text)
+        print("  Úvazek: %s" % self.project.doctor_workload_text(doctor))
         print("  Dostupnost: %s" % doctor.availability_text())
         first_name = self.read_line("Nové jméno (Enter = ponechat):")
         last_name = self.read_line("Nové příjmení (Enter = ponechat):")
@@ -273,12 +300,17 @@ class MenuBase:
         qualifications = self.ask_quals(
             "Nové kvalifikace – čísla z katalogu (Enter = ponechat, '-' = smazat): ",
             default_value=list(doctor.qualifications))
+        max_hours = self.ask_max_hours(
+            "Nové maximum hodin týdně (násobek 12; Enter = ponechat, '-' = bez maxima): ",
+            current=doctor.max_hours)
         self.project.update_doctor(
             doctor.id, first_name=first_name or None, last_name=last_name or None,
             phone=phone, email=email, qualifications=qualifications,
         )
-        print("Uloženo: %s | telefon: %s | e-mail: %s | kvalifikace: %s" % (
-            doctor.name, doctor.phone_text, doctor.email_text, doctor.quals_text))
+        self.project.set_max_hours(doctor.id, max_hours)
+        print("Uloženo: %s | telefon: %s | e-mail: %s | kvalifikace: %s | úvazek: %s" % (
+            doctor.name, doctor.phone_text, doctor.email_text, doctor.quals_text,
+            self.project.doctor_workload_text(doctor)))
         self.save()
         if self.ask("Chceš upravit dny, které může pracovat? [a/N]:", False):
             self.edit_availability(doctor)

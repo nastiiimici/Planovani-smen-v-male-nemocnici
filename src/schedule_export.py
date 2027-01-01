@@ -2,9 +2,8 @@ import os
 import shutil
 import webbrowser
 from datetime import datetime, timedelta
-from .configuration import Config, DAY_NAMES, DAY, NIGHT, med_mkdir
+from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFT_HOURS, med_mkdir
 from .output import med_calendar, med_html
-SHIFT_HOURS = 12
 def _export_doctor(project, doctor_id):
     doctor = project.find_doctor(doctor_id)
     return doctor.name if doctor is not None else "Neznámý lékař #%s" % doctor_id
@@ -31,16 +30,28 @@ def med_hours(project, schedule):
     included = set(schedule.selected_ids)
     for team in schedule.teams:
         included.update(team)
+    full_weeks = schedule.day_count // 7
     rows = []
     for doctor in project.doctors:
         if doctor.id not in included:
             continue
+        weeks = []
+        for week_index in range(full_weeks):
+            week_hours = 0
+            for day in range(week_index * 7, week_index * 7 + 7):
+                week_hours += schedule.teams[2 * day].count(doctor.id) * SHIFT_HOURS
+                week_hours += schedule.teams[2 * day + 1].count(doctor.id) * SHIFT_HOURS
+            weeks.append(week_hours)
+        rest_hours = 0
+        for day in range(full_weeks * 7, schedule.day_count):
+            rest_hours += schedule.teams[2 * day].count(doctor.id) * SHIFT_HOURS
+            rest_hours += schedule.teams[2 * day + 1].count(doctor.id) * SHIFT_HOURS
         day_hours = 0
         night_hours = 0
         for day in range(schedule.day_count):
             day_hours += schedule.teams[2 * day].count(doctor.id) * SHIFT_HOURS
             night_hours += schedule.teams[2 * day + 1].count(doctor.id) * SHIFT_HOURS
-        rows.append((doctor, day_hours, night_hours))
+        rows.append((doctor, weeks, rest_hours, day_hours, night_hours, day_hours + night_hours))
     return rows
 def med_table(project, schedule):
     lines = []
@@ -68,9 +79,18 @@ def med_table(project, schedule):
         lines.append(" | ".join(line[i].ljust(widths[i]) for i in range(5)))
     lines.append("")
     lines.append("Počet hodin:")
-    for doctor, day_hours, night_hours in med_hours(project, schedule):
-        lines.append("  %s: %d h (denní %d h, noční %d h)" % (
-            doctor.name, day_hours + night_hours, day_hours, night_hours))
+    min_hours = project.min_hours
+    for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule):
+        parts = ["%d. týden %d h" % (index + 1, hours) for index, hours in enumerate(weeks)]
+        if schedule.day_count % 7:
+            parts.append("zbytek %d h" % rest_hours)
+        min_text = "%d h/týden" % min_hours if min_hours else "bez minima"
+        line = "  %s: celkem %d h (%s) | min. %s, max. %s" % (
+            doctor.name, total_hours, ", ".join(parts) if parts else "bez plného týdne",
+            min_text, doctor.max_hours_text)
+        if min_hours and any(hours < min_hours for hours in weeks):
+            line += "  [POD MINIMEM]"
+        lines.append(line)
     return "\n".join(lines)
 def _html_page(project, schedule, export_time):
     esc = med_html
@@ -106,6 +126,7 @@ def _html_page(project, schedule, export_time):
         ".osoba{margin-bottom:3px;} .kontakt{color:#64748b;font-size:12px;margin-left:4px;}"
         ".chybi{color:#b91c1c;font-weight:bold;} td.cell-chybi{background:#fef2f2 !important;}"
         ".upozorneni{background:#fff7ed;border:1px solid #fdba74;border-radius:8px;padding:10px 14px;margin:12px 0;}"
+        ".upozorneni-chyba{background:#fef2f2;border:1px solid #f87171;color:#b91c1c;}"
         ".upozorneni ul{margin:6px 0 0 20px;padding:0;} .upozorneni li{margin:2px 0;}"
         ".paticka{margin-top:24px;color:#64748b;font-size:12px;border-top:1px solid #e2e8f0;padding-top:10px;}"
         "@media(max-width:700px){.info{grid-template-columns:1fr;} body{margin:10px;} .stranka{padding:16px;}}"
@@ -130,9 +151,15 @@ def _html_page(project, schedule, export_time):
     state_class = "stav-ok" if schedule.is_valid else "stav-chyba"
     parts.append('<p><strong>Stav:</strong> <span class="%s">%s</span></p>' % (state_class, esc(state_text_value)))
     parts.append("</div>")
-    if schedule.problems:
+    if schedule.notes:
+        parts.append('<div class="upozorneni upozorneni-chyba"><strong>Důležité upozornění:</strong><ul>')
+        for note in schedule.notes:
+            parts.append("<li>%s</li>" % esc(note))
+        parts.append("</ul></div>")
+    other_problems = [problem for problem in schedule.problems if problem not in schedule.notes]
+    if other_problems:
         parts.append('<div class="upozorneni"><strong>Upozornění k rozpisu:</strong><ul>')
-        for problem in schedule.problems:
+        for problem in other_problems:
             parts.append("<li>%s</li>" % esc(problem))
         parts.append("</ul></div>")
     parts.append("<h2>Rozpis podle dnů</h2>")
@@ -175,11 +202,31 @@ def _html_page(project, schedule, export_time):
             day + 1, date_value.strftime("%d.%m.%Y"), esc(DAY_NAMES[date_value.weekday()]), cells[0], cells[1]))
     parts.append("</tbody></table>")
     parts.append("<h2>Počet hodin</h2>")
-    parts.append("<table><thead><tr><th>Lékař</th><th>Denní hodiny</th><th>Noční hodiny</th>"
-                 "<th>Celkem hodin</th></tr></thead><tbody>")
-    for doctor, day_hours, night_hours in med_hours(project, schedule):
-        parts.append("<tr><td>%s</td><td>%d h</td><td>%d h</td><td><strong>%d h</strong></td></tr>" % (
-            esc(doctor.name), day_hours, night_hours, day_hours + night_hours))
+    full_weeks = schedule.day_count // 7
+    has_rest = schedule.day_count % 7 > 0
+    hours_header = "<tr><th>Lékař</th><th>Minimum/týden</th><th>Maximum/týden</th>"
+    for week_index in range(full_weeks):
+        hours_header += "<th>%d. týden</th>" % (week_index + 1)
+    if has_rest:
+        hours_header += "<th>Zbylé dny</th>"
+    hours_header += "<th>Denní celkem</th><th>Noční celkem</th><th>Celkem hodin</th></tr>"
+    parts.append("<table><thead>" + hours_header + "</thead><tbody>")
+    min_hours = project.min_hours
+    for doctor, weeks, rest_hours, day_hours, night_hours, total_hours in med_hours(project, schedule):
+        cells = []
+        cells.append("<td>%s</td>" % esc(doctor.name))
+        cells.append("<td>%s</td>" % ("%d h" % min_hours if min_hours else "bez minima"))
+        cells.append("<td>%s</td>" % (doctor.max_hours_text if doctor.max_hours is not None else "bez maxima"))
+        for hours in weeks:
+            class_name = ""
+            if (min_hours and hours < min_hours) or (doctor.max_hours is not None and hours > doctor.max_hours):
+                class_name = ' class="cell-chybi"'
+            cells.append("<td%s>%d h</td>" % (class_name, hours))
+        if has_rest:
+            cells.append("<td>%d h</td>" % rest_hours)
+        cells.append("<td>%d h</td><td>%d h</td><td><strong>%d h</strong></td>" % (
+            day_hours, night_hours, total_hours))
+        parts.append("<tr>" + "".join(cells) + "</tr>")
     parts.append("</tbody></table>")
     parts.append("<h2>Lékaři a kontakty</h2>")
     parts.append("<table><thead><tr><th>Lékař</th><th>Telefon</th><th>E-mail</th>"

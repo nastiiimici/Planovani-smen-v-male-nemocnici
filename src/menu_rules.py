@@ -1,11 +1,13 @@
 from .configuration import DAY, med_doctors
-from .project import TYPE_NAMES, AREA_NAMES, RANGE_NAMES
+from .project import TYPE_NAMES, AREA_NAMES, RANGE_NAMES, med_min_hours
 from .menu_base import _normalize_key
 class RuleMenu:
     def menu_rules(self):
         while True:
             print("\n--- PRAVIDLA ---")
             print("  [O] Obsazení směn (kolik lékařů denně/nocně, všední/víkend)")
+            print("  [Ú] Minimální počet hodin týdně na lékaře (nyní: %s)" % (
+                "%d h/týden" % self.project.min_hours if self.project.min_hours else "bez minima"))
             print("  [M] Max. služeb lékaře na den (nyní: %s)" % self.project.max_per_day)
             print("  [N] Zákaz denní služby po noční (nyní: %s)" % ("ANO" if self.project.after_night else "NE"))
             print("  [C] Počty služeb lékaře (min/max, týden/celkem, denní/noční)")
@@ -19,6 +21,8 @@ class RuleMenu:
             choice = _normalize_key(self.read_line())
             if choice == "o":
                 self.set_staffing()
+            elif choice in ("u", "uvazek", "min_hodiny"):
+                self.set_min_hours()
             elif choice == "m":
                 self.set_max_day()
             elif choice == "n":
@@ -60,6 +64,30 @@ class RuleMenu:
             self.project.staffing["DENNI"]["vsedni"], self.project.staffing["DENNI"]["vikend"],
             self.project.staffing["NOCNI"]["vsedni"], self.project.staffing["NOCNI"]["vikend"]))
         self.save()
+    def set_min_hours(self):
+        current = self.project.min_hours
+        while True:
+            text = self.read_line(
+                "Minimální počet hodin týdně na lékaře (násobek 12; 0 = bez minima) [%d]: " % current)
+            if not text:
+                hours = current
+            else:
+                try:
+                    hours = med_min_hours(text)
+                except ValueError as error:
+                    print(error)
+                    continue
+            try:
+                self.project.set_min_hours(hours)
+            except ValueError as error:
+                print(error)
+                continue
+            if hours:
+                print("Nastaveno: každý vybraný lékař musí mít alespoň %d h/týden." % hours)
+            else:
+                print("Nastaveno: bez minima (0 h).")
+            self.save()
+            return
     def set_max_day(self):
         value = self.ask_int(
             "Max. počet služeb jednoho lékaře v jeden den [%d]: " % self.project.max_per_day,
@@ -200,9 +228,16 @@ class RuleMenu:
         print("  Obsazení směn: denní všední %d, denní víkend %d, noční všední %d, noční víkend %d" % (
             p.staffing["DENNI"]["vsedni"], p.staffing["DENNI"]["vikend"],
             p.staffing["NOCNI"]["vsedni"], p.staffing["NOCNI"]["vikend"]))
+        print("  Minimum hodin týdně na lékaře: %s" % (
+            "%d h/týden" % p.min_hours if p.min_hours else "bez minima"))
         print("  Max. služeb lékaře na den: %s" % p.max_per_day)
         print("  Zákaz denní služby po noční: %s" % ("ANO" if p.after_night else "NE"))
         print("  Počet procesů při generování: %d" % p.processes)
+        maxima = [d for d in p.doctors if d.max_hours is not None]
+        if maxima:
+            print("  Maxima hodin týdně:")
+            for d in maxima:
+                print("    - %s: max. %d h/týden" % (d.name, d.max_hours))
         if p.shift_counts:
             print("  Počty služeb:")
             for x in p.shift_counts:

@@ -15,11 +15,11 @@ Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
 
 Aplikace je konzolová, ovládá se **krátkými příkazy** (jedno písmeno / číslo) v přehledném menu. Po spuštění je **prázdná – neobsahuje žádná předvyplněná data ani ukázkové rozpisy**. Všechno si uživatel vytváří sám:
 
-1. **Lékaři (L)** – přidání lékaře: jméno, příjmení, **telefon** a **e-mail** (zvlášť, oba povinné – žádný Instagram) a nepovinně kvalifikace. Kvalifikace se neopisují ručně: aplikace nabídne **číslovaný katalog** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …) a zadáš jen čísla těch, které lékař má. **Nový lékař může pracovat všechny dny (denní i noční)** a hned po přidání se aplikace zeptá, jestli chceš dny upravit. Při úpravě lékaře (`L → U`) lze upravit i jeho dostupnost.
+1. **Lékaři (L)** – přidání lékaře: jméno, příjmení, **telefon** a **e-mail** (zvlášť, oba povinné – žádný Instagram), nepovinně kvalifikace a **maximum hodin týdně** (úvazek, násobek 12; Enter = bez maxima). Kvalifikace se neopisují ručně: aplikace nabídne **číslovaný katalog** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …) a zadáš jen čísla těch, které lékař má. **Nový lékař může pracovat všechny dny (denní i noční)** a hned po přidání se aplikace zeptá, jestli chceš dny upravit. Při úpravě lékaře (`L → U`) lze upravit i jeho úvazek (`-` = bez maxima) a dostupnost.
 2. **Dostupnost (D)** – výběr **dnů a směn, které lékař může pracovat**: čísla 1–7 = denní pondělí–neděle, 8–14 = noční pondělí–neděle. Zadáš jen čísla dnů, které může (např. `1,2,3,8,9` nebo `1-5,8-12`); `Enter` ponechá současnou dostupnost, `Z` zruší. Lze vybrat jen denní nebo jen noční směnu, ale ne prázdný výběr – lékař musí mít alespoň jeden den alespoň na jedné směně. Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
-3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
-4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. Rozpis lze zobrazit (včetně **počtu hodin** každého lékaře), **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
-5. **Export (R → E)** – aplikace se zeptá, co exportovat: `[H]` jen HTML přehled (tisk / PDF), nebo `[K]` HTML přehled + kalendáře **`.ics`** pro každého lékaře. HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF) a tabulku **Počet hodin** (denní, noční a celkem hodin pro každého lékaře; 1 směna = 12 h). CSV se neexportuje. HTML se po exportu automaticky otevře v prohlížeči.
+3. **Pravidla (P)** – nepovinná pravidla: **`Ú` úvazek – minimum hodin týdně na lékaře (výchozí 24 h, násobek 12, 0 = bez minima)**, obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
+4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. **Úvazek (minimum a maximum hodin týdně) platí pro každý plný 7denní týden**; aplikace nejdřív naplní minima, pak spravedlivě rozdělí zbylé směny do maxim a zbytek dá lékařům bez maxima. Když minimum nejde splnit všem, rozdělí směny spravedlivě a upozorní na to (červeně v reportu i v konzoli). Rozpis lze zobrazit (včetně **počtu hodin celkem i po týdnech**), **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
+5. **Export (R → E)** – aplikace se zeptá, co exportovat: `[H]` jen HTML přehled (tisk / PDF), nebo `[K]` HTML přehled + kalendáře **`.ics`** pro každého lékaře. HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF) a tabulku **Počet hodin** (minimum/maximum týdně, hodiny v jednotlivých týdnech, zbylé dny, denní/noční celkem a celkem; 1 směna = 12 h, pod minimem / nad maximem červeně). CSV se neexportuje. HTML se po exportu automaticky otevře v prohlížeči.
 6. **Projekt (S)** – více projektů (různé nemocnice): uložit jako, načíst jiný, vytvořit nový prázdný. Data se automaticky ukládají do `data/project.json` (JSON se necommituje do Gitu).
 
 Když úplný rozpis neexistuje (např. někdo chybí), aplikace vypíše **konkrétní dny a směny, kde lékaři chybí** – kdo je k dispozici, kolik lékařů chybí a proč (nedostupnost, kvalifikace, max. 1 služba na den…).
@@ -69,12 +69,13 @@ V podmenu všude funguje `Z` = zpět a `Enter` často znamená výchozí hodnotu
 Příklad první práce s aplikací:
 
 ```text
-L → P   Adam / Novák / +420 777 123 456 / adam@email.cz / 1 (katalog: chirurgie) → n (nechat všechny dny)
-L → P   Barbora / Svobodová / 777 654 321 / barbora@email.cz / Enter (žádná kvalifikace) → n
+L → P   Adam / Novák / +420 777 123 456 / adam@email.cz / 1 (katalog: chirurgie) / 84 (max. 84 h/týden) → n (nechat všechny dny)
+L → P   Barbora / Svobodová / 777 654 321 / barbora@email.cz / Enter (žádná kvalifikace) / Enter (bez maxima) → n
 L → U   1 → Enter (jméno) → Enter (příjmení) → Enter (telefon) → Enter (e-mail) → Enter (kvalifikace)
-        → a (ano, upravit dny, které může pracovat) → 1,2,4,5,6,7 (denní po,út,čt,pá,so,ne; noční nic)
+        → Enter (maximum ponechat) → a (ano, upravit dny, které může pracovat) → 1,2,4,5,6,7 (denní po,út,čt,pá,so,ne; noční nic)
+P → Ú   24 (minimum 24 h/týden na lékaře; 0 = bez minima)
 L → Z
-R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit generování)
+R → N   4 → 2026-01-05 → 7 → Enter (všichni lékaři) → Enter (spustit generování)
 R → V   1 (zobrazit)
 R → U   1 → O (odebrat lékaře) → 1 → d → 1 → a (ponechat i s upozorněním)
 R → E   1 – soubory vzniknou ve outputs/schedule-1/ a HTML se otevře v prohlížeči
@@ -84,6 +85,8 @@ K       konec
 ## Jak se rozpis hledá
 
 Při vytváření nového rozpisu (R → N) se uživatel **na žádnou technologii neptá**. Aplikace po potvrzení sama automaticky spustí hledání prvního platného rozpisu (rychlé a pro běžného uživatele srozumitelné). Pokud žádný rozpis neexistuje, vypíše důvody a chybějící směny.
+
+**Úvazek (minimum a maximum hodin týdně):** platí jen pro plné 7denní týdny od začátku období. V každém plném týdnu se nejdřív naplní minima všech lékařů, pak se zbylé směny spravedlivě rozdělují mezi všechny lékaře (dokud nedosáhnou svého maxima) a zbytek dostanou lékaři bez maxima. Když minimum nejde splnit všem (málo směn nebo to nedovolí dostupnost/ostatní pravidla), aplikace zkusí spravedlivé rozdělení, rozpis označí jako „s upozorněními“ a vypíše červené upozornění v konzoli i v HTML reportu. Když součet maxim všech lékařů nestačí na pokrytí směn v týdnu, aplikace vypíše důvod a rozpis nevytvoří.
 
 Režimy hledání (LIMIT / BEZ OMEZENÍ / TIMEOUT) zůstávají jen jako vnitřní možnost pro testy a odborné použití, v menu se neobjevují.
 
@@ -103,6 +106,7 @@ Během generování (běží skutečné paralelní pracovní procesy) lze psát 
 - **Export do kalendáře `.ics`** pro každého lékaře (lze importovat do Google Kalendáře, Outlooku, Apple Kalendáře). Jde o ruční zápis textu podle RFC 5545 bez knihovny třetích stran.
 - **HTML přehled s tlačítkem pro tisk / uložení jako PDF** – rozpis lze poslat lékařům jako PDF; HTML se po exportu automaticky otevře v prohlížeči.
 - **Diagnostika chybějících směn** – když úplný rozpis nejde sestavit, aplikace ukáže konkrétní den, směnu, počet chybějících lékařů a dostupné lékaře.
+- **Týdenní úvazky a spravedlivé rozdělení směn** – minimum a maximum hodin týdně (maximum lze nastavit každému lékaři zvlášť) a automatické rozdělení směn podle úvazků.
 
 ## Struktura projektu
 
@@ -113,7 +117,7 @@ src/
   menu_base.py           vstupy a pomocné metody, menu lékařů, menu dostupnosti a volna
   menu_rules.py          menu pravidel, počtů, sérií, vztahů, kvalifikací a preferencí
   menu_schedules.py      menu rozpisů, generování, export a ruční úprava
-  project.py             lékaři, dostupnost, pravidla, rozpisy, ukládání do JSON
+  project.py             lékaři, úvazky, dostupnost, pravidla, rozpisy, ukládání do JSON
   configuration.py       datový model Config, Rule a pomocné funkce
   validation.py          detailní kontrola rozpisu a diagnostika chybějících směn
   schedule_export.py     textová tabulka, počet hodin, HTML (tisk/PDF), volitelné .ics a otevření prohlížeče
@@ -139,7 +143,7 @@ Všechny názvy tříd, funkcí, proměnných, souborů a složek v kódu jsou a
 
 - **Logy** jsou v `logs/run-<datum>-<cas>/` (případně s pořadovým číslem): `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě (`flush()`), takže jde dohledat průběh i po pádu nebo restartu PC.
 - **Exporty** příkaz R → E ukládá do `outputs/schedule-<ID>/`:
-  - `overview.html` – přehledný rozpis s tabulkou **Počet hodin** (denní, noční, celkem), oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“ (po exportu se automaticky otevře v prohlížeči). Volba `[H]` vytvoří jen tento HTML soubor,
+  - `overview.html` – přehledný rozpis s tabulkou **Počet hodin** (minimum/maximum týdně, hodiny po týdnech, zbylé dny, denní/noční celkem a celkem; pod minimem / nad maximem červeně), oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“ (po exportu se automaticky otevře v prohlížeči). Volba `[H]` vytvoří jen tento HTML soubor,
   - `calendar/Jmeno_Prijmeni.ics` – kalendáře pro lékaře (jen při volbě `[K]`).
 
 ## Testy
@@ -157,7 +161,7 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **79 testů**.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), týdenní úvazky a spravedlivé rozdělení směn (`test/test_workload.py`), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **98 testů**.
 
 ## Použité konstrukce z výuky
 

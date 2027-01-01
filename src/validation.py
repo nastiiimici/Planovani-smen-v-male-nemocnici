@@ -1,5 +1,5 @@
 from datetime import timedelta
-from .configuration import DAY, NIGHT, DAY_NAMES, med_doctors
+from .configuration import DAY, NIGHT, DAY_NAMES, SHIFT_HOURS, med_doctors
 from .solver import med_can_work, med_candidates, med_day_possible
 def med_shift_text(config, index):
     day = index // 2
@@ -143,13 +143,24 @@ def med_check_teams(config, teams):
                     config.doctor_list[doctor], value, _type_description(type_value), boundary))
         else:
             for w in range(number_of_weeks):
+                if data_values.get("full_weeks") and w >= day_count // 7:
+                    continue
                 value = week[doctor][w][0] + week[doctor][w][1] if type_value is None else week[doctor][w][type_value]
+                hours_rule = data_values.get("full_weeks") and type_value is None
                 if data_values["kind"] == "min" and value < boundary:
-                    errors.append("Lékař %s má v týdnu %d jen %d %s, ale musí mít alespoň %d." % (
-                        config.doctor_list[doctor], w + 1, value, _type_description(type_value), boundary))
+                    if hours_rule:
+                        errors.append("Lékař %s má v %d. týdnu %d h, ale minimum je %d h/týden." % (
+                            config.doctor_list[doctor], w + 1, value * SHIFT_HOURS, boundary * SHIFT_HOURS))
+                    else:
+                        errors.append("Lékař %s má v týdnu %d jen %d %s, ale musí mít alespoň %d." % (
+                            config.doctor_list[doctor], w + 1, value, _type_description(type_value), boundary))
                 elif data_values["kind"] == "max" and value > boundary:
-                    errors.append("Lékař %s má v týdnu %d %d %s, maximum je %d." % (
-                        config.doctor_list[doctor], w + 1, value, _type_description(type_value), boundary))
+                    if hours_rule:
+                        errors.append("Lékař %s má v %d. týdnu %d h, maximum je %d h/týden." % (
+                            config.doctor_list[doctor], w + 1, value * SHIFT_HOURS, boundary * SHIFT_HOURS))
+                    else:
+                        errors.append("Lékař %s má v týdnu %d %d %s, maximum je %d." % (
+                            config.doctor_list[doctor], w + 1, value, _type_description(type_value), boundary))
     for rule in groups.get("serie", []):
         data_values = rule.data_values
         doctor = data_values["doctor"]

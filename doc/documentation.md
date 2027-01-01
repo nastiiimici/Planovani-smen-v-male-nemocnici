@@ -16,7 +16,7 @@
 
 Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, které části kódu jsou dílem AI a které odpovídají úrovni a schopnostem autorky, je v kapitole 6.2. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a informace o AI jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit (pravidlo kurzu).
 
-> **Poznámka:** Aplikace je plně interaktivní. Po spuštění je **prázdná** – neobsahuje žádné předvyplněné lékaře, rozpisy ani ukázková data. Uživatel si sám vytváří lékaře (jméno, příjmení, **telefon a e-mail zvlášť**, kvalifikace z číselného katalogu), jejich dostupnost (výběr dnů, které lékař může pracovat), pravidla a rozpisy. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou použity **pouze v testech** – sestavují se v `test/helpers.py` pomocí třídy `Project`, nikoli v aplikaci.
+> **Poznámka:** Aplikace je plně interaktivní. Po spuštění je **prázdná** – neobsahuje žádné předvyplněné lékaře, rozpisy ani ukázková data. Uživatel si sám vytváří lékaře (jméno, příjmení, **telefon a e-mail zvlášť**, kvalifikace z číselného katalogu, nepovinné maximum hodin týdně), jejich dostupnost (výběr dnů, které lékař může pracovat), týdenní úvazky, pravidla a rozpisy. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou použity **pouze v testech** – sestavují se v `test/helpers.py` pomocí třídy `Project`, nikoli v aplikaci.
 
 ---
 
@@ -61,6 +61,7 @@ Aplikace musí:
 - být **prázdná při startu** – žádná předvyplněná data, žádné ukázkové scenáře v aplikaci,
 - umožnit vytváření, úpravu a mazání lékařů včetně jména, příjmení, **telefonu a e-mailu zvlášť** (žádný Instagram) a kvalifikací vybíraných **jen čísly z pevného katalogu**,
 - umožnit **vybrat dny a směny, které lékař může pracovat** (nový lékař může ze začátku všechny dny – denní i noční; lze omezit jen denní nebo jen noční směnu, ale **neumožnit lékaře, který nemůže nikdy pracovat** – prázdný výběr), a zadat konkrétní volna/dovolené,
+- podporovat **týdenní úvazky**: společné minimum hodin týdně pro všechny lékaře (výchozí 24 h) a nepovinné maximum hodin týdně u každého lékaře; v každém plném 7denním týdnu nejdřív naplnit minima, pak směny spravedlivě rozdělit do maxim a zbytek dát lékařům bez maxima,
 - umět rozpisy na příští týden, další dva týdny, příští měsíc nebo vlastní období,
 - nechat uživatele vybrat, kteří lékaři mají být v rozpisu,
 - používat **skutečné fyzicky paralelní zpracování** (více souběžně počítajících procesů),
@@ -76,10 +77,10 @@ Aplikace musí:
 | ID | Požadavek | Jak je splněn |
 |---|---|---|
 | FR1 | Prázdný start bez předvyplněných dat | `App.__init__` načte jen existující uživatelský `data/project.json`; pokud není, je projekt prázdný. Ve složce `data/` nejsou žádné ukázkové soubory. |
-| FR2 | Vytvoření, úprava, výpis a mazání lékařů | Menu `L`: jméno, příjmení, **telefon** a **e-mail** (dva samostatné povinné údaje, validované; žádný Instagram), kvalifikace pouze **čísly z číselného katalogu** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …). **Nový lékař může pracovat všechny dny – denní i noční směny**; hned po přidání se aplikace zeptá `Chceš upravit dny, které může pracovat? [a/N]:` (výchozí ne). Duplicitní jméno je odmítnuto; lékaře používaného v rozpisu nelze smazat. Při úpravě lékaře (`L → U`) lze rovnou upravit i jeho dostupnost. |
+| FR2 | Vytvoření, úprava, výpis a mazání lékařů | Menu `L`: jméno, příjmení, **telefon** a **e-mail** (dva samostatné povinné údaje, validované; žádný Instagram), kvalifikace pouze **čísly z číselného katalogu** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …) a nepovinné **maximum hodin týdně** (úvazek, násobek 12, prázdné = bez maxima). **Nový lékař může pracovat všechny dny – denní i noční směny**; hned po přidání se aplikace zeptá `Chceš upravit dny, které může pracovat? [a/N]:` (výchozí ne). Duplicitní jméno je odmítnuto; lékaře používaného v rozpisu nelze smazat. Při úpravě lékaře (`L → U`) lze rovnou upravit maximum hodin, dostupnost i ostatní údaje (`-` u maxima = bez maxima). |
 | FR3 | Výběr dnů a směn, které lékař může pracovat | Menu `D → U` (i po přidání lékaře nebo v rámci `L → U`): seznam 14 položek – čísla 1–7 = denní směna (pondělí–neděle), 8–14 = noční směna. Uživatel zadá čísla (případně rozsahy) dnů, které lékař **může** pracovat – např. `1,2,3,8,9` znamená denní po–st a noční po–út; nic se nepřepíná, zadaný výběr nahradí předchozí dostupnost. `Enter` = ponechat současnou dostupnost, `Z` = zrušit. Lze vybrat jen denní nebo jen noční směnu, ale **ne prázdný výběr** – lékař musí mít alespoň jeden den alespoň na jedné směně. |
 | FR4 | Volno / dovolená na konkrétní dny | Menu `D → V`, `D → S`: období od–do, volitelně jen denní nebo noční směna. |
-| FR5 | Pravidla projektu | Menu `P`: obsazení směn (všední/víkend, denní/noční), max. služeb na den, zákaz denní po noční, počty služeb (min/max, týden/celkem, typ), série dnů/nocí, dvojice, společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference, počet procesů. |
+| FR5 | Pravidla projektu | Menu `P`: **úvazek `P → Ú` – minimum hodin týdně na lékaře (výchozí 24 h, násobek 12, 0 = bez minima)**, obsazení směn (všední/víkend, denní/noční), max. služeb na den, zákaz denní po noční, počty služeb (min/max, týden/celkem, typ), série dnů/nocí, dvojice, společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference, počet procesů. |
 | FR6 | Volba období rozpisu | Menu `R → N`: příští týden (7 dní), další 2 týdny (14 dní), příští měsíc (celý kalendářní měsíc), vlastní období (začátek + 1–366 dní). |
 | FR7 | Volba lékařů v rozpisu | Po výběru období se zobrazí seznam lékařů; Enter = všichni, jinak čísla / rozsahy (např. `1,3-5`). |
 | FR8 | Paralelní generování | `N` pracovních procesů `multiprocessing.Process`; výchozí počet jsou 2 procesy a lze ho změnit v `P → P`. |
@@ -87,14 +88,15 @@ Aplikace musí:
 | FR10 | Ovládání během generování | Krátké příkazy: `s` stav, `p` pauza, `o` pokračuj, `r` restart, `x` přerušit a vrátit se do menu, `k` ukončit celou aplikaci. |
 | FR11 | Diagnostika chybějících směn | Když není nalezen úplný rozpis, `med_diagnose` vypíše konkrétní den, směnu, počet chybějících lékařů, dostupné lékaře a důvod (nedostupnost, kvalifikace, max. 1 služba/den…). |
 | FR12 | Ruční úprava rozpisu | Menu `R → U`: přidat / odebrat / vyměnit lékaře na zvoleném dni a směně; po úpravě se okamžitě zobrazí upozornění a uživatel může změnu potvrdit nebo zrušit. |
-| FR13 | Zobrazení výsledku | `R → V`: tabulka po dnech (datum, den v týdnu, denní a noční služba), stav, skóre preferencí, upozornění a přehled **počtu hodin** jednotlivých lékařů (denní, noční, celkem). Chybějící lékaři jsou označeni `CHYBÍ`. |
-| FR14 | Export a PDF | `R → E`: nejdřív se zvolí `[H]` jen HTML přehled, nebo `[K]` HTML přehled + kalendáře `.ics` pro každého lékaře. HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“ (tiskový dialog prohlížeče) a tabulku **Počet hodin** (denní/noční/celkem; 1 směna = 12 h) a po exportu se automaticky otevře v prohlížeči. CSV se neexportuje. |
+| FR13 | Zobrazení výsledku | `R → V`: tabulka po dnech (datum, den v týdnu, denní a noční služba), stav, skóre preferencí, upozornění a přehled **počtu hodin** jednotlivých lékařů (celkem, po týdnech, minimum/maximum týdně; u pod-minima značka `[POD MINIMEM]`). Chybějící lékaři jsou označeni `CHYBÍ`. |
+| FR14 | Export a PDF | `R → E`: nejdřív se zvolí `[H]` jen HTML přehled, nebo `[K]` HTML přehled + kalendáře `.ics` pro každého lékaře. HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“ (tiskový dialog prohlížeče) a tabulku **Počet hodin** (minimum/maximum týdně, 1. týden, 2. týden, …, zbylé dny, denní/noční celkem, celkem; 1 směna = 12 h, pod minimem / nad maximem červeně) a po exportu se automaticky otevře v prohlížeči. CSV se neexportuje. |
 | FR15 | Ukládání více projektů | Automatické ukládání do `data/project.json`, menu `S`: přejmenovat, uložit jako, načíst jiný, vytvořit nový prázdný projekt. |
 | FR16 | Logování průběhu | Hlavní log + log každého pracovního procesu v `logs/run-…/`; každý zápis se ihned ukládá na disk metodou `flush()`. |
-| FR17 | Něco navíc | Export `.ics` kalendářů, tlačítko tisk/PDF v HTML, automatické otevření HTML v prohlížeči a diagnostika konkrétních chybějících směn. |
+| FR17 | Něco navíc | Export `.ics` kalendářů, tlačítko tisk/PDF v HTML, automatické otevření HTML v prohlížeči, diagnostika konkrétních chybějících směn a přehled hodin po týdnech. |
 | FR18 | Ošetření chybových stavů | Kontrola vstupů (telefon, e-mail, čísla z katalogu, dny v týdnu, alespoň jedna směna s nějakou dostupností), srozumitelné české chyby, varování při neúplné úpravě, ošetření chyb souborů, pracovních procesů a časového limitu (kapitola 9). |
 | FR19 | Dvě instance | Každý běh má vlastní ID (čas + případné pořadové číslo), vlastní logy a exporty; instance si nepřekážejí (kapitola 8.7). |
 | FR20 | Testy bez zásahu do dat aplikace | Ukázkové situace ze zadání jsou sestavené v `test/helpers.py` pomocí modelu `Project`; testy ověřují engine i celou interaktivní aplikaci a nezasahují do `data/`. |
+| FR21 | Týdenní úvazek a spravedlivé rozdělení | Společné minimum (výchozí 24 h/týden, `P → Ú`) a nepovinné maximum u každého lékaře (`L → P`/`L → U`); platí jen pro plné 7denní týdny. V každém plném týdnu se nejdřív naplní minima, pak se zbylé směny spravedlivě rozdělí mezi všechny lékaře až do jejich maxim a zbytek dostanou lékaři bez maxima (`med_week_bounds`, `Project.build_attempts`). Když minimum nejde splnit všem, aplikace zkusí spravedlivé rozdělení, rozpis označí „s upozorněními“ a vypíše červené upozornění v konzoli i v HTML. Když součet maxim nestačí na pokrytí směn v týdnu, vypíše důvod a rozpis nevytvoří. |
 
 ## 2.3 Nefunkční požadavky
 
@@ -128,6 +130,7 @@ flowchart LR
         UC8(["Exportovat HTML/PDF, případně .ics"])
         UC9(["Uložit / načíst projekt"])
         UC10(["Prohlédnout logy"])
+        UC11(["Nastavit úvazek (min/max hodin týdně)"])
     end
     U --> UC1
     U --> UC2
@@ -139,13 +142,15 @@ flowchart LR
     U --> UC8
     U --> UC9
     U --> UC10
+    U --> UC11
 ```
 
 | Případ užití | Hlavní scénář | Chybový / alternativní scénář |
 |---|---|---|
 | Spravovat lékaře | `L → P` zadá jméno, příjmení, telefon, e-mail, čísla kvalifikací z katalogu; nový lékař může pracovat všechny dny, aplikace se zeptá, zda chceš dny upravit; `L → U` úprava včetně dostupnosti; `L → S` smazání. | Duplicitní jméno, neplatný telefon/e-mail, nečíselná kvalifikace → chyba a opakování dotazu; lékař v rozpisu nelze smazat → výzva smazat nejdřív rozpis. |
 | Nastavit dostupnost | `D → U` (nebo hned po přidání / v `L → U`) → zadáš čísla dnů, které lékař může pracovat (1–7 denní, 8–14 noční); `D → V` přidá volno od–do. | Neplatné číslo → chyba a opakování dotazu; prázdný výběr model odmítne („Musíš vybrat alespoň jeden den…“); konec před začátkem → chyba. |
-| Vytvořit rozpis | `R → N` → období → lékaři → potvrzení → paralelní hledání → uložení prvního rozpisu. | Žádní lékaři → výzva k jejich přidání; žádné řešení → diagnostika chybějících směn. |
+| Vytvořit rozpis | `R → N` → období → lékaři → potvrzení → paralelní hledání (s týdenními úvazky) → uložení prvního rozpisu. | Žádní lékaři → výzva k jejich přidání; minimum nejde splnit všem → spravedlivé rozdělení s červeným upozorněním; žádné řešení → diagnostika chybějících směn. |
+| Nastavit úvazek | `P → Ú` společné minimum hodin týdně (výchozí 24 h); `L → P`/`L → U` maximum hodin týdně jednotlivého lékaře. | Hodnota není násobek 12 / je mimo rozsah → chyba a opakování; maximum < minimum → chyba; min/max platí jen pro plné 7denní týdny. |
 | Ovládat generování | Během běhu `s`, `p`, `o`, `r`, `x`, `k`. | `x` vrátí do menu bez uložení; `k` ukončí celou aplikaci a procesy. |
 | Upravit rozpis | `R → U` → den → směna → přidat / odebrat / vyměnit. | Porušení pravidel / chybějící lékař → varování, uživatel potvrdí nebo zruší. |
 | Exportovat | `R → E` → `[H]` jen HTML s tiskem/PDF, nebo `[K]` HTML + `.ics`; HTML se samo otevře v prohlížeči. | Chyba zápisu → hláška; neúplný rozpis → v exportu červeně vyznačen. |
@@ -177,6 +182,8 @@ Aplikace **neobsahuje** žádná data z ukázek. Situace ze zadání jsou v test
 | Požadavek na kvalifikaci | `P → K` | žádné | na každé denní/noční směně alespoň 1 chirurg |
 | Preference lékaře | `P → F` | žádné | Ivan preferuje noční, Jana denní (skóre, neomezuje přípustnost) |
 | Počet procesů | `P → P` | 2 | 1–128 pracovních procesů |
+| Úvazek – minimum týdně | `P → Ú` | 24 h/týden (0 = bez minima) | každý vybraný lékař musí mít v plném týdnu alespoň 24 h (2 směny) |
+| Úvazek – maximum týdně | `L → P` / `L → U` | bez maxima | stážista max. 24 h/týden, jiný 36 h, fulltime 48 h; kdo nemá maximum, dostane zbytek směn |
 
 ---
 
@@ -247,12 +254,12 @@ flowchart TB
 |---|---|---|
 | `main.py` | Vstupní bod, ochrana `if __name__ == "__main__":`. | – |
 | `src/app.py` | Hlavní třída `App` (spuštění, hlavní menu, nápověda, menu projektu), vstupní vlákno a `run_app`. Dědí mixiny menu. | `App`, `run_app`, `_input_thread` |
-| `src/menu_base.py` | Společné vstupy a pomocné metody menu, menu lékařů, menu dostupnosti a volna (jedna třída `MenuBase`). | `MenuBase`, `read_line`, `ask`, `ask_int`, `ask_date`, `menu_doctors`, `add_doctor`, `edit_doctor`, `menu_availability`, `edit_availability`, `add_day_off`, … |
-| `src/menu_rules.py` | Menu pravidel, počtů, sérií, dvojic a společníků, kvalifikačních požadavků a preferencí (jedna třída `RuleMenu`). | `RuleMenu`, `menu_rules`, `set_staffing`, `menu_counts`, `menu_series`, `menu_relations`, `menu_quals`, `menu_prefs`, `show_rules` |
-| `src/menu_schedules.py` | Menu rozpisů, generování, ovládání běhu, zobrazení, export a ruční úprava (jedna třída `ScheduleMenu`). | `ScheduleMenu`, `pick_period`, `new_schedule`, `wait_run`, `export`, `edit_schedule`, `edit_shift` |
-| `src/project.py` | Uživatelský model: lékaři (telefon, e-mail, kvalifikace z katalogu), dostupnost, volna, pravidla, rozpisy, JSON, převod na `Config`. | `Doctor`, `Schedule`, `Project`, `QUALIFICATION_CATALOG`, `med_quals`, `med_phone`, `med_email`, `med_to_date`, `med_numbers`, `set_availability`, `build_config`, `med_check` |
+| `src/menu_base.py` | Společné vstupy a pomocné metody menu, menu lékařů (včetně maxima hodin týdně), menu dostupnosti a volna (jedna třída `MenuBase`). | `MenuBase`, `read_line`, `ask`, `ask_int`, `ask_date`, `ask_max_hours`, `menu_doctors`, `add_doctor`, `edit_doctor`, `menu_availability`, `edit_availability`, `add_day_off`, … |
+| `src/menu_rules.py` | Menu pravidel, úvazku (minimum hodin týdně), počtů, sérií, dvojic a společníků, kvalifikačních požadavků a preferencí (jedna třída `RuleMenu`). | `RuleMenu`, `menu_rules`, `set_staffing`, `set_min_hours`, `menu_counts`, `menu_series`, `menu_relations`, `menu_quals`, `menu_prefs`, `show_rules` |
+| `src/menu_schedules.py` | Menu rozpisů, generování (včetně pokusů o spravedlivé rozdělení podle úvazků), ovládání běhu, zobrazení, export a ruční úprava (jedna třída `ScheduleMenu`). | `ScheduleMenu`, `pick_period`, `new_schedule`, `wait_run`, `export`, `edit_schedule`, `edit_shift` |
+| `src/project.py` | Uživatelský model: lékaři (telefon, e-mail, kvalifikace z katalogu, maximum hodin týdně), dostupnost, volna, úvazek, pravidla, rozpisy, JSON, převod na `Config`, plán pokusů o spravedlivé rozdělení. | `Doctor`, `Schedule`, `Project`, `QUALIFICATION_CATALOG`, `med_quals`, `med_phone`, `med_email`, `med_min_hours`, `med_max_hours`, `med_week_bounds`, `med_to_date`, `med_numbers`, `set_availability`, `set_min_hours`, `set_max_hours`, `build_config`, `build_attempts`, `med_check` |
 | `src/configuration.py` | Datový model `Config`, `Rule` a jednoduché pomocné funkce. | `Config`, `Rule`, `med_strip`, `med_mkdir`, `med_doctors`, `DAY`, `NIGHT`, `SHIFTS`, `DAY_NAMES` |
-| `src/validation.py` | Detailní kontrola (i neúplného) rozpisu a diagnostika chybějících směn. | `med_check_teams`, `med_diagnose` |
+| `src/validation.py` | Detailní kontrola (i neúplného) rozpisu včetně týdenních úvazků (minimum/maximum hodin) a diagnostika chybějících směn. | `med_check_teams`, `med_diagnose` |
 | `src/solver.py` | Kandidáti, přírůstkové přidávání/odebírání, backtracking, úplný validátor, dělení úkolů, skóre. | `State`, `med_candidates`, `med_add_team`, `med_search`, `med_tasks`, `med_check`, `med_score`, `med_day_possible` |
 | `src/worker.py` | Kód pracovního procesu: odebírá úkoly, hledá, posílá dávky a stav. | `med_worker`, `BATCH_SIZE`, `BATCH_INTERVAL` |
 | `src/controller.py` | Řízení běhu: fronty, procesy, časovač, limity, logy, výsledky. | `Controller`, `Run`, `Settings`, `med_settings`, `PROJECT_ROOT`, `PEN_GUINE_MODE` |
@@ -260,7 +267,7 @@ flowchart TB
 | `src/run_messages.py` | Zpracování zpráv od pracovních procesů (dávky, stav, chyby, dokončené úlohy). | `MessageMixin` |
 | `src/log_manager.py` | Zápis událostí do logu (open, write, flush, close). | `Log` |
 | `src/output.py` | Pomocné výstupy: HTML escapování, formát času a generování `.ics` kalendářů (RFC 5545). | `med_html`, `med_time`, `med_calendar`, `_ics_event`, `_safe_name` |
-| `src/schedule_export.py` | Textová tabulka, přehled počtu hodin, HTML s tiskem/PDF, volitelné `.ics` kalendáře, orchestrace exportu a automatické otevření HTML v prohlížeči. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html`, `SHIFT_HOURS` |
+| `src/schedule_export.py` | Textová tabulka, přehled počtu hodin (celkem, po týdnech, min/max), HTML s tiskem/PDF, volitelné `.ics` kalendáře, orchestrace exportu a automatické otevření HTML v prohlížeči. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html`, `SHIFT_HOURS` |
 | `test/` | Automatické testy (vestavěný `unittest`); ukázkové situace sestavuje `test/helpers.py` přes `Project`. | viz kapitola 10 |
 | `data/` | Prázdné – pouze `.gitkeep`; uživatelské `*.json` se ignorují v Gitu. | – |
 | `bin/` | Spouštěcí skripty bez IDE. | `run.bat`, `run.sh`, `test.bat`, `test.sh` |
@@ -311,6 +318,7 @@ classDiagram
         +name: str
         +doctors: list
         +max_per_day: int
+        +min_hours: int
         +after_night: bool
         +staffing: dict
         +shift_counts: list
@@ -321,11 +329,14 @@ classDiagram
         +preferences: list
         +processes: int
         +schedules: list
-        +add_doctor(first_name, last_name, phone, email, qualifications)
+        +add_doctor(first_name, last_name, phone, email, qualifications, max_hours)
         +update_doctor(id, ..., phone, email, qualifications)
         +delete_doctor(id)
         +set_availability(id, day_availability, night_availability)
-        +build_config(start, day_count, ids, processes)
+        +set_min_hours(hours)
+        +set_max_hours(id, max_hours)
+        +build_config(start, day_count, ids, processes, include_min, include_max, fair_bounds)
+        +build_attempts(start, day_count, ids, processes)
         +add_result(...)
         +med_check(schedule)
         +save(path)
@@ -338,11 +349,13 @@ classDiagram
         +phone: str
         +email: str
         +qualifications: list
+        +max_hours: int
         +availability: list
         +days_off: list
         +name: str
         +phone_text: str
         +email_text: str
+        +max_hours_text: str
         +is_available(date_value, shift)
         +availability_text()
     }
@@ -355,6 +368,7 @@ classDiagram
         +selected_ids: list
         +teams: list
         +problems: list
+        +notes: list
         +score: int
         +source: str
         +is_valid: bool
@@ -428,15 +442,18 @@ classDiagram
 **Vysvětlení modelu:**
 
 - `Project` je kořen uživatelských dat (jedna nemocnice). Obsahuje seznam `doctors`, pravidla projektu a seznam `schedules`. Všechny vazby mezi pravidly a lékaři používají stabilní číselná **ID lékařů** (ne indexy v seznamu), takže přejmenování ani mazání jiného lékaře pravidla nerozbije.
-- `Doctor` nese jméno, příjmení, **telefon** a **e-mail** (dva samostatné validované údaje), kvalifikace (jen názvy z `QUALIFICATION_CATALOG`), týdenní dostupnost (`availability[0]` = denní směna, `availability[1]` = noční směna; množiny čísel 0 = pondělí … 6 = neděle) a seznam volna (`days_off`: položky `od`, `do`, `smena` = `None`/0/1). Platí invariant: alespoň jedna z množin `availability[0]`, `availability[1]` je neprázdná – lékař nesmí mít zakázané obě směny úplně.
-- `Schedule` je uložený výsledek: období (`start`, `day_count`), vybraní lékaři (`selected_ids`), sestavy `teams` (seznam délek 2×D; každá sestava je seznam ID lékařů – po ruční úpravě může být neúplná), `problems` (seznam upozornění), `score` (skóre preferencí), `created_at` (čas vytvoření) a `source` (`vygenerováno` / `ručně upraveno`).
-- `Config` je datový model, kterému rozumí hledač. Vzniká z projektu pomocí `Project.build_config(start, day_count, selected_ids, processes)`:
+- `Project` dále drží společné **minimum hodin týdně** `min_hours` (výchozí 24 h, 0 = bez minima); `set_min_hours` a `set_max_hours` hlídají, aby hodnoty byly násobky 12 a maximum lékaře nebylo menší než minimum. Metoda `build_attempts` připraví seznam pokusů o rozpis (ideální spravedlivé rozdělení podle úvazků → minima a maxima bez přesné spravedlnosti → spravedlivé rozdělení bez minim → jen maxima) s upozorněním pro každý záložní pokus.
+- `Doctor` nese jméno, příjmení, **telefon** a **e-mail** (dva samostatné validované údaje), kvalifikace (jen názvy z `QUALIFICATION_CATALOG`), nepovinné **maximum hodin týdně** `max_hours` (`None` = bez maxima; `max_hours_text`), týdenní dostupnost (`availability[0]` = denní směna, `availability[1]` = noční směna; množiny čísel 0 = pondělí … 6 = neděle) a seznam volna (`days_off`: položky `od`, `do`, `smena` = `None`/0/1). Platí invariant: alespoň jedna z množin `availability[0]`, `availability[1]` je neprázdná – lékař nesmí mít zakázané obě směny úplně.
+- `Schedule` je uložený výsledek: období (`start`, `day_count`), vybraní lékaři (`selected_ids`), sestavy `teams` (seznam délek 2×D; každá sestava je seznam ID lékařů – po ruční úpravě může být neúplná), `problems` (seznam upozornění včetně poznámek), `notes` (trvalé poznámky o záložním spravedlivém rozdělení, ukládané v JSON jako `poznamky`), `score` (skóre preferencí), `created_at` (čas vytvoření) a `source` (`vygenerováno` / `ručně upraveno`).
+- `Config` je datový model, kterému rozumí hledač. Vzniká z projektu pomocí `Project.build_config(start, day_count, selected_ids, processes, include_min=True, include_max=True, fair_bounds=None)`:
   - vybere jen zvolené lékaře (v pořadí projektu),
   - z obsazení spočítá `shift_counts[day][shift]` podle toho, zda je den všední nebo víkend,
   - dostupnost lékařů (týdenní dny + volna) převede na pravidla `zakaz_smena`,
   - projektová pravidla převede na pravidla hledače (`max_denne`, `po_noci`, `pocet`, `serie`, `nesmi_spolu`, `spolu_jen`, `spolecnik`, `preference`) a `requirements` na kvalifikační požadavky,
+  - pro plné 7denní týdny (`day_count // 7`) přidá pravidla `pocet` s `full_weeks=True` pro minimum (`min_hours`), maximum lékaře (`max_hours`) a volitelně i cílové meze spravedlivého rozdělení `fair_bounds` (ty se používají jen při generování, ne při následné validaci),
   - pravidla odkazující na nevybrané lékaře se pro daný výpočet vynechají.
-- `Rule` má jen `type_value` (typ pravidla) a `data_values` (slovník parametrů); hledač i validátor se podle typu rozhodují stejně.
+- `med_week_bounds(total_shifts, min_shifts, caps)` spočítá pro jeden plný týden meze `(low, high)` počtu směn jednotlivých lékařů tak, aby všichni měli alespoň minimum, žádný nepřekročil maximum a zbylé směny byly rozdělené co nejrovnoměrněji (water-filling); vrací `None`, když minimum nejde splnit všem nebo součet maxim nestačí na pokrytí směn.
+- `Rule` má jen `type_value` (typ pravidla) a `data_values` (slovník parametrů); hledač i validátor se podle typu rozhodují stejně. Pravidla `pocet` s `full_weeks=True` se vztahují jen na plné týdny (poslední neúplný blok se ignoruje).
 - `State` je pomocná struktura jednoho rekurzivního hledání (rozpracovaný rozpis a průběžné počty), díky které se pravidla kontrolují přírůstkově.
 - `Controller` a `Run` obsluhují výpočetní běh (fronty, procesy, časovač, výsledky); nevědí nic o lékařích, telefonech ani e-mailech – dostanou hotový `Config`. `Settings` drží režim, limit, timeout, počet procesů a `max_store`.
 - `validation.med_check_teams` a `validation.med_diagnose` jsou oddělené funkce nad `Config` (validace a diagnostika); `schedule_export` pracuje přímo s `Project` a `Schedule`.
@@ -455,6 +472,7 @@ classDiagram
 | **Repository / serializace** | `Project.save`, `Project.load`, `med_projects` | Jedno místo pro ukládání a načítání JSON. |
 | **Monitor / sdílený stav** | `Run` vlastní jen hlavní proces; pracovníci mají fronty, `Event`, `Value` | Žádné složité zámky nad výsledky. |
 | **Rozvětvení podle typu pravidla** | `Rule.type_value` + obsluha v `solver.py` a `validation.py` | Jednoduché rozšíření o nový typ pravidla (slovník `data_values`). |
+| **Water-filling / spravedlivé rozdělení s maximy** | `med_week_bounds` + `Project.build_attempts` + `ScheduleMenu.new_schedule` | Rovnoměrné rozdělení směn nad minima až do maxim lékařů, zbytek lékařům bez maxima; záložní pokusy s upozorněním, když to jiná pravidla nedovolí. |
 | **Mixiny (vícenásobná dědičnost)** | `App` dědí `MenuBase`, `RuleMenu`, `ScheduleMenu`; `Controller` dědí `MessageMixin`, `StatusMixin` | Velké třídy jsou rozdělené do menších souborů, aniž by vznikal složitý strom dědičnosti. |
 
 ## 3.5 Paralelní zpracování a synchronizace
@@ -480,7 +498,7 @@ V `Controller.start_run` se používá `target_tasks = max(8, processes * 4)` a 
 ### 3.5.3 Hledání a průběžná kontrola pravidel
 
 1. **Kandidátské sestavy** (`med_candidates`): pro každou směnu se předpočítají kombinace lékařů požadovaného počtu splňující statická pravidla: dostupnost a zákazy (`zakaz_smena`), kvalifikační požadavky, dvojice (`nesmi_spolu`, `spolu_jen`) a společníky (`spolecnik`). Pomocná funkce `med_can_work` rozhoduje, zda lékař může na daný den a směnu vůbec nastoupit; `med_team_ok` kontroluje celou sestavu.
-2. **Backtracking** (`med_search`): rekurzivní `search_action(index)` zkouší kandidáty směny `index`; `med_add_team` přírůstkově zkontroluje `max_denne`, `po_noci`, `pocet` (max hned, min s výpočtem zbývajících směn v rozsahu – tabulky `_remaining_total`/`_remaining_week`) a `serie`. Při selhání vrátí `False` a změny vrátí (`_remove_changes`); po rekurzi se sestava odebere (`med_remove_team`).
+2. **Backtracking** (`med_search`): rekurzivní `search_action(index)` zkouší kandidáty směny `index`; `med_add_team` přírůstkově zkontroluje `max_denne`, `po_noci`, `pocet` (max hned, min s výpočtem zbývajících směn v rozsahu – tabulky `_remaining_total`/`_remaining_week`) a `serie`. Pravidla `pocet` s `full_weeks=True` (týdenní úvazek a cíle spravedlivého rozdělení) se kontrolují jen v plných týdnech. Při selhání vrátí `False` a změny vrátí (`_remove_changes`); po rekurzi se sestava odebere (`med_remove_team`).
 3. **List stromu:** všechny směny jsou obsazené. Protože kandidáti prošli statickými pravidly a každé přidání dynamickými, je rozpis platný. Volitelný `check_ends=True` navíc pustí nezávislý validátor; produkční hledání ho kvůli rychlosti vynechává.
 4. **Úplný validátor** `med_check` je nezávislá kontrola celého rozpisu; používají ho testy a kontrola hotových rozpisů při dělení (`med_tasks`).
 5. **Rychlá kontrola pokrytí dne** `med_day_possible` zjistí, zda se denní a noční sestava dne dají sladit (využívá se při dělení i v diagnostice).
@@ -564,7 +582,7 @@ Stav pracovního procesu v tabulce (`dem_workers`):
 - **Nové pravidlo:** přidat položku do `Project` / JSON, převod v `build_config`, obsluhu v `solver.py` (statická do `med_team_ok`, dynamická do `med_add_team`/`_check_add`) a kontrolu v `med_check` i `validation.med_check_teams`, případně položku v menu `P` (`RuleMenu`).
 - **Nový výstup:** přidat funkci do `schedule_export.py` a zavolat z `ScheduleMenu.export`.
 - **Změna kalendářních časů:** časy jsou na jednom místě v `output._ics_event` (`07:00`, `19:00`).
-- **Běžné variace bez zásahu do kódu:** jiní lékaři, telefony/e-maily, výběr kvalifikací z katalogu, dostupnost, volna, počty na směnách, vztahy, preference i období se mění jen v interaktivním menu. Pro přidání nové kvalifikace do nabídky se doplní položka do `QUALIFICATION_CATALOG` v `src/project.py`.
+- **Běžné variace bez zásahu do kódu:** jiní lékaři, telefony/e-maily, výběr kvalifikací z katalogu, dostupnost, volna, týdenní úvazky (minimum a maxima), počty na směnách, vztahy, preference i období se mění jen v interaktivním menu. Pro přidání nové kvalifikace do nabídky se doplní položka do `QUALIFICATION_CATALOG` v `src/project.py`.
 
 ---
 
@@ -585,40 +603,43 @@ sequenceDiagram
     participant W as Pracovní procesy
     participant H as Hledač / Kontrola
     U->>R: R → N, období, výběr lékařů, potvrzení
-    R->>P: build_config(start, day_count, selected_ids, processes)
-    P-->>R: Config (shift_counts, pravidla, požadavky, dostupnost)
-    R->>R: config.settings = {"rezim": ("LIMIT", 1), "procesy": N}
-    R->>C: prepare_run(config)
-    R->>C: start_run()
-    C->>H: med_candidates(config), med_tasks(config, target_tasks)
-    H-->>C: kandidáti, úkoly (prefixy), hotové rozpisy, případný důvod
-    alt nejsou úkoly nebo je hned dosažen limit
-        C-->>R: souhrn HOTOVO (BEZ_RESENI / LIMIT / HOTOVO)
-    else existují úkoly
-        C->>W: Process.start() pro N pracovníků, fronta úkolů + sentinely
-        loop dokud běží (wait_run)
-            U->>R: s / p / o / r / x / k
-            R->>C: dem_status / pause_event / resume / restart / stop_active / shutdown
-            C->>W: Event pauza / konec
-            W->>C: dávky řešení, stav, uloha_hotova (fronta výsledků)
-            C->>C: check_run() – odebírání zpráv, timeout, limit, konec
+    R->>P: build_attempts(start, day_count, selected_ids, processes)
+    P-->>R: seznam pokusů (Config + případné upozornění)
+    loop za každý pokus, dokud nenajde řešení
+        R->>R: config.settings = {"rezim": ("LIMIT", 1), "procesy": N}
+        R->>C: prepare_run(config), start_run()
+        C->>H: med_candidates(config), med_tasks(config, target_tasks)
+        H-->>C: kandidáti, úkoly (prefixy), hotové rozpisy, případný důvod
+        alt nejsou úkoly nebo je hned dosažen limit
+            C-->>R: souhrn HOTOVO (BEZ_RESENI / LIMIT / HOTOVO)
+        else existují úkoly
+            C->>W: Process.start() pro N pracovníků, fronta úkolů + sentinely
+            loop dokud běží (wait_run)
+                U->>R: s / p / o / r / x / k
+                R->>C: dem_status / pause_event / resume / restart / stop_active / shutdown
+                C->>W: Event pauza / konec
+                W->>C: dávky řešení, stav, uloha_hotova (fronta výsledků)
+                C->>C: check_run() – odebírání zpráv, timeout, limit, konec
+            end
+            C-->>R: souhrn HOTOVO
         end
-        C-->>R: souhrn HOTOVO
     end
     alt bylo nalezeno řešení
-        R->>P: add_result(start, day_count, selected_ids, první tým, skóre)
+        R->>P: add_result(start, day_count, selected_ids, první tým, skóre, notes=[upozornění])
         P->>H: med_check (přes validation.med_check_teams)
         P-->>R: Schedule (uloženo, zkontrolováno)
         R->>P: save() → data/project.json
-        R-->>U: tabulka rozpisu
-    else žádné řešení
-        R->>H: med_diagnose(config)
+        R-->>U: tabulka rozpisu (včetně červeného upozornění, pokud je)
+    else žádné řešení ani po záložních pokusech
+        R->>H: med_diagnose(poslední config)
         H-->>R: seznam chybějících směn a důvodů
         R-->>U: výpis „Kde chybí lékaři…“ (rozpis se neukládá)
     end
 ```
 
-Po dokončení se `run.stored` projde: první řešení se vždy uloží jako nový `Schedule` (s ID, názvem „Rozpis č. N“, obdobím, vybranými lékaři, sestavami a skóre). Protože aplikace vždy automaticky hledá první platný rozpis (LIMIT 1), ukládá se právě jedno řešení. Počet nalezených řešení se zobrazí z vlastnosti `run.nocturnalCounter`.
+Po dokončení se `run.stored` projde: první řešení se vždy uloží jako nový `Schedule` (s ID, názvem „Rozpis č. N“, obdobím, vybranými lékaři, sestavami, skóre a případnými poznámkami `notes`). Protože aplikace vždy automaticky hledá první platný rozpis (LIMIT 1), ukládá se právě jedno řešení. Počet nalezených řešení se zobrazí z vlastnosti `run.nocturnalCounter`.
+
+Při plných týdnech `build_attempts` připraví až čtyři pokusy: (1) ideální spravedlivé rozdělení podle úvazků (minima + cílové meze z `med_week_bounds`), (2) rozpis jen s dodržením minim a maxim (bez přesné spravedlnosti), (3) spravedlivé rozdělení bez minim (když minima nejdou splnit všem) a (4) rozpis jen s maximy. Každý záložní pokus nese upozornění, které se uloží do `Schedule.notes` a zobrazí se červeně v konzoli i v HTML reportu.
 
 ## 4.3 Ovládání během generování
 
@@ -682,7 +703,7 @@ sequenceDiagram
     end
 ```
 
-Validátor `validation.med_check_teams` kontroluje: počet lékařů na směně (chybí / přebytek), duplicity v sestavě, dostupnost a zákazy, kvalifikační požadavky, dvojice `nesmi_spolu` a `spolu_jen`, společníky, `max_denne`, zákaz denní po noční, počty služeb (`celkem`/`tyden`, `vse`/`DENNI`/`NOCNI`) a série (`max_dni`, `max_noci`). Při zobrazení, úpravě a exportu rozpisu se validace spustí znovu podle **aktuálních** pravidel projektu – pokud uživatel pravidla později změnil, upozornění se objeví.
+Validátor `validation.med_check_teams` kontroluje: počet lékařů na směně (chybí / přebytek), duplicity v sestavě, dostupnost a zákazy, kvalifikační požadavky, dvojice `nesmi_spolu` a `spolu_jen`, společníky, `max_denne`, zákaz denní po noční, počty služeb (`celkem`/`tyden`, `vse`/`DENNI`/`NOCNI`), série (`max_dni`, `max_noci`) a **týdenní úvazky** – v každém plném týdnu minimum a maximum hodin (`Lékař … má v 1. týdnu 12 h, ale minimum je 24 h/týden.`). Při zobrazení, úpravě a exportu rozpisu se validace spustí znovu podle **aktuálních** pravidel projektu – pokud uživatel pravidla později změnil, upozornění se objeví; poznámky `notes` (o záložním spravedlivém rozdělení) se zachovají a jsou součástí `problems`.
 
 ## 4.5 Export a PDF
 
@@ -711,13 +732,14 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 ## 4.6 Typické situace
 
 - **První spuštění:** prázdný projekt, hlavní menu, tip „začni volbou L → P“. Žádná data se neukážou, dokud je uživatel sám nevytvoří.
-- **Vytvoření lékařů:** `L → P` postupně přidá jméno, příjmení, telefon (validovaný, 6–15 číslic, povolené `+`, mezery, pomlčky, závorky), e-mail (validovaný tvar `jmeno@domena.tld`) a čísla kvalifikací z tištěného katalogu (Enter = žádné). Aplikace vypíše, že **nový lékař může pracovat všechny dny – denní i noční směny**, a zeptá se `Chceš upravit dny, které může pracovat? [a/N]:` (výchozí ne = zůstanou všechny dny).
+- **Vytvoření lékařů:** `L → P` postupně přidá jméno, příjmení, telefon (validovaný, 6–15 číslic, povolené `+`, mezery, pomlčky, závorky), e-mail (validovaný tvar `jmeno@domena.tld`), čísla kvalifikací z tištěného katalogu (Enter = žádné) a maximum hodin týdně (násobek 12; Enter = bez maxima). Aplikace vypíše úvazek a že **nový lékař může pracovat všechny dny – denní i noční směny**, a zeptá se `Chceš upravit dny, které může pracovat? [a/N]:` (výchozí ne = zůstanou všechny dny).
 - **Dostupnost:** `D → U` (nebo hned po přidání, případně `L → U`) zobrazí seznam: denní směna 1–7 (pondělí–neděle) a noční směna 8–14 (pondělí–neděle). Uživatel zadá čísla dnů a směn, které lékař **může** pracovat (např. `1,2,3,8,9`, případně rozsahy `1-5,8-12`); zadaný výběr nahradí předchozí dostupnost – nic se nepřepíná. `Enter` ponechá současnou dostupnost, `Z` editaci zruší. Lze vybrat jen denní (např. `1-7`) nebo jen noční směnu (`8-14`), ale ne prázdný výběr. `D → V` přidá volno (např. 6. 1. 2026 pro Barboru); `D → P` zobrazí přehled všech lékařů.
-- **Pravidla:** `P → O` nastaví obsazení (např. denní všední 2, víkend 1, noční 2); `P → C` přidá např. David min. 2 týdně, Eva max. 3 týdně; `P → K` přidá požadavek „na denní směně alespoň 1 chirurg“; `P → D` přidá dvojici „Adam a Cyril nesmějí spolu“; `P → F` přidá preferenci; `P → V` vypíše vše.
-- **Nový rozpis:** `R → N`, např. `4 → 2026-01-05 → 2 → Enter → Enter` vygeneruje první platný rozpis na 2 dny se všemi lékaři (čtvrtá volba = vlastní období, dále začátek, počet dní, výběr lékařů a potvrzení). Po uložení se hned vypíše tabulka.
-- **Žádné řešení:** pokud některý den/směna nemá dostupné lékaře, aplikace vypíše „Žádný úplný rozpis se nepodařilo najít…“ a seznam problémů (např. pátek: chybí 2 lékaři, k dispozici Eva a Filip, max. 1 služba na den). Uživatel může upravit dostupnost (`D`), pravidla (`P`) nebo přidat lékaře (`L`).
-- **Ruční úprava:** `R → U` → `O` (odebrat) → den → směna → číslo lékaře → varování „chybí 1 lékař“ → `a` ponechat → tabulka ukáže `CHYBÍ (1)`. Později lze `P` (přidat) nebo `V` (vyměnit) doplnit jiného lékaře; pokud je úprava platná, uloží se bez varování.
-- **Export a PDF:** `R → E` → číslo rozpisu → `[H]` jen HTML přehled (tisk/PDF), nebo `[K]` HTML přehled + kalendáře `.ics`; vznikne `outputs/schedule-ID/overview.html` a při volbě `K` i `calendar/*.ics`. HTML obsahuje i tabulku **Počet hodin** (kolik hodin kdo odpracuje – denní, noční a celkem), po exportu se automaticky otevře v prohlížeči a lze v něm uložit PDF. CSV se neexportuje.
+- **Pravidla:** `P → Ú` nastaví minimum hodin týdně na lékaře (výchozí 24 h; 0 = bez minima), maximum jednotlivého lékaře se zadává u lékaře (`L → P`/`L → U`); `P → O` nastaví obsazení (např. denní všední 2, víkend 1, noční 2); `P → C` přidá např. David min. 2 týdně, Eva max. 3 týdně; `P → K` přidá požadavek „na denní směně alespoň 1 chirurg“; `P → D` přidá dvojici „Adam a Cyril nesmějí spolu“; `P → F` přidá preferenci; `P → V` vypíše vše.
+- **Nový rozpis:** `R → N`, např. `4 → 2026-01-05 → 7 → Enter → Enter` vygeneruje první platný rozpis na 7 dní (jeden plný týden) se všemi lékaři (čtvrtá volba = vlastní období, dále začátek, počet dní, výběr lékařů a potvrzení). Po uložení se hned vypíše tabulka a počet hodin. Pro období kratší než 7 dní se týdenní úvazek nepoužije.
+- **Úvazky a spravedlivé rozdělení:** například 4 lékaři, minimum 24 h/týden, maxima 24 / 48 / 36 / bez maxima, 14 směn v týdnu → 24 / 48 / 36 / 60 h (minima se naplní, pak se rozděluje spravedlivě do maxim, zbytek dostane lékař bez maxima). Když je v týdnu méně směn než lékaři × minimum (např. 4 lékaři, minimum 24 h, jen 7 směn), aplikace rozdělí směny rovnoměrně, označí rozpis „s upozorněními“ a červeně označí lékaře pod minimem.
+- **Žádné řešení:** pokud některý den/směna nemá dostupné lékaře nebo součet maxim všech lékařů nestačí na pokrytí směn v plném týdnu, aplikace vypíše důvod (např. „V plném týdnu je potřeba 14 směn (168 h), ale součet maxim všech lékařů je jen 12 směn (144 h).“) nebo seznam problémů (např. pátek: chybí 2 lékaři). Uživatel může upravit dostupnost (`D`), pravidla (`P`), maxima lékařů (`L → U`) nebo přidat lékaře (`L`).
+- **Ruční úprava:** `R → U` → `O` (odebrat) → den → směna → číslo lékaře → varování „chybí 1 lékař“ → `a` ponechat → tabulka ukáže `CHYBÍ (1)`. Později lze `P` (přidat) nebo `V` (vyměnit) doplnit jiného lékaře; pokud je úprava platná, uloží se bez varování. Po úpravě se znovu zkontrolují i týdenní minima a maxima.
+- **Export a PDF:** `R → E` → číslo rozpisu → `[H]` jen HTML přehled (tisk/PDF), nebo `[K]` HTML přehled + kalendáře `.ics`; vznikne `outputs/schedule-ID/overview.html` a při volbě `K` i `calendar/*.ics`. HTML obsahuje tabulku **Počet hodin** (minimum/maximum týdně, hodiny po týdnech, zbylé dny, denní/noční celkem a celkem; pod minimem / nad maximem červeně) a případná červená upozornění, po exportu se automaticky otevře v prohlížeči a lze v něm uložit PDF. CSV se neexportuje.
 - **Více projektů:** `S → U` uloží jako `data/moje_nemocnice.json` a přepne aktuální soubor; `S → N` načte jiný; `S → V` vytvoří nový prázdný.
 - **Dvě instance:** druhé spuštění dostane jiné ID (čas + případné pořadové číslo), vytvoří vlastní logy a exporty; instance spolu nekomunikují.
 
@@ -776,7 +798,7 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 
 - **Projekt** `data/*.json`: UTF-8 JSON, schéma v kapitole 7.6.
 - **Log:** text UTF-8, řádky `čas | proces | UDÁLOST | text`.
-- **HTML:** `overview.html`, UTF-8, inline CSS, tiskové tlačítko, tabulky po dnech, tabulka **Počet hodin** (Lékař, Denní hodiny, Noční hodiny, Celkem hodin) a přehled lékařů se **samostatnými sloupci Telefon a E-mail**.
+- **HTML:** `overview.html`, UTF-8, inline CSS, tiskové tlačítko, tabulky po dnech, tabulka **Počet hodin** (Lékař, Minimum/týden, Maximum/týden, 1. týden, 2. týden, …, Zbylé dny, Denní celkem, Noční celkem, Celkem hodin; pod minimem / nad maximem červeně), červený box s upozorněním (`notes`) a přehled lékařů se **samostatnými sloupci Telefon a E-mail**.
 - **ICS:** `calendar/Jmeno_Prijmeni.ics` (mezery ve jméně jsou nahrazeny podtržítkem), UTF-8 s CRLF, `VCALENDAR` pro každého lékaře projektu, události `VEVENT` s `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `DESCRIPTION`; plovoucí místní čas (bez `Z`/`TZID`), denní 07:00–19:00, noční 19:00–07:00 následujícího dne. Jde o ruční zápis textu podle RFC 5545 bez externí knihovny.
 
 ## 5.3 Platforma a spouštění
@@ -809,7 +831,7 @@ Tato podkapitola shrnuje, které konstrukce jazyka Python projekt používá a o
 | 8. Dědičnost, Interface | vícenásobná dědičnost mixinů: `App(MenuBase, RuleMenu, ScheduleMenu)` a `Controller(MessageMixin, StatusMixin)`; `super()` se nepoužívá | `app.py`, `controller.py`, `menu_base.py`, `menu_rules.py`, `menu_schedules.py`, `controller_status.py`, `run_messages.py` |
 | 9. Coroutine, Generator | generátory `yield` při hledání a vlastní generátor kombinací `med_combinations`; coroutiny se nepoužívají | `solver.py` |
 | 10. Lambda | `map(str, ...)` na jednom místě; `lambda` se v kódu nepoužívá | `project.py` |
-| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 79 testů | `test/` |
+| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 98 testů | `test/` |
 | 12. Parallel programming | `multiprocessing.Process`, `Queue`, `Event`, `Value` (téma 12.12), `threading.Thread`, `queue.Queue`, pauza/restart/ukončení, sdílený `Value` pro počet volných míst | `controller.py`, `controller_status.py`, `run_messages.py`, `worker.py`, `app.py` |
 | 13. Práce se souborovým systémem | textové soubory `with open(...)`, `json`, `os.path`, `os.mkdir`, `os.listdir`, `shutil.rmtree`; binární soubory, `pickle`, XML ani databáze se nepoužívají | `project.py`, `output.py`, `schedule_export.py`, `log_manager.py`, `configuration.py` |
 
@@ -860,12 +882,13 @@ Tyto části jsou nad rámec běžného učiva PV (témata 1–13) a jejich algo
 | `src/controller.py` | `Settings`, `med_settings`, `Run`, `Controller` (zejména `prepare_run`, `start_run`, `_stop_processes`, `_close_queues`, `_close_run`, `check_run`, `stop_active`, `shutdown`, `_determine_reason`) | Řízení paralelních procesů, časovač a timeout, limit počtu řešení, bezpečné zastavení (`terminate`/`kill`), uzavírání front, skládání souhrnu běhu. |
 | `src/run_messages.py` | `MessageMixin` (`_initial_solutions`, `_receive_batch`, `_process_message`, `_select_message`, `_check_exit_codes`) | Protokol zpráv mezi procesy, kumulativní počítání řešení, naplnění `max_store`, reakce na chyby a pád procesu. |
 | `src/controller_status.py` | `StatusMixin` (`dem_status`, `dem_workers`), `med_text`, `med_max_text`, `med_mode_text`, `med_store_text` | Formátování průběžného stavu běhu a tabulky pracovních procesů. |
-| `src/validation.py` | `med_check_teams`, `med_diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel a diagnostika chybějících směn s konkrétními českými hláškami. |
-| `src/schedule_export.py` | `_html_page`, `med_write_html`, `_calendar_config`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, orchestrace exportu (volitelné kalendáře) a otevření prohlížeče. |
+| `src/validation.py` | `med_check_teams`, `med_diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel (včetně týdenních úvazků) a diagnostika chybějících směn s konkrétními českými hláškami. |
+| `src/schedule_export.py` | `_html_page`, `med_write_html`, `_calendar_config`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, tabulka hodin po týdnech s červeným zvýrazněním a červenými upozorněními, orchestrace exportu (volitelné kalendáře) a otevření prohlížeče. |
+| `src/menu_schedules.py` | `ScheduleMenu.new_schedule` – řízení pokusů o spravedlivé rozdělení podle úvazků, záložní pokusy a ukládání upozornění | Automatické zkoušení několika způsobů rozdělení (spravedlivé meze → minima a maxima → spravedlivé bez minim → jen maxima) a rozhodování, kdy zobrazit červené upozornění. |
 | `src/output.py` | `med_calendar`, `_ics_event`, `_ics_text_value`, `_safe_name`, `med_day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování textu, CRLF, `UID`, plovoucí místní časy. |
-| `src/project.py` | `Project.build_config` (převod projektu na pravidla hledače), `_ids_to_indexes`, `_indexes_to_ids`, `med_check`, `med_range_days`, `Project.from_dict` | Mapování uživatelských pravidel na vnitřní pravidla hledače a zpětný převod výsledků je složitější logika. |
+| `src/project.py` | `Project.build_config` (převod projektu na pravidla hledače včetně týdenních úvazků), `med_week_bounds` (water-filling spravedlivé rozdělení s maximy), `Project.build_attempts` (plán záložních pokusů), `_ids_to_indexes`, `_indexes_to_ids`, `med_check`, `med_range_days`, `Project.from_dict` | Mapování uživatelských pravidel na vnitřní pravidla hledače, výpočet spravedlivých mezí a plánování záložních pokusů je složitější logika. |
 | `src/configuration.py` | `Config`, `Rule` | Datový model, kterému rozumí hledač (včetně pomocných cache pro solver). |
-| `test/helpers.py`, `test/test_solver.py`, `test/test_parallel.py`, `test/test_validation.py` | scénáře VO1, VT2, VU3, O4V, R5X, `large_config`, testy paralelního běhu a validátoru | Testovací scénáře a testy složitého enginu byly sestaveny s AI. |
+| `test/helpers.py`, `test/test_solver.py`, `test/test_parallel.py`, `test/test_validation.py`, `test/test_workload.py` | scénáře VO1, VT2, VU3, O4V, R5X, `large_config`, testy paralelního běhu, validátoru a spravedlivého rozdělení podle úvazků | Testovací scénáře a testy složitého enginu a algoritmu rozdělení byly sestaveny s AI. |
 
 ### B. Části na úrovni učiva Moodle, které autorka zvládá vysvětlit a mohla by napsat sama
 
@@ -873,17 +896,17 @@ Tyto části používají jen konstrukce z probraných témat (proměnné, podm�
 
 | Soubor | Konkrétní části | Co to vyžaduje za znalosti |
 |---|---|---|
-| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `find_schedule`, `_validate_names`, `add_doctor`, `update_doctor`, `delete_doctor`, `set_availability`, `set_shift`, `add_day_off`, `delete_day_off`, `required_for`, `med_date`, `med_period`, `med_days`, `med_to_date`, `med_day_names`, `med_range`, `med_qual`, `med_catalog`, `med_numbers`, `med_quals`, `med_phone`, `med_email`, `med_file` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, jednoduché validační funkce s `raise ValueError`. |
+| `src/project.py` | `Doctor`, `Schedule` a jednoduché metody `Project`: `find_doctor`, `find_schedule`, `_validate_names`, `add_doctor`, `update_doctor`, `delete_doctor`, `set_availability`, `set_shift`, `set_min_hours`, `set_max_hours`, `workload_text`, `doctor_workload_text`, `add_day_off`, `delete_day_off`, `required_for`, `med_date`, `med_period`, `med_days`, `med_to_date`, `med_day_names`, `med_range`, `med_qual`, `med_catalog`, `med_numbers`, `med_quals`, `med_phone`, `med_email`, `med_file`, `med_min_hours`, `med_max_hours` | Třídy a objekty, seznamy, slovníky, množiny, podmínky, cykly, práce s řetězci a datumy, jednoduché validační funkce s `raise ValueError`. |
 | `src/project.py` | `Project.save`, `Project.load`, `to_dict`, `from_dict` (jednoduché načtení/uložení JSON), `med_projects` | Práce se soubory (`with open`), modul `json`, modul `os`. |
 | `src/configuration.py` | `med_strip`, `med_mkdir`, `med_doctors`, slovník `DIACRITICS` | Cykly, slovník, řetězce, rekurze při vytváření složky. |
-| `src/menu_base.py` | vstupní a pomocné metody `read_line`, `ask`, `ask_int`, `ask_date`, `ask_shift`, `ask_range`, `parse_choice`, `save`, `pick_doctor`, `pick_doctors`, `show_catalog`, `ask_contact`, `ask_quals`, `ask_int0`, `pick_qual`; menu lékařů (`menu_doctors`, `show_doctors`, `add_doctor`, `edit_doctor`, `delete_doctor`); menu dostupnosti (`menu_availability`, `edit_availability`, `add_day_off`, `delete_day_off`, `show_availability`) | Smyčky menu, `input()` přes frontu, podmínky, formátování výstupu, výběr dnů do množiny. |
+| `src/menu_base.py` | vstupní a pomocné metody `read_line`, `ask`, `ask_int`, `ask_date`, `ask_shift`, `ask_range`, `ask_max_hours`, `parse_choice`, `save`, `pick_doctor`, `pick_doctors`, `show_catalog`, `ask_contact`, `ask_quals`, `ask_int0`, `pick_qual`; menu lékařů (`menu_doctors`, `show_doctors`, `add_doctor`, `edit_doctor`, `delete_doctor`); menu dostupnosti (`menu_availability`, `edit_availability`, `add_day_off`, `delete_day_off`, `show_availability`) | Smyčky menu, `input()` přes frontu, podmínky, formátování výstupu, výběr dnů do množiny. |
 | `src/menu_rules.py` | celý soubor (`RuleMenu`: menu pravidel, počtů, sérií, vztahů, kvalifikací a preferencí) | Ukládání pravidel do seznamů slovníků, výběr čísly, výpis a mazání podle pořadí. |
 | `src/menu_schedules.py` | `menu_schedules`, `pick_period`, `pick_schedule`, `show_schedule`, `delete_schedule`, `export` (výpis a export), `edit_schedule`, `edit_shift` (jednoduchá úprava seznamu sestav) | Práce s datem (`date`, `timedelta`), seznamy, podmínky, jednoduchý výběr z menu. |
 | `src/app.py` | `_input_thread`, `App.__init__` (načtení projektu), `intro`, `menu`, `run`, `help`, `menu_project`, `load_project`, `run_app` | Základní smyčka programu, `try/except`, práce se soubory a složkami, `sys.argv`, vlákno `threading.Thread` (základní použití). |
 | `src/log_manager.py` | `Log` (`__init__`, `write_entry`, `close`) | Otevření souboru, zápis řádku, `flush()`, zavření souboru. |
 | `src/schedule_export.py` | `med_table`, `med_hours`, `_export_doctor`, `_date_value`, `_cell_values` (textová tabulka rozpisu a počty hodin) | Seznamy, cykly, zarovnávání řetězců, podmínky, jednoduché počítání hodin (počet směn × 12 h). |
 | `src/output.py` | `med_html`, `med_time` | Řetězcové metody `replace`, formátování času. |
-| `test/` | `test_project.py` (validace vstupů, JSON roundtrip, pomocné funkce), `test_app.py` (menu, dostupnost, průchod aplikací), `test_output.py`, `test_schedule_export.py` | `unittest.TestCase`, `assertEqual`, `assertRaises`, příprava dočasné složky. |
+| `test/` | `test_project.py` (validace vstupů, JSON roundtrip, pomocné funkce), `test_app.py` (menu, dostupnost, úvazek, průchod aplikací), `test_output.py`, `test_schedule_export.py` | `unittest.TestCase`, `assertEqual`, `assertRaises`, příprava dočasné složky. |
 
 **Zvlášť ke kalendáři `.ics`:** generování kalendářů v `src/output.py` (`med_calendar`, `_ics_event`, `_ics_text_value`, `_safe_name`, `med_day_date`) je dílem AI. Ruční zápis formátu RFC 5545 včetně escapování textu, CRLF řádků, `UID` a plovoucího místního času není součástí učiva Moodle. Autorka rozumí tomu, že výsledkem je textový soubor `BEGIN:VCALENDAR` … `BEGIN:VEVENT` … `END:VCALENDAR`, který lze importovat do kalendáře, ale kód samotný byl vytvořen AI.
 
@@ -918,6 +941,7 @@ Obecná pravidla zadávání:
   | 10 | neurologie |
 
   Při přidání lékaře: čísla oddělená čárkou/mezerou nebo rozsah (např. `1,3`, `1-2`), Enter = žádné kvalifikace. Při úpravě: Enter = ponechat, `-` = smazat vše. Libovolný nečíselný text (např. `chirurgie`) nebo číslo mimo katalog se odmítne. Stejný číselný výběr se používá i u požadavku na kvalifikaci v `P → K`.
+- **Úvazek:** společné minimum hodin týdně `min_hours` (výchozí 24 h, násobek 12, 0 = bez minima, nastavuje se v `P → Ú`) a nepovinné maximum hodin týdně `max_hours` u každého lékaře (`L → P`, `L → U`; násobek 12, prázdné/`-` = bez maxima). Maximum nesmí být menší než společné minimum; při změně minima aplikace odmítne hodnotu, která by byla větší než maximum některého lékaře. Obojí platí jen pro plné 7denní týdny od začátku období (viz 7.5).
 - Data se ukládají automaticky po každé změně; hláška `POZOR: projekt se nepodařilo uložit` znamená problém se zápisem (práva/disk).
 
 ## 7.2 Formáty vstupů v menu
@@ -928,6 +952,8 @@ Obecná pravidla zadávání:
 | Telefon | neprázdný; číslice, `+`, mezery, pomlčky, závorky; 6–15 číslic | `+420 777 123 456`, `777-123-456` |
 | E-mail | neprázdný; tvar `něco@něco.tečka` | `adam@email.cz` |
 | Kvalifikace | čísla z katalogu 1–10, čárky/mezery, rozsahy; Enter = žádné (při přidání) / ponechat (při úpravě); `-` = smazat | `1`, `1,3`, `2-4` |
+| Minimum hodin týdně | násobek 12 od 0 do 168 (0 = bez minima); Enter = ponechat současné | `24`, `36`, `0` |
+| Maximum hodin týdně | násobek 12 od 12 do 168, nejméně společné minimum; Enter = ponechat / bez maxima (při přidání), `-` = bez maxima (při úpravě) | `24`, `48`, `-` |
 | Výběr dnů, které lékař může | čísla 1–14 (1–7 denní po–ne, 8–14 noční po–ne), rozsahy; Enter = ponechat současnou dostupnost, `z` = zrušit | `1,2,3,8,9` (denní po–st, noční po–út), `1-5,8-12` (všední dny i noci), `8-14` (jen noční) |
 | Rozsah dnů pro pravidla | `v`/`vse` = všechny dny, `vs`/`vsedni` = všední dny, `vi`/`vikend` = víkend | `vse`, `vsedni`, `vikend` |
 | Směna | `d`/`day_shift` = denní (index 0), `n`/`night_shift` = noční (index 1) | `d`, `n` |
@@ -957,8 +983,10 @@ Obecná pravidla zadávání:
 | `companions` (`spolecnici`) | `spolecnik` | `{"doktor": id, "spolecnici": [id, …]}`: pokud je lékař v sestavě, musí tam být alespoň jeden z uvedených společníků. Prázdný seznam společníků není v UI povolen. |
 | `requirements` (`pozadavky`) | `requirements` | `{"smena": "DENNI"/"NOCNI", "dny": "vse"/"vsedni"/"vikend", "kvalifikace": "<název z katalogu>", "minimum": N}`: v každé sestavě dané směny a dnů musí být alespoň N lékařů s danou kvalifikací. Kvalifikace se v menu `P → K` vybírá jen číslem z katalogu (1–10); pokud ji nemá žádný lékař, aplikace na to upozorní. |
 | `preferences` (`preference`) | `preference` | `{"doktor": id, "smena": "DENNI"/"NOCNI", "dny": "vse"/"vsedni"/"vikend"}`: měkké pravidlo; za každou takovou službu se přičte 1 bod skóre. Neovlivňuje přípustnost. |
+| `min_hodiny` (`min_hours`) | `pocet` (min, `oblast="tyden"`, `typ="vse"`, `full_weeks=True`) | Společné minimum hodin týdně pro každého vybraného lékaře (výchozí 24 h = 2 směny; 0 = bez minima). Přidá se jen pro plné 7denní týdny; poslední neúplný blok se nepočítá. |
+| `max_hodiny` (`max_hours` lékaře) | `pocet` (max, `oblast="tyden"`, `typ="vse"`, `full_weeks=True`) | Maximum hodin týdně jednotlivého lékaře (`null` = bez maxima). Musí být ≥ společného minima. Přidá se jen pro plné 7denní týdny. |
 
-Pravidla odkazující na lékaře, kteří nejsou vybráni pro daný rozpis, se při sestavení `Config` vynechají (např. počet služeb nevybraného lékaře se neřeší).
+Pravidla odkazující na lékaře, kteří nejsou vybráni pro daný rozpis, se při sestavení `Config` vynechají (např. počet služeb nevybraného lékaře se neřeší). Cílové meze spravedlivého rozdělení (`fair_bounds` z `med_week_bounds`) jsou jen dočasná pravidla `pocet` s `full_weeks=True` a `fair=True` při generování; do projektu ani do validace se neukládají.
 
 ## 7.5 Nastavení generování
 
@@ -967,8 +995,23 @@ Pravidla odkazující na lékaře, kteří nejsou vybráni pro daný rozpis, se 
 | Počet procesů | `P → P` (nebo v `project.json` `procesy`) | 1–128; výchozí 2 |
 | Počet dní | Při `R → N → 4` | 1–366 (výchozí 7) |
 | Volba lékařů | Při `R → N` | všichni (Enter) nebo čísla/rozsahy; alespoň jeden |
+| Minimum hodin týdně na lékaře | `P → Ú` (`min_hodiny`) | násobek 12 od 0 do 168; výchozí 24 h (0 = bez minima) |
+| Maximum hodin týdně lékaře | `L → P`, `L → U` (`max_hodiny`) | násobek 12 od 12 do 168, ≥ minimum, nebo `null` = bez maxima |
 
-Interaktivní aplikace vždy automaticky hledá první platný rozpis (`LIMIT 1`) a nic dalšího se neptá. Režimy `LIMIT N`, `BEZ` a `TIMEOUT` a nastavení `max_store` (v `config.settings` klíč `max_ulozit`) umí engine a používají je jen testy; v menu se nevolí. Při režimu TIMEOUT se do času počítá i pauza.
+**Týdenní úvazek a spravedlivé rozdělení:** úvazek platí jen pro plné 7denní týdny od začátku období (`plne_tydny = pocet_dni // 7`). Když je období kratší než 7 dní (žádný plný týden), úvazek se nepoužije vůbec; zbylé dny po posledním plném týdnu (např. u 31denního měsíce) se řídí jen ostatními pravidly a v reportu se ukážou ve sloupci „Zbylé dny“.
+
+Pro každý plný týden se spočítá celkový počet potřebných směn `S` (součet obsazení všech denních a nočních směn v týdnu) a cílové meze z `med_week_bounds(S, min_shifts, caps)`:
+1. každý vybraný lékař dostane alespoň minimum (`min_shifts = min_hours / 12`),
+2. zbylé směny se rozdělují spravedlivě mezi všechny lékaře (i bez maxima); kdo dosáhne svého maxima (`max_hours / 12`), přestane směny dostávat,
+3. co zbyde po naplnění všech maxim, rozdělí se rovnoměrně mezi lékaře bez maxima.
+
+`Project.build_attempts` připraví pokusy v tomto pořadí (první, který najde řešení, se použije):
+1. ideální spravedlivé meze + minima + maxima (bez upozornění),
+2. jen minima + maxima (bez přesné spravedlnosti) – s upozorněním,
+3. spravedlivé rozdělení bez minim (když minima nejdou splnit všem, např. málo směn nebo to nedovolí dostupnost) – s upozorněním,
+4. jen maxima (bez minim a bez spravedlnosti) – s upozorněním.
+
+Každý záložní pokus uloží do rozpisu poznámku (`notes`/`poznamky`), která se zobrazí červeně v konzoli i v HTML reportu. Jestliže všichni lékaři mají maximum a jejich součet je menší než `S`, aplikace rozpis nevytvoří a vypíše důvod. Interaktivní aplikace vždy automaticky hledá první platný rozpis (`LIMIT 1`) a nic dalšího se neptá. Režimy `LIMIT N`, `BEZ` a `TIMEOUT` a nastavení `max_store` (v `config.settings` klíč `max_ulozit`) umí engine a používají je jen testy; v menu se nevolí. Při režimu TIMEOUT se do času počítá i pauza.
 
 ## 7.6 Ukázka projektu v JSON
 
@@ -982,16 +1025,19 @@ Interaktivní aplikace vždy automaticky hledá první platný rozpis (`LIMIT 1`
       "id": 1, "jmeno": "Adam", "prijmeni": "Novák",
       "telefon": "+420 777 123 456", "email": "adam@email.cz",
       "kvalifikace": ["chirurgie", "intenzivní medicína"],
+      "max_hodiny": 48,
       "dostupnost": [[0, 1, 2, 3, 4], []],
       "volna": [{"od": "2026-01-06", "do": "2026-01-06", "smena": null}]
     },
     {
       "id": 2, "jmeno": "Barbora", "prijmeni": "Svobodová",
       "telefon": "777 123 456", "email": "barbora@email.cz",
-      "kvalifikace": [], "dostupnost": [[0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6]], "volna": []
+      "kvalifikace": [], "max_hodiny": null,
+      "dostupnost": [[0, 1, 2, 3, 4, 5, 6], [0, 1, 2, 3, 4, 5, 6]], "volna": []
     }
   ],
   "max_denne": 1,
+  "min_hodiny": 24,
   "po_noci": true,
   "obsazeni": {
     "DENNI": {"vsedni": 1, "vikend": 1},
@@ -1008,13 +1054,14 @@ Interaktivní aplikace vždy automaticky hledá první platný rozpis (`LIMIT 1`
     {
       "id": 1, "nazev": "Rozpis č. 1", "vytvoreno": "2027-01-01T12:00:00",
       "start": "2026-01-05", "pocet_dni": 2, "vybrani_ids": [1, 2],
-      "tymy": [[1], [2], [2], [1]], "problemy": [], "skore": 0, "zdroj": "vygenerováno"
+      "tymy": [[1], [2], [2], [1]], "problemy": [], "poznamky": [],
+      "skore": 0, "zdroj": "vygenerováno"
     }
   ]
 }
 ```
 
-Význam polí: `telefon` a `email` jsou samostatné řetězce; `kvalifikace` obsahuje jen názvy z `QUALIFICATION_CATALOG`; `dostupnost[0]`/`[1]` = dny v týdnu pro denní/noční směnu (0 = pondělí … 6 = neděle), alespoň jedna z množin musí být neprázdná; `volna[].smena` = `null` (vše), `0` (denní), `1` (noční); `tymy` = seznam 2×`pocet_dni` sestav, každá sestava je seznam ID lékařů; `problemy` = upozornění po ruční úpravě (prázdné = platný rozpis). Soubor se dá upravit i ručně v textovém editoru, ale běžně ho spravuje aplikace (při každé změně se přepíše).
+Význam polí: `telefon` a `email` jsou samostatné řetězce; `kvalifikace` obsahuje jen názvy z `QUALIFICATION_CATALOG`; `max_hodiny` = maximum hodin týdně lékaře (`null` = bez maxima); `dostupnost[0]`/`[1]` = dny v týdnu pro denní/noční směnu (0 = pondělí … 6 = neděle), alespoň jedna z množin musí být neprázdná; `volna[].smena` = `null` (vše), `0` (denní), `1` (noční); `min_hodiny` = společné minimum hodin týdně na lékaře (výchozí 24, 0 = bez minima); `tymy` = seznam 2×`pocet_dni` sestav, každá sestava je seznam ID lékařů; `problemy` = upozornění (prázdné = platný rozpis); `poznamky` = trvalé poznámky o záložním spravedlivém rozdělení (zobrazují se červeně a jsou součástí `problemy`). Soubor se dá upravit i ručně v textovém editoru, ale běžně ho spravuje aplikace (při každé změně se přepíše).
 
 ---
 
@@ -1039,10 +1086,10 @@ Význam polí: `telefon` a `email` jsou samostatné řetězce; `kvalifikace` obs
 
 Po spuštění se objeví hlavní menu a prázdný projekt. Doporučený postup:
 
-1. `L → P` přidat lékaře (jméno, příjmení, telefon, e-mail, čísla kvalifikací z katalogu) – u každého se aplikace zeptá, zda hned nastavit dostupnost. Při úpravě (`L → U`) lze změnit i telefon, e-mail, kvalifikace a dostupnost.
+1. `L → P` přidat lékaře (jméno, příjmení, telefon, e-mail, čísla kvalifikací z katalogu, maximum hodin týdně – nepovinné) – u každého se aplikace zeptá, zda hned nastavit dostupnost. Při úpravě (`L → U`) lze změnit i telefon, e-mail, kvalifikace, maximum hodin a dostupnost.
 2. `D → U` vybrat dny a směny, které lékař může pracovat (čísla 1–7 denní, 8–14 noční; nový lékař může ze začátku všechny dny) a případně `D → V` (volno/dovolená).
-3. `P → O` zkontrolovat/nastavit obsazení směn; ostatní pravidla jsou nepovinná.
-4. `R → N` vytvořit rozpis: období → lékaři → potvrzení (aplikace sama najde první platný rozpis).
+3. `P → Ú` nastavit minimum hodin týdně na lékaře (výchozí 24 h, 0 = bez minima); `P → O` zkontrolovat/nastavit obsazení směn; ostatní pravidla jsou nepovinná.
+4. `R → N` vytvořit rozpis: období → lékaři → potvrzení (aplikace sama najde první platný rozpis; úvazek platí pro plné 7denní týdny).
 5. `R → V` zobrazit, `R → U` ručně upravit, `R → E` exportovat (HTML/PDF, případně `.ics`).
 
 ## 8.4 Přehled příkazů
@@ -1051,9 +1098,9 @@ Hlavní menu: `L` Lékaři, `D` Dostupnost, `P` Pravidla, `R` Rozpisy, `S` Proje
 
 | Menu | Příkazy |
 |---|---|
-| `L` Lékaři | `P` přidat (jméno, příjmení, telefon, e-mail, čísla kvalifikací z katalogu), `V` vypsat, `U` upravit (včetně dostupnosti), `S` smazat, `Z` zpět |
+| `L` Lékaři | `P` přidat (jméno, příjmení, telefon, e-mail, čísla kvalifikací z katalogu, maximum hodin týdně), `V` vypsat, `U` upravit (včetně maxima hodin a dostupnosti), `S` smazat, `Z` zpět |
 | `D` Dostupnost | `U` vybrat dny, které lékař může pracovat (čísla 1–14 = 1–7 denní, 8–14 noční; Enter ponechá současné, `Z` zruší), `V` přidat volno, `S` smazat volno, `P` přehled, `Z` zpět |
-| `P` Pravidla | `O` obsazení, `M` max. na den, `N` zákaz denní po noční, `C` počty služeb (podmenu `P`/`V`/`S`/`Z`), `S` série (podmenu), `D` dvojice a společníci (podmenu `D`/`V`/`S`/`P`/`X`/`Z`), `K` kvalifikace (podmenu), `F` preference (podmenu), `P` počet procesů, `V` výpis pravidel, `Z` zpět |
+| `P` Pravidla | `Ú` minimum hodin týdně na lékaře, `O` obsazení, `M` max. na den, `N` zákaz denní po noční, `C` počty služeb (podmenu `P`/`V`/`S`/`Z`), `S` série (podmenu), `D` dvojice a společníci (podmenu `D`/`V`/`S`/`P`/`X`/`Z`), `K` kvalifikace (podmenu), `F` preference (podmenu), `P` počet procesů, `V` výpis pravidel, `Z` zpět |
 | `R` Rozpisy | `N` nový rozpis, `V` zobrazit, `U` upravit ručně (podmenu `P`/`O`/`V`/`Z`), `E` exportovat, `S` smazat, `Z` zpět |
 | `S` Projekt | `P` přejmenovat, `U` uložit jako, `N` načíst jiný, `V` nový prázdný, `Z` zpět |
 | Během generování | `s` stav, `p` pauza, `o` pokračuj, `r` restart, `x` přerušit a vrátit se do menu, `k` ukončit celou aplikaci |
@@ -1062,7 +1109,7 @@ Hlavní menu: `L` Lékaři, `D` Dostupnost, `P` Pravidla, `R` Rozpisy, `S` Proje
 
 Při `R → E` se aplikace zeptá: `[H]` jen HTML přehled (tisk / PDF), `[K]` HTML přehled + kalendáře `.ics`, `[Z]` zpět (výchozí je `H`). Adresář `outputs/schedule-<ID>/` obsahuje:
 
-- `overview.html` – hlavička (projekt, období, rozpis, čas, skóre, stav), tabulka po dnech (u jmen lékařů malým písmem telefon a e-mail), tabulka **Počet hodin** (Lékař, Denní hodiny, Noční hodiny, Celkem hodin; každá směna = 12 h), přehled lékařů se **samostatnými sloupci Telefon a E-mail**, tlačítko **„Vytisknout / uložit jako PDF“** (skryté při tisku), upozornění a červené zvýraznění chybějících směn (`CHYBÍ – chybí N`). Tiskový styl je připraven na A4.
+- `overview.html` – hlavička (projekt, období, rozpis, čas, skóre, stav), tabulka po dnech (u jmen lékařů malým písmem telefon a e-mail), tabulka **Počet hodin** (Lékař, Minimum/týden, Maximum/týden, 1. týden, 2. týden, …, Zbylé dny, Denní celkem, Noční celkem, Celkem hodin; každá směna = 12 h; hodnoty pod minimem / nad maximem červeně), přehled lékařů se **samostatnými sloupci Telefon a E-mail**, tlačítko **„Vytisknout / uložit jako PDF“** (skryté při tisku), oranžový box s upozorněními, červený box **„Důležité upozornění“** (záložní spravedlivé rozdělení podle úvazků) a červené zvýraznění chybějících směn (`CHYBÍ – chybí N`). Tiskový styl je připraven na A4.
 - `calendar/<Jmeno>_<Prijmeni>.ics` – jen při volbě `[K]`, pro každého lékaře projektu; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne, `UID` obsahuje ID rozpisu, lékaře, den a směnu. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
 
 CSV soubor se neexportuje.
@@ -1075,6 +1122,7 @@ CSV soubor se neexportuje.
 - Každý řádek se ihned ukládá na disk metodou `flush()`.
 - Logy zůstávají ve složce `logs/` k nahlédnutí; po řádném skončení běhu končí `main.log` řádkem s událostí `KONEC`.
 - Běh po `x` (přerušení) nebo `k` během generování zapíše `KONEC` s důvodem `PRERUSENO`.
+- Při plném týdnu s úvazkem může generování vyzkoušet více způsobů rozdělení (až 4 pokusy); každý pokus má vlastní složku `run-…` s logem.
 
 ## 8.7 Dvě instance
 
@@ -1096,10 +1144,14 @@ Aplikace používá české texty. Chyby zachycené v menu se vypisují přímo 
 | Kvalifikace zadaná textem / mimo katalog | `Neplatné číslo 'chirurgie'.` / `Číslo 11 není v nabídce (1 až 10).`; katalog se vypíše znovu | Zadávat jen čísla z katalogu (1–10). |
 | Neplatný výběr dostupnosti | V editoru se vypíše chyba (`Neplatné číslo…`, `Číslo … není v nabídce`) a dotaz se opakuje; prázdný vstup znamená ponechat současnou dostupnost. Model (`set_availability`) odmítne prázdný výběr výjimkou `ValueError` („Musíš vybrat alespoň jeden den alespoň pro denní nebo noční směnu.“). | Zadávat jen čísla 1–14, případně rozsahy; vybrat alespoň jeden den/směnu (např. `1` = pondělí denní). |
 | Neplatné datum / číslo | `Neplatné datum '…' Použij např. 2026-01-05 nebo 5.1.2026.` / `Zadej celé číslo.` / `Hodnota musí být alespoň …`; dotaz se opakuje | Zadat platnou hodnotu. |
+| Neplatné minimum / maximum hodin | `Minimum hodin týdně musí být násobek 12 (0 až 168; 0 = bez minima).` / `Maximum hodin týdně musí být násobek 12 (12 až 168), nebo prázdné = bez maxima.`; dotaz se opakuje | Zadávat násobky 12 v povoleném rozsahu. |
+| Maximum menší než minimum | `Maximum (12 h/týden) nesmí být menší než společné minimum (24 h/týden).` (při zadávání u lékaře) / `Minimum 48 h/týden je větší než maximum lékaře Adam Novák (36 h/týden).` (při změně minima); hodnota se neuloží | Snížit minimum nebo zvýšit maximum lékaře. |
+| Součet maxim nestačí na směny v týdnu | `Rozpis nejde sestavit: v plném týdnu je potřeba 14 směn (168 h), ale součet maxim všech lékařů je jen 12 směn (144 h).`; rozpis se nevytvoří | Zvýšit maxima lékařů (`L → U`) nebo snížit obsazení směn (`P → O`). |
+| Minimum nejde splnit všem | Aplikace zkusí spravedlivé rozdělení bez minim, uloží rozpis s poznámkou `notes` (červené upozornění „Spravedlivé rozdělení podle úvazků se nepodařilo přesně dodržet – zkontroluj tabulku Počet hodin.“) a validace doplní konkrétní lékaře pod minimem (`Lékař … má v 1. týdnu 12 h, ale minimum je 24 h/týden.`); rozpis je „s upozorněními“ | Snížit minimum (`P → Ú`), upravit dostupnost (`D`), pravidla (`P`) nebo přidat lékaře (`L`). |
 | Konec volna před začátkem | `Konec volna (…) je před začátkem (…).` | Opravit rozsah. |
 | Smazání lékaře použitého v rozpisu | `Lékař je použit v rozpisu č. … Nejdřív tyto rozpisy smaž (R → S).` | Smazat rozpisy nebo lékaře nechat. |
 | Smazání lékaře – pravidla | Pravidla odkazující na lékaře se odstraní, aplikace vypíše jejich počet. | – |
-| Žádný úplný rozpis | „Žádný úplný rozpis se nepodařilo najít…“ + diagnostika konkrétních dnů/směn (chybí lékaři, kvalifikace, max. 1 služba/den…) | Upravit dostupnost (`D`), pravidla (`P`) nebo přidat lékaře (`L`). |
+| Žádný úplný rozpis | „Žádný úplný rozpis se nepodařilo najít ani se spravedlivým rozdělením.“ + diagnostika konkrétních dnů/směn (chybí lékaři, kvalifikace, max. 1 služba/den…) a upozornění na úvazek | Upravit dostupnost (`D`), pravidla (`P`), maxima lékařů (`L → U`) nebo přidat lékaře (`L`). |
 | Limit N, ale existuje méně řešení | Uloží se všechna nalezená řešení, žádná chyba; běh skončí po prohledání všech větví (`HOTOVO`). | Není chyba (vnitřní režim/testy). |
 | TIMEOUT vyprší během pauzy | Pracovníci se probudí a skončí; důvod `TIMEOUT`. | Pauza se počítá do limitu (vnitřní režim/testy). |
 | `max_store` naplněn | Řešení se dál počítají, ukládání se zastaví (`LIMIT_ULOZENI` v logu, poznámka v souhrnu). | Vnitřní režim/testy. |
@@ -1125,7 +1177,7 @@ Aplikace používá české texty. Chyby zachycené v menu se vypisují přímo 
 
 ## 10.1 Způsob testování
 
-- **Jednotkové testy** (`unittest`) pro model projektu, parsování vstupů, pravidla, validátor, diagnostiku, exporty a pomocné funkce rozhraní.
+- **Jednotkové testy** (`unittest`) pro model projektu, parsování vstupů, týdenní úvazky a spravedlivé rozdělení (`test_workload.py`), pravidla, validátor, diagnostiku, exporty a pomocné funkce rozhraní.
 - **Integrační testy** se skutečnými pracovními procesy (`multiprocessing.Process`) pro režimy, pauzu, pokračování, restart, logy, exporty a přesný počet řešení VT2.
 - **Test živého průchodu aplikací** (`test_app.py`): volá skutečné metody `App` (přidání lékařů → vygenerování rozpisu → zobrazení → export) bez podprocesů; ověřuje i to, že v `data/` nejsou předvyplněná data.
 - **Ověření proti nezávislému validátoru:** každý uložený rozpis lze zkontrolovat `med_check` / `med_check_teams`.
@@ -1146,16 +1198,17 @@ python -m unittest discover -s test -t . -v
 | `test/helpers.py` | Pomocné funkce pro testy: dočasná složka, čekání na doběhnutí běhu, kontrola platnosti rozpisů a stavba scénářů ze zadání přes třídu `Project` (`vo1_config`, `vt2_config`, `vu3_config`, `o4v_config`, `r5x_config`, `sample_config`, `large_config`). |
 | `test/test_project.py` | Parsování dat/dnů/rozsahů, přidání/úprava/mazání lékařů, **validace telefonu a e-mailu zvlášť**, číselný katalog kvalifikací (volný text odmítnut), výchozí dostupnost nového lékaře (všechny dny), výběr dnů dostupnosti a odmítnutí prázdného výběru, volna, převod projektu na `Config` (obsazení, dostupnost, všechny typy pravidel), výběr podmnožiny lékařů, generování a ukládání rozpisu, ruční úprava a validace, změna pravidel, diagnostika R5X a chybějících směn, JSON roundtrip, nová ID, prázdná `data/` bez ukázek. |
 | `test/test_validation.py` | Detailní validator: platný/neplatný rozpis, chybějící/přebývající/duplicitní/neplatný lékař, `max_denne`, zákaz dne, kvalifikace, dvojice (nesmí spolu / spolu jen o víkendu), společník, počty (celkem/týden/typ), série (dny/noci), diagnostika kvalifikace a víkendu bez personálu. |
-| `test/test_schedule_export.py` | Textová tabulka včetně `CHYBÍ` a počtu hodin, výpočet hodin (`med_hours` – denní/noční/celkem, i ručně upravené sestavy), HTML (tlačítko PDF, tabulka Počet hodin, oddělené sloupce Telefon a E-mail, escapování, upozornění, žádný Instagram), export jen HTML bez kalendářů (`with_calendars=False`), `.ics` (počty událostí, UID, názvy souborů, CRLF), přepis staré exportní složky, žádný `schedule.csv`. |
-| `test/test_app.py` | Pomocné funkce `App`: prázdný start bez dat, `_normalize_key`, `parse_choice`, `read_line`/`ask`, uložení a načtení projektu, `pick_period`, ruční úprava s varováním a zrušením, editor dostupnosti (výběr dnů, které lékař může; ponechání Enter, zrušení Z, chyba a opakování u neplatného čísla), průběh přidání lékaře (výchozí všechny dny + otázka na úpravu), načítání kvalifikací jen čísly, úprava lékaře včetně dostupnosti; živý průchod přes metody `App`: přidání 2 lékařů (telefon, e-mail, kvalifikace číslem) → vygenerování (včetně počtu hodin) → zobrazení → export `[H]` jen HTML a `[K]` HTML + 2× `.ics` → bez `Traceback`/`CHYBA`. |
+| `test/test_workload.py` | Týdenní úvazky: výpočet spravedlivých mezí `med_week_bounds` (minima → rovnoměrně do maxim → zbytek lékařům bez maxima), validace min/max hodin, JSON roundtrip (`min_hodiny`, `max_hodiny`, `poznamky`), spravedlivé generování (24/48/36/60 h), fallback při málo směnách (2/2/2/1 směny, červené upozornění), relaxované rozdělení při omezené dostupnosti, příliš malý součet maxim, úvazek jen pro plné týdny (validace 8 a 10 dní). |
+| `test/test_schedule_export.py` | Textová tabulka včetně `CHYBÍ` a počtu hodin po týdnech s minimem/maximem, výpočet hodin (`med_hours` – týdny, zbylé dny, denní/noční/celkem, i ručně upravené sestavy), HTML (tlačítko PDF, tabulka Počet hodin s min/max/týdny/červeným zvýrazněním, červený box s upozorněním, oddělené sloupce Telefon a E-mail, escapování, žádný Instagram), export jen HTML bez kalendářů (`with_calendars=False`), `.ics` (počty událostí, UID, názvy souborů, CRLF), přepis staré exportní složky, žádný `schedule.csv`. |
+| `test/test_app.py` | Pomocné funkce `App`: prázdný start bez dat, `_normalize_key`, `parse_choice`, `read_line`/`ask`, uložení a načtení projektu, `pick_period`, ruční úprava s varováním a zrušením, editor dostupnosti (výběr dnů, které lékař může; ponechání Enter, zrušení Z, chyba a opakování u neplatného čísla), průběh přidání lékaře (výchozí všechny dny + otázka na úpravu, maximum hodin), úprava lékaře včetně maxima a dostupnosti, `P → Ú` minimum s kontrolou proti maximům, výpis pravidel a nápovědy, generování na plný týden se spravedlivým rozdělením a s upozorněním při nemožném minimu; živý průchod přes metody `App`: přidání 2 lékařů (telefon, e-mail, kvalifikace číslem) → vygenerování (včetně počtu hodin) → zobrazení → export `[H]` jen HTML a `[K]` HTML + 2× `.ics` → bez `Traceback`/`CHYBA`. |
 | `test/test_solver.py` | Hledač a pravidla na scénářích ze zadání: VO1 = 4, R5X = 0 s důvodem, VU3 = 10 validních, O4V = 1 validní, VT2 prvních 5, disjunktnost a úplnost rozdělení na úkoly (36 = 36), validátor různých pravidel, preference, prázdný kandidát, 12³ bez duplicit. |
 | `test/test_output.py` | Formát času `med_time` a generování `.ics` kalendářů (počty souborů, událostí a UID). |
 | `test/test_parallel.py` | Skutečné procesy: VO1, R5X, VU3 LIMIT 10, LIMIT větší než počet řešení, O4V LIMIT 1, TIMEOUT 0,4 s, pauza (počet se nesmí měnit), pokračování, restart, VT2 přesný počet 4 066 278, logy běhu. |
 
 **Výsledek posledního spuštění (autorčin Mac):**
 
-- Python 3.13: `Ran 79 tests ... OK`, přibližně 14 s.
-- Python 3.14.7 ve `.venv` PyCharmu: `Ran 79 tests ... OK`, přibližně 17 s.
+- Python 3.13: `Ran 98 tests ... OK`, přibližně 14 s.
+- Python 3.14.7 ve `.venv` PyCharmu: `Ran 98 tests ... OK`, přibližně 17 s.
 
 Všechny testy jsou bez závislostí na knihovnách třetích stran. Na pomalejším školním PC může být sada delší, proto je v testu VT2 timeout 120 s.
 
@@ -1177,8 +1230,9 @@ Scénář `SAMPLE` (`sample_config()`, TIMEOUT 20 s, max. 200 řešení) a `larg
 
 Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné postupy jsou pokryté i v `test/test_app.py`):
 
-- **Hlavní scénář:** prázdný `data/` → přidání 3 lékařů s odděleným telefonem a e-mailem (Adam Novák `+420 777 123 456`, `adam@email.cz`; Barbora Svobodová `777 654 321`, `barbora@email.cz`; Cyril Dvořák `+420 601 222 333`, `cyril@email.cz`), kvalifikace čísly z katalogu (`1` = chirurgie) → ověření číslovaného katalogu a nepřítomnosti Instagramu → výběr dostupnosti Adama (`1-7` = jen denní směna, celá noční vypnutá) → volno Barbory 6. 1. 2026 → kvalifikační požadavek na denní směnu (výběr číslem) → dvojice Adam + Cyril nesmějí spolu → preference Barbory (noční) → výpis pravidel → vygenerování rozpisu na 2 dny → zobrazení → odebrání lékaře (varování, potvrzení) → zobrazení `CHYBÍ (1)` → přidání lékaře zpět (platná úprava) → export (`[H]` jen HTML s tlačítkem PDF, oddělenými sloupci Telefon/E-mail a bez Instagramu; `[K]` HTML + 3× `.ics`; žádné CSV) → uložení jako `skolni_test.json` → ukončení kódem 0, bez `Traceback`/`CHYBA`.
-- **Testy rozhraní navíc:** výběr dnů v editoru dostupnosti (zadání `1,2,4,5,6,7` = denní bez středy, noční nic; zadání `8-14` = jen noční), ponechání dostupnosti Enterem, zrušení editace `Z`, opakování dotazu po neplatném čísle, průběh přidání lékaře (výchozí všechny dny, otázka na úpravu, výběr `1,2,8`), načtení kvalifikací jen čísly (volný text `chirurgie` je odmítnut), úprava lékaře včetně telefonu, e-mailu, kvalifikací a dostupnosti.
+- **Hlavní scénář:** prázdný `data/` → přidání 3 lékařů s odděleným telefonem a e-mailem (Adam Novák `+420 777 123 456`, `adam@email.cz`; Barbora Svobodová `777 654 321`, `barbora@email.cz`; Cyril Dvořák `+420 601 222 333`, `cyril@email.cz`), kvalifikace čísly z katalogu (`1` = chirurgie) a maximum hodin týdně → ověření číslovaného katalogu a nepřítomnosti Instagramu → výběr dostupnosti Adama (`1-7` = jen denní směna, celá noční vypnutá) → volno Barbory 6. 1. 2026 → kvalifikační požadavek na denní směnu (výběr číslem) → dvojice Adam + Cyril nesmějí spolu → preference Barbory (noční) → výpis pravidel → vygenerování rozpisu na 2 dny → zobrazení → odebrání lékaře (varování, potvrzení) → zobrazení `CHYBÍ (1)` → přidání lékaře zpět (platná úprava) → export (`[H]` jen HTML s tlačítkem PDF, oddělenými sloupci Telefon/E-mail a bez Instagramu; `[K]` HTML + 3× `.ics`; žádné CSV) → uložení jako `skolni_test.json` → ukončení kódem 0, bez `Traceback`/`CHYBA`.
+- **Testy úvazků navíc:** zadání maxima u lékaře (včetně odmítnutí hodnoty menší než minimum), úprava maxima (`-` = bez maxima), `P → Ú` minimum s kontrolou proti maximům lékařů, výpis pravidel a nápovědy, vygenerování 7denního rozpisu se spravedlivým rozdělením (2 lékaři, 7 denních směn, minimum 24 h → 36 h a 48 h) a vygenerování situace, kdy minimum nejde splnit všem (4 lékaři, 7 denních směn → spravedlivé rozdělení 2/2/2/1 směny, červené upozornění a `[POD MINIMEM]`).
+- **Testy rozhraní navíc:** výběr dnů v editoru dostupnosti (zadání `1,2,4,5,6,7` = denní bez středy, noční nic; zadání `8-14` = jen noční), ponechání dostupnosti Enterem, zrušení editace `Z`, opakování dotazu po neplatném čísle, průběh přidání lékaře (výchozí všechny dny, otázka na úpravu, výběr `1,2,8`), načtení kvalifikací jen čísly (volný text `chirurgie` je odmítnut), úprava lékaře včetně telefonu, e-mailu, kvalifikací, maxima a dostupnosti.
 - **Ovládání během generování:** na velké úloze nebo testovacím režimu TIMEOUT: `s` stav BĚŽÍ → `p` pauza → `s` POZASTAVENO → `o` pokračuj → `r` restart → `x` přerušení a návrh do menu → `K` ukončení; logy obsahují `KONEC`.
 - **Žádné řešení:** projekt 6 lékařů, první 4 nemohou v pátek, obsazení 2+2, max. 1 služba/den → aplikace vypíše „Žádný úplný rozpis…“ a „Den 5 (09.01.2026, pátek): na obě směny chybí 2 lékaři (potřeba 4, k dispozici 2: Eva Test, Filip Test; max. 1 služba na den).“ a vrátí se do menu; žádný rozpis se neuloží.
 - **Ruční úprava s mezerou:** odebrání lékaře → varování „chybí 1 lékař“ + případně chybějící kvalifikace → po potvrzení tabulka `CHYBÍ (1)` a v HTML červeně `CHYBÍ – chybí 1`.
@@ -1186,13 +1240,13 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 ## 10.5 Ruční zkušební protokol (školní PC bez IDE)
 
 1. Spustit `bin\run.bat`. Ověřit úvodní obrazovku, prázdný projekt a hlavní menu.
-2. `L → P` přidat 2–3 lékaře – telefon a e-mail zvlášť, kvalifikace čísly z katalogu; zkusit neplatný telefon/e-mail a nečíselnou kvalifikaci (musí odmítnout a opakovat dotaz); `L → U` upravit lékaře včetně dostupnosti; `L → V` zkontrolovat výpis.
+2. `L → P` přidat 2–3 lékaře – telefon a e-mail zvlášť, kvalifikace čísly z katalogu, maximum hodin týdně (zkusit neplatné maximum `12` nebo `25` – musí odmítnout a opakovat dotaz, Enter = bez maxima); zkusit neplatný telefon/e-mail a nečíselnou kvalifikaci; `L → U` upravit lékaře včetně maxima a dostupnosti (`-` u maxima = bez maxima); `L → V` zkontrolovat výpis (úvazek).
 3. `D → U` vyzkoušet výběr dnů, které lékař může: zadat např. `1-5` (jen denní všední dny), pak `8-14` (jen noční), pak `Z` (zruší editaci) a Enter (ponechá současnou dostupnost); ověřit, že po zadání `abc` nebo `15` se vypíše chyba a dotaz se opakuje; `D → V` přidat volno; `D → P` zkontrolovat přehled. Při přidání nového lékaře ověřit, že aplikace nejdřív oznámí, že může pracovat všechny dny, a zeptá se `Chceš upravit dny, které může pracovat? [a/N]:`.
-4. `P → O` nastavit obsazení; `P → K` přidat požadavek na kvalifikaci; `P → D` přidat dvojici; `P → V` zkontrolovat výpis.
-5. `R → N` vygenerovat rozpis na příští týden / vlastní období; ověřit tabulku a uložení.
+4. `P → Ú` nastavit minimum hodin týdně (zkusit `48` větší než maximum některého lékaře – musí odmítnout, pak `24`); `P → O` nastavit obsazení; `P → K` přidat požadavek na kvalifikaci; `P → D` přidat dvojici; `P → V` zkontrolovat výpis (minimum, maxima, ostatní pravidla).
+5. `R → N` vygenerovat rozpis na příští týden (7 dní, plný týden) a zkontrolovat spravedlivé rozdělení a tabulku **Počet hodin** (min/max, 1. týden, celkem); pak zkusit vlastní období 10 dní a ověřit, že úvazek platí jen pro první plný týden a zbylé 3 dny jsou ve sloupci „Zbylé dny“. Zkusit situaci s málo směny (např. 4 lékaři, obsazení jen denní 1, minimum 24 h) – musí vygenerovat spravedlivé rozdělení s červeným upozorněním a `[POD MINIMEM]`.
 6. Během delšího generování (větší počet lékařů/dní nebo více procesů) postupně zadat `s`, `p`, `s`, `o`, `r`, `x`; ověřit reakce a návrat do menu.
 7. `R → U` odebrat lékaře ze směny, potvrdit upozornění, ověřit `CHYBÍ (1)`; přidat jiného lékaře; případně zrušit neplatnou úpravu.
-8. `R → E` exportovat: zkusit `[H]` (vznikne jen `overview.html` bez složky `calendar` a bez CSV), pak `[K]` (HTML + `.ics`); otevřít `overview.html`, zkontrolovat tabulku **Počet hodin** (denní, noční, celkem), kliknout na „Vytisknout / uložit jako PDF“ a uložit PDF; importovat `.ics` v kalendáři.
+8. `R → E` exportovat: zkusit `[H]` (vznikne jen `overview.html` bez složky `calendar` a bez CSV), pak `[K]` (HTML + `.ics`); otevřít `overview.html`, zkontrolovat tabulku **Počet hodin** (minimum/maximum týdně, hodiny po týdnech, zbylé dny, denní/noční celkem a celkem, červené zvýraznění a červený box s upozorněním), kliknout na „Vytisknout / uložit jako PDF“ a uložit PDF; importovat `.ics` v kalendáři.
 9. Vytvořit situaci, kdy nikdo nemůže (např. u všech lékařů zakázat jeden den a dát obsazení 2+2), spustit generování a ověřit výpis chybějících směn.
 10. `S → U` uložit projekt jako jiný soubor, `S → V` nový prázdný projekt, `S → N` načíst původní; `K` ukončit. Znovu spustit a ověřit, že se projekt načetl.
 11. Otevřít `logs/` – zkontrolovat `main.log` a `worker-N.log`; zkusit ukončení během generování a ověřit, že ve Správci úloh nezůstaly procesy Pythonu.
@@ -1201,17 +1255,18 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 
 - **Žádné duplicity:** kombinační výběr bez permutací; disjunktní prefixy; každý úkol zpracuje právě jeden proces; ředitel počítá kumulativní přírůstky po úlohách. V režimu LIMIT přijme nejvýše N řešení.
 - **Úplnost:** každý přípustný rozpis má jednoznačnou posloupnost sestav. Při dělení stromu každý prefix buď skončí v `completed`, nebo jako úkol v `tasks`, nebo je vyřazen jako neplatný (žádné rozšíření neplatného prefixu nemůže být platné, protože pravidla jsou dědičná). Pracovník projde celý podstrom prefixu.
-- **Platnost:** kandidáti splňují statická pravidla, každé přidání směny dynamická pravidla; nezávislý validátor a `validation.med_check_teams` kontrolují celý rozpis.
+- **Platnost:** kandidáti splňují statická pravidla, každé přidání směny dynamická pravidla; nezávislý validátor a `validation.med_check_teams` kontrolují celý rozpis (včetně týdenních minim a maxim hodin v plných týdnech).
+- **Spravedlivé rozdělení podle úvazků:** `med_week_bounds` pro celkový počet směn v týdnu `S`, minimum `m` a maxima `cap_i` najde nejvyšší „vodní hladinu“ `L` takovou, že součet `max(m, min(cap_i, L)) ≤ S`. Lékaři s maximem `cap_i ≤ L` dostanou přesně `cap_i`, ostatní mají povolené rozmezí `(L, L+1)`; protože součet směn v týdnu je pevně `S`, každý rozpis splňující tyto meze má počty směn co nejrovnoměrnější (mezi neomezenými se liší nejvýše o 1). Když `S < D·m`, minimum nejde splnit všem a používají se meze s `m = 0`; když součet všech maxim `< S`, řešení neexistuje a aplikace to vypíše.
 - **Diagnostika:** pokud neexistuje kandidát na směnu nebo nelze sladit denní+noční sestavu dne, `med_diagnose` to najde přímo z dostupnosti, kvalifikací a `max_denne` (stejnou pomocnou funkci `med_day_possible` používá i hledač); obecné kombinace pravidel vrátí obecné vysvětlení.
 
 ---
 
 # 11. Známá omezení a otevřené problémy
 
-1. **Pevné typy směn:** pouze `DENNI` a `NOCNI` (dvanáctihodinové), jak odpovídá zadání. Počet hodin v reportu se proto počítá jako počet směn × 12 h (`SHIFT_HOURS = 12` v `src/schedule_export.py`); jiné typy směn by vyžadovaly úpravu kódu.
+1. **Pevné typy směn:** pouze `DENNI` a `NOCNI` (dvanáctihodinové), jak odpovídá zadání. Počet hodin v reportu i týdenní úvazky se proto počítají jako počet směn × 12 h (`SHIFT_HOURS = 12` v `src/configuration.py`); minimum i maximum musí být násobek 12. Jiné typy směn by vyžadovaly úpravu kódu.
 2. **Pevné časy v kalendáři:** denní 07:00–19:00, noční 19:00–07:00 (v zadání nejsou určeny); změna na jednom místě v `src/output.py` (`_ics_event`).
 3. **PDF se vytváří přes prohlížeč:** aplikace negeneruje PDF soubor přímo (bez knihoven třetích stran); HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“, které v prohlížeči otevře tiskový dialog. HTML soubor se po exportu automaticky otevře v systémovém prohlížeči (standardní modul `webbrowser`); pokud se otevření nepodaří, aplikace vypíše cestu k ručnímu otevření.
-4. **Týdny jsou bloky od začátku období:** pravidla `pocet … tyden` počítají sedmidenní bloky od prvního dne rozpisu (včetně posledního neúplného), nikoli kalendářní týdny podle data. Při začátku v pondělí splývají.
+4. **Týdny jsou bloky od začátku období:** pravidla `P → C` (`pocet … tyden`) počítají sedmidenní bloky od prvního dne rozpisu (včetně posledního neúplného), nikoli kalendářní týdny podle data. Při začátku v pondělí splývají. **Týdenní úvazek** (minimum a maximum hodin) se naopak počítá jen pro plné 7denní týdny (`pocet_dni // 7`); poslední kratší část se řídí jen ostatními pravidly a v reportu je ve sloupci „Zbylé dny“. Období kratší než 7 dní úvazek vůbec nepoužije.
 5. **Volno je jen na souvislý rozsah dnů:** v `D → V` lze zadat jedno období od–do (volitelně jen denní/noční); nelze jedním krokem zadat nesouvislý seznam jednotlivých dnů (lze přidat více volna za sebou). Týdenní dostupnost pokrývá pravidelné dny.
 6. **Omezená množina typů pravidel a pevný katalog kvalifikací:** interaktivní menu nabízí všechny druhy pravidel ze zadání a jejich kombinace; zcela nový druh pravidla (např. „po noční alespoň 24 hodin volna“ nebo podmíněná pravidla „když A, tak B“) vyžaduje doplnění kódu podle kapitoly 3.7. Kvalifikace jsou pevně dané číselným katalogem `QUALIFICATION_CATALOG` (10 položek); novou kvalifikaci lze přidat jen doplněním položky do tohoto katalogu v `src/project.py` (záměrně, aby uživatel nemohl zadávat nesmysly).
 7. **Telefon a e-mail jsou povinné:** bez platného telefonu (6–15 číslic) a e-mailu ve tvaru `jmeno@domena.tld` nelze lékaře přidat; e-mail se kontroluje jednoduše metodami řetězce (bez regulárních výrazů).
@@ -1227,6 +1282,8 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 17. **Vzhled konzole:** po dokončení generování se souhrn vypíše asynchronně, takže se výzva `>` může vizuálně objevit před ním; je to kosmetická záležitost konzole.
 18. **Projekty jsou lokální:** JSON soubory v `data/` se necommitují do Gitu (ignoruje je `.gitignore`); pro přenos mezi počítači je třeba soubor zkopírovat (nebo použít ZIP projektu).
 19. **Bez databáze a sítě:** záměrné rozhodnutí (jednoduchost, přenositelnost). Sdílení mezi více počítači není podporováno.
+20. **Spravedlivé rozdělení nemusí být přesně rovné:** pokud přesné meze z `med_week_bounds` nejdou splnit kvůli dostupnosti, kvalifikacím nebo jiným pravidlům, aplikace zkusí záložní pokus (minima a maxima bez přesné spravedlnosti, případně spravedlivé rozdělení bez minim) a rozpis označí červeným upozorněním. Když všichni lékaři mají maximum a jeho součet je menší než počet potřebných směn v plném týdnu, rozpis nevznikne.
+21. **Úvazek je jen týdenní a celkový:** minimum i maximum se počítají za celý plný týden (denní + noční dohromady); nelze zadat samostatné minimum pro denní a noční směny (na to slouží stávající `P → C`).
 
 ## 11.1 Nápady na rozšíření
 
