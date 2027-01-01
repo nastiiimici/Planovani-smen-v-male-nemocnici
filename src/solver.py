@@ -60,12 +60,6 @@ def _prepare_rest(config):
     config._remaining_week = remaining_week
 def med_can_work(config, doctor, day, shift):
     groups = _rule_groups(config)
-    for rule in groups.get("zakaz", []):
-        if rule.data_values["doctor"] == doctor and day in rule.data_values["days"]:
-            return False
-    for rule in groups.get("jen_smena", []):
-        if rule.data_values["doctor"] == doctor and shift != rule.data_values["shift"]:
-            return False
     for rule in groups.get("zakaz_smena", []):
         if (rule.data_values["doctor"] == doctor
                 and shift == rule.data_values["shift"]
@@ -380,7 +374,7 @@ def med_find_all(config, prefix=(), limit=None, timeout=None):
         if timeout is not None and time.time() - start >= timeout:
             break
     return result_values
-def _day_is_possible(config, day):
+def med_day_possible(config, day):
     per_day = config.candidates[2 * day]
     night_shift = config.candidates[2 * day + 1]
     if not per_day or not night_shift:
@@ -409,7 +403,7 @@ def _static_reason(config):
             break
     if result_value is None:
         for day in range(config.day_count):
-            if not _day_is_possible(config, day):
+            if not med_day_possible(config, day):
                 date_value = config.start + timedelta(days=day)
                 result_value = (
                     "Pro den %d (%s, %s) neexistuje žádná kombinace denní a noční sestavy, "

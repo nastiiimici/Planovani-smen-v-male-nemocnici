@@ -1,4 +1,3 @@
-import os
 import time
 from .output import med_time
 def med_text(value):
@@ -20,7 +19,7 @@ def med_store_text(settings):
         return "podle limitu (max. %d)" % settings.limit
     return med_max_text(settings.max_store)
 class StatusMixin:
-    def _worker_table(self, run):
+    def dem_workers(self, run):
         if not run.worker_states:
             return "  (žádné pracovní procesy)"
         lines = ["  #   PID     Stav      Úloha   Uzly       Řešení"]
@@ -46,14 +45,11 @@ class StatusMixin:
         if run.start is None:
             return 0.0
         return max(0.0, time.time() - run.start)
-    def state_text_value(self):
+    def dem_status(self):
         lines = []
         if self.run is None:
-            if self.config is None:
-                lines.append("Stav: čekám na načtení konfigurace")
-                lines.append("Konfigurace: žádná (napiš např. 'nacti data/VO1.txt')")
-            else:
-                lines.append("Stav: připraveno (výpočet ještě neběží)")
+            lines.append("Stav: připraveno (výpočet ještě neběží)")
+            if self.config is not None:
                 lines.append("Konfigurace: %s" % self.config.source)
             lines.append("Nastavení: %s | procesy: %d | max. uložit: %s" % (
                 med_mode_text(self.settings), self.settings.processes,
@@ -91,9 +87,5 @@ class StatusMixin:
                 lines.append("Poznámka: %s" % run.note)
             lines.append("Logy: %s" % run.log_dir)
         lines.append("Pracovní procesy:")
-        lines.append(self._worker_table(run))
+        lines.append(self.dem_workers(run))
         return "\n".join(lines)
-    def dem_status(self):
-        return self.state_text_value()
-    def dem_workers(self, run):
-        return self._worker_table(run)

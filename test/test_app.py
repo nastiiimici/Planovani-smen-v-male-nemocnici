@@ -5,7 +5,7 @@ import queue
 import unittest
 from datetime import date, timedelta
 from test.helpers import create_temp_dir, remove_temp_dir
-from src import menu_schedules_a
+from src import menu_schedules
 from src.app import App, _normalize_key
 class TestApplicationHelpers(unittest.TestCase):
     def setUp(self):
@@ -194,11 +194,11 @@ class TestApplicationFlow(unittest.TestCase):
             output_lines.append(" ".join(str(a) for a in args))
         builtins.print = collect
         opened_in_browser = []
-        old_open = menu_schedules_a.med_open
+        old_open = menu_schedules.med_open
         def fake_open_in_browser(path_value):
             opened_in_browser.append(path_value)
             return True
-        menu_schedules_a.med_open = fake_open_in_browser
+        menu_schedules.med_open = fake_open_in_browser
         application = App(data_dir, logs_dir, outputs_dir, input_queue)
         try:
             for value in ("Adam", "Novák", "777 123 456", "adam@email.cz", "1", "n"):
@@ -246,6 +246,6 @@ class TestApplicationFlow(unittest.TestCase):
         finally:
             application.controller.shutdown()
             builtins.print = old_print
-            menu_schedules_a.med_open = old_open
+            menu_schedules.med_open = old_open
 if __name__ == "__main__":
     unittest.main()

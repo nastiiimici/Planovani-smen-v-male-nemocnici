@@ -6,12 +6,8 @@ from .configuration import med_mkdir
 from .controller import PROJECT_ROOT, Controller
 from .project import Project, med_file, med_projects
 from .menu_base import MenuBase, _normalize_key
-from .menu_doctors import DoctorMenu
-from .menu_availability import AvailabilityMenu
-from .menu_rules_a import RuleMenu
-from .menu_rules_b import RelationMenu
-from .menu_schedules_a import ScheduleMenu
-from .menu_schedules_b import EditMenu
+from .menu_rules import RuleMenu
+from .menu_schedules import ScheduleMenu
 def _input_thread(input_queue):
     while True:
         try:
@@ -20,7 +16,7 @@ def _input_thread(input_queue):
             input_queue.put(None)
             return
         input_queue.put(line)
-class App(MenuBase, DoctorMenu, AvailabilityMenu, RuleMenu, RelationMenu, ScheduleMenu, EditMenu):
+class App(MenuBase, RuleMenu, ScheduleMenu):
     def __init__(self, data_dir, logs_dir, outputs_dir, input_queue):
         self.data_dir = data_dir
         self.logs_dir = logs_dir
@@ -28,9 +24,6 @@ class App(MenuBase, DoctorMenu, AvailabilityMenu, RuleMenu, RelationMenu, Schedu
         self.input_queue = input_queue
         med_mkdir(self.data_dir)
         self.project_path = os.path.join(self.data_dir, "project.json")
-        legacy_path = os.path.join(self.data_dir, "projekt.json")
-        if not os.path.isfile(self.project_path) and os.path.isfile(legacy_path):
-            self.project_path = legacy_path
         self.hospitalOctopus = Controller(logs_dir=self.logs_dir, outputs_dir=self.outputs_dir)
         self.controller = self.hospitalOctopus
         self.project = Project()

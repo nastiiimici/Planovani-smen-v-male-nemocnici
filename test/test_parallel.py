@@ -1,41 +1,21 @@
 import os
 import time
 import unittest
-from test.helpers import create_temp_dir, remove_temp_dir, fixture_path, wait_until_done, wait_for_condition, all_valid
-from src.configuration import med_load_file
+from test.helpers import (
+    create_temp_dir, remove_temp_dir, wait_until_done, wait_for_condition, all_valid,
+    vo1_config, r5x_config, vu3_config, o4v_config, vt2_config, large_config,
+)
 from src.solver import med_check
 from src.controller import Controller
-LARGE_CONFIGURATION = """obdobi 2026-01-05 7
-lekar Adam
-lekar Barbora
-lekar Cyril
-lekar David
-lekar Eva
-lekar Filip
-pokryti DENNI vse 2
-pokryti NOCNI vse 1
-pravidlo max_denne 1
-pravidlo po_noci_zadna_denni
-rezim {mode}
-procesy {processes}
-max_ulozit {max_store}
-"""
 class TestParallel(unittest.TestCase):
     def create_controller(self, tmp):
         return Controller(logs_dir=os.path.join(tmp, "logs"), outputs_dir=os.path.join(tmp, "outputs"))
-    def load(self, controller, path):
-        controller.prepare_run(med_load_file(path))
-    def save_config(self, tmp, name, text):
-        path = os.path.join(tmp, name)
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(text)
-        return path
     def test_vo1(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         r = self.create_controller(tmp)
         try:
-            self.load(r, fixture_path("VO1.txt"))
+            r.prepare_run(vo1_config())
             r.start_run()
             self.assertTrue(wait_until_done(r, 30))
             self.assertEqual(r.run.reason, "HOTOVO")
@@ -50,7 +30,7 @@ class TestParallel(unittest.TestCase):
         self.addCleanup(remove_temp_dir, tmp)
         r = self.create_controller(tmp)
         try:
-            self.load(r, fixture_path("R5X.txt"))
+            r.prepare_run(r5x_config())
             output = r.start_run()
             self.assertIn("pátek", output)
             self.assertEqual(r.state, "HOTOVO")
@@ -64,7 +44,7 @@ class TestParallel(unittest.TestCase):
         self.addCleanup(remove_temp_dir, tmp)
         r = self.create_controller(tmp)
         try:
-            self.load(r, fixture_path("VU3.txt"))
+            r.prepare_run(vu3_config())
             r.start_run()
             self.assertTrue(wait_until_done(r, 30))
             self.assertEqual(r.run.reason, "LIMIT")
@@ -77,12 +57,9 @@ class TestParallel(unittest.TestCase):
     def test_limit_larger_than_solution_count(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        with open(fixture_path("VO1.txt"), encoding="utf-8") as f:
-            text = f.read().replace("rezim BEZ", "rezim LIMIT 10")
-        path = self.save_config(tmp, "vo1_limit.txt", text)
         r = self.create_controller(tmp)
         try:
-            self.load(r, path)
+            r.prepare_run(vo1_config(mode=("LIMIT", 10)))
             r.start_run()
             self.assertTrue(wait_until_done(r, 30))
             self.assertEqual(r.run.reason, "HOTOVO")
@@ -97,7 +74,7 @@ class TestParallel(unittest.TestCase):
         self.addCleanup(remove_temp_dir, tmp)
         r = self.create_controller(tmp)
         try:
-            self.load(r, fixture_path("O4V.txt"))
+            r.prepare_run(o4v_config())
             r.start_run()
             self.assertTrue(wait_until_done(r, 30))
             self.assertEqual(r.run.reason, "LIMIT")
@@ -109,10 +86,9 @@ class TestParallel(unittest.TestCase):
     def test_timeout(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        path = self.save_config(tmp, "timeout.txt", LARGE_CONFIGURATION.format(mode="TIMEOUT 0.4", processes=2, max_store=10))
         r = self.create_controller(tmp)
         try:
-            self.load(r, path)
+            r.prepare_run(large_config(mode=("TIMEOUT", 0.4), processes=2, max_store=10))
             r.start_run()
             self.assertTrue(wait_until_done(r, 15))
             self.assertEqual(r.run.reason, "TIMEOUT")
@@ -124,10 +100,9 @@ class TestParallel(unittest.TestCase):
     def test_pause_resume_restart(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
-        path = self.save_config(tmp, "big.txt", LARGE_CONFIGURATION.format(mode="BEZ", processes=2, max_store=10))
         r = self.create_controller(tmp)
         try:
-            self.load(r, path)
+            r.prepare_run(large_config(mode=("BEZ", None), processes=2, max_store=10))
             r.start_run()
             self.assertTrue(wait_for_condition(r, lambda rr: rr.run.found_total >= 500, 10))
             r.pause_event()
@@ -145,7 +120,7 @@ class TestParallel(unittest.TestCase):
             time.sleep(0.4)
             r.check_run()
             self.assertEqual(n1, r.run.found_total)
-            text = r.state_text_value()
+            text = r.dem_status()
             self.assertIn("POZASTAVENO", text)
             r.resume()
             self.assertTrue(wait_for_condition(r, lambda rr: rr.run.found_total > n1 + 100, 10))
@@ -163,7 +138,7 @@ class TestParallel(unittest.TestCase):
         self.addCleanup(remove_temp_dir, tmp)
         r = self.create_controller(tmp)
         try:
-            self.load(r, fixture_path("VT2.txt"))
+            r.prepare_run(vt2_config())
             r.start_run()
             self.assertTrue(wait_until_done(r, 120))
             self.assertEqual(r.run.reason, "HOTOVO")
@@ -177,7 +152,7 @@ class TestParallel(unittest.TestCase):
         self.addCleanup(remove_temp_dir, tmp)
         r = self.create_controller(tmp)
         try:
-            self.load(r, fixture_path("VO1.txt"))
+            r.prepare_run(vo1_config())
             r.start_run()
             self.assertTrue(wait_until_done(r, 30))
             log_dir = r.run.log_dir

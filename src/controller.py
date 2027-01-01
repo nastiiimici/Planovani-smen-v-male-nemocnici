@@ -242,7 +242,7 @@ class Controller(MessageMixin, StatusMixin):
         return "\n".join(lines)
     def start_run(self):
         if self.config is None:
-            return "Není načtená žádná konfigurace. Napiš např. 'nacti data/VO1.txt'."
+            return "Není připravený žádný výpočet. Vytvoř rozpis přes R → N."
         if self.config.candidates is None:
             med_candidates(self.config)
         run_id = self._create_run_id()
@@ -345,17 +345,11 @@ class Controller(MessageMixin, StatusMixin):
         )
         if completed:
             message += " Při dělení úkolů se rovnou našlo %d řešení." % len(completed)
-        message += "\nPříkazy během výpočtu: stav | pauza | pokracuj | restart | konec"
+        message += "\nPříkazy během výpočtu: s = stav, p = pauza, o = pokračuj, r = restart, x = přerušit, k = konec"
         return message
-    def start(self):
-        if self.config is None:
-            return "Není načtená žádná konfigurace. Napiš např. 'nacti data/VO1.txt'."
-        if self.state in ("BEZI", "PAUZA"):
-            return "Výpočet už běží. Pro spuštění od začátku použij 'restart'."
-        return self.start_run()
     def restart(self):
         if self.config is None:
-            return "Není načtená žádná konfigurace. Napiš např. 'nacti data/VO1.txt'."
+            return "Není připravený žádný výpočet. Vytvoř rozpis přes R → N."
         was_active = self.state in ("BEZI", "PAUZA")
         if was_active:
             self.stop_active(note="restart", reason="PRERUSENO")

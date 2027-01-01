@@ -6,7 +6,7 @@
 - **Škola:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Kontakt:** GitHub [nastiiimici](https://github.com/nastiiimici)
 - **Repozitář:** <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici>
-- **Rok:** 2026–2027, verze 2.5
+- **Školní rok:** 2026/2027
 - **Jazyk:** Python 3.8 nebo novější, pouze standardní knihovna (žádné knihovny třetích stran)
 
 Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
@@ -19,7 +19,7 @@ Aplikace je konzolová, ovládá se **krátkými příkazy** (jedno písmeno / �
 2. **Dostupnost (D)** – přepínání **jednotlivých dnů a směn** lékaře (čísla 1–7 = denní pondělí–neděle, 8–14 = noční pondělí–neděle; `3` vypne/zapne středu denní, `4` čtvrtek denní…). Lze vypnout celou denní nebo celou noční směnu, ale **ne obě zároveň** – lékaře, který nemůže nikdy pracovat, aplikace vytvořit/nastavit nedovolí. Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
 3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
 4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. Rozpis lze zobrazit, **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
-5. **Export (R → E)** – vytvoří HTML přehled s tlačítkem **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF), CSV tabulku a kalendáře **`.ics`** pro každého lékaře.
+5. **Export (R → E)** – vytvoří HTML přehled s tlačítkem **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF), CSV tabulku a kalendáře **`.ics`** pro každého lékaře. HTML se po exportu automaticky otevře v prohlížeči.
 6. **Projekt (S)** – více projektů (různé nemocnice): uložit jako, načíst jiný, vytvořit nový prázdný. Data se automaticky ukládají do `data/project.json` (JSON se necommituje do Gitu).
 
 Když úplný rozpis neexistuje (např. někdo chybí), aplikace vypíše **konkrétní dny a směny, kde lékaři chybí** – kdo je k dispozici, kolik lékařů chybí a proč (nedostupnost, kvalifikace, max. 1 služba na den…).
@@ -77,7 +77,7 @@ L → Z
 R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit generování)
 R → V   1 (zobrazit)
 R → U   1 → O (odebrat lékaře) → 1 → d → 1 → a (ponechat i s upozorněním)
-R → E   1 – soubory vzniknou ve outputs/schedule-1/
+R → E   1 – soubory vzniknou ve outputs/schedule-1/ a HTML se otevře v prohlížeči
 K       konec
 ```
 
@@ -100,8 +100,8 @@ Během generování (běží skutečné paralelní pracovní procesy) lze psát 
 
 ## Co je „něco navíc“
 
-- **Export do kalendáře `.ics`** pro každého lékaře (lze importovat do Google Kalendáře, Outlooku, Apple Kalendáře).
-- **HTML přehled s tlačítkem pro tisk / uložení jako PDF** – rozpis lze poslat lékařům jako PDF.
+- **Export do kalendáře `.ics`** pro každého lékaře (lze importovat do Google Kalendáře, Outlooku, Apple Kalendáře). Jde o ruční zápis textu podle RFC 5545 bez knihovny třetích stran.
+- **HTML přehled s tlačítkem pro tisk / uložení jako PDF** – rozpis lze poslat lékařům jako PDF; HTML se po exportu automaticky otevře v prohlížeči.
 - **Diagnostika chybějících směn** – když úplný rozpis nejde sestavit, aplikace ukáže konkrétní den, směnu, počet chybějících lékařů a dostupné lékaře.
 
 ## Struktura projektu
@@ -109,27 +109,23 @@ Během generování (běží skutečné paralelní pracovní procesy) lze psát 
 ```text
 main.py                  vstupní bod aplikace
 src/
-  app.py                 hlavní třída App, spuštění a menu projektu
-  menu_base.py           společné vstupy a pomocné metody menu
-  menu_doctors.py        menu lékařů
-  menu_availability.py   menu dostupnosti a volna
-  menu_rules_a.py        menu pravidel (obsazení, počty, série)
-  menu_rules_b.py        menu vztahů, kvalifikací a preferencí
-  menu_schedules_a.py    menu rozpisů, generování a export
-  menu_schedules_b.py    ruční úprava rozpisu
+  app.py                 hlavní třída App, spuštění, hlavní menu, nápověda a menu projektu
+  menu_base.py           vstupy a pomocné metody, menu lékařů, menu dostupnosti a volna
+  menu_rules.py          menu pravidel, počtů, sérií, vztahů, kvalifikací a preferencí
+  menu_schedules.py      menu rozpisů, generování, export a ruční úprava
   project.py             lékaři, dostupnost, pravidla, rozpisy, ukládání do JSON
+  configuration.py       datový model Config, Rule a pomocné funkce
   validation.py          detailní kontrola rozpisu a diagnostika chybějících směn
-  schedule_export.py     HTML (tisk/PDF), CSV, kalendáře .ics
-  configuration.py       datový model Config a parser pro testy
+  schedule_export.py     textová tabulka, HTML (tisk/PDF), CSV, export a otevření prohlížeče
+  output.py              HTML escapování, formát času, generování .ics kalendářů
   solver.py              backtracking, pravidla, rozdělení hledání na úkoly
   worker.py              pracovní proces (multiprocessing.Process)
   controller.py          řízení běhu, fronty, časovač, logy, výsledky
-  controller_status.py   zobrazení stavu běhu
+  controller_status.py   průběžný stav běhu a tabulka pracovních procesů
   run_messages.py        zpracování zpráv od pracovních procesů
   log_manager.py         zápis logů
-  output.py              generování .ics
 data/                    sem se ukládají tvoje projekty (data/*.json; výchozí data/project.json)
-test/                    automatické testy (unittest); test/data = fixtures jen pro testy
+test/                    automatické testy (unittest); scénáře ze zadání v test/helpers.py
 doc/documentation.md     podrobná dokumentace projektu
 bin/                     run.bat/run.sh, test.bat/test.sh
 .run/                    připravená run konfigurace pro PyCharm
@@ -141,9 +137,9 @@ Všechny názvy tříd, funkcí, proměnných, souborů a složek v kódu jsou a
 
 ## Logy a výstupy
 
-- **Logy** jsou v `logs/run-<datum>-<cas>/` (případně s pořadovým číslem): `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě, takže jde dohledat průběh i po pádu nebo restartu PC. Při dalším spuštění aplikace upozorní na běhy bez řádku `KONEC`.
+- **Logy** jsou v `logs/run-<datum>-<cas>/` (případně s pořadovým číslem): `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě (`flush()`), takže jde dohledat průběh i po pádu nebo restartu PC.
 - **Exporty** příkaz R → E ukládá do `outputs/schedule-<ID>/`:
-  - `overview.html` – přehledný rozpis s oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“,
+  - `overview.html` – přehledný rozpis s oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“ (po exportu se automaticky otevře v prohlížeči),
   - `schedule.csv` – tabulka pro Excel (středník, UTF-8 s BOM, sloupce `telefony` a `emaily` zvlášť),
   - `calendar/Jmeno_Prijmeni.ics` – kalendář pro každého lékaře.
 
@@ -162,15 +158,15 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové konfigurace pro testy jsou ve složce `test/data/`, aby v `data/` nezůstala žádná předvyplněná data.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **76 testů**.
 
 ## Použité konstrukce z výuky
 
-Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost, generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, CSV, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Pro automatické otevření exportovaného HTML v prohlížeči používá standardní modul `webbrowser`. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
+Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost (mixiny), generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, CSV, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Pro automatické otevření exportovaného HTML v prohlížeči používá standardní modul `webbrowser`. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
 
 ## Dokumentace, licence a známé chyby
 
 - Podrobná dokumentace: [doc/documentation.md](doc/documentation.md)
 - Projekt nepoužívá databázi, síť ani externí služby – jen standardní knihovnu Pythonu.
-- **Autorství a AI:** při tvorbě projektu byla použita AI. Více v kapitolách 5.5, 6 a 13 dokumentace. Před odevzdáním si kód projdi a nauč se ho vysvětlit – škola hodnotí porozumění.
+- **Autorství a AI:** při tvorbě projektu byla použita AI. Přesné rozdělení, které části kódu jsou dílem AI a které odpovídají úrovni a schopnostem autorky, je v kapitole 6.2 dokumentace; další informace v kapitolách 5.5 a 13. Před odevzdáním si kód projdi a nauč se ho vysvětlit – škola hodnotí porozumění.
 - Známá omezení a nápady na rozšíření jsou v dokumentaci (kapitola 11).

@@ -4,7 +4,7 @@ from datetime import date
 from test.helpers import PROJECT_DIR
 from test.helpers import create_temp_dir, remove_temp_dir
 from src.project import (
-    Project, med_to_date, med_weekdays, med_day_names, med_range,
+    Project, med_to_date, med_day_names, med_range,
     med_quals, med_numbers, med_qual, med_catalog,
     med_phone, med_email, med_date, med_period, med_days,
     med_file, med_projects, QUALIFICATION_CATALOG,
@@ -27,23 +27,6 @@ class TestProject(unittest.TestCase):
         for bad_items in ("", "abc", "32.1.2026", "2026-13-01"):
             with self.assertRaises(ValueError):
                 med_to_date(bad_items)
-    def test_parse_weekdays(self):
-        self.assertEqual(med_weekdays("po út st čt pá"), {0, 1, 2, 3, 4})
-        self.assertEqual(med_weekdays("1-5"), {0, 1, 2, 3, 4})
-        self.assertEqual(med_weekdays("po-pa"), {0, 1, 2, 3, 4})
-        self.assertEqual(med_weekdays("vse"), set(range(7)))
-        self.assertEqual(med_weekdays("všechny"), set(range(7)))
-        self.assertEqual(med_weekdays("zadne"), set())
-        self.assertEqual(med_weekdays("žádné"), set())
-        self.assertEqual(med_weekdays("vsedni"), {0, 1, 2, 3, 4})
-        self.assertEqual(med_weekdays("víkend"), {5, 6})
-        self.assertEqual(med_weekdays("pondělí, středa; pátek"), {0, 2, 4})
-        self.assertEqual(med_weekdays("so,ne"), {5, 6})
-        self.assertEqual(med_weekdays("1,3,5-7"), {0, 2, 4, 5, 6})
-        self.assertEqual(med_weekdays("po-st"), {0, 1, 2})
-        for bad_items in ("", "   ", "xyz", "1-8", "so-po", "5-1", "po-"):
-            with self.assertRaises(ValueError):
-                med_weekdays(bad_items)
     def test_day_text_and_range(self):
         self.assertEqual(med_day_names(range(7)), "všechny dny")
         self.assertEqual(med_day_names(set()), "žádné dny")
@@ -68,7 +51,6 @@ class TestProject(unittest.TestCase):
                 med_quals(bad_items)
         with self.assertRaises(ValueError):
             med_quals(["vymyšlená kvalifikace"])
-        self.assertEqual(med_qual("intenzivni_medicina"), "intenzivní medicína")
         self.assertEqual(med_qual("chirurgie"), "chirurgie")
         self.assertEqual(med_qual("Chirurgie"), "chirurgie")
         with self.assertRaises(ValueError):

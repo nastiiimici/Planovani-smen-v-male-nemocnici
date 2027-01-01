@@ -5,7 +5,6 @@ from .solver import med_search, med_score
 from .log_manager import Log
 BATCH_SIZE = 200
 BATCH_INTERVAL = 0.15
-COUNT_INTERVAL = 0.25
 def med_worker(config, tasks, result_values, pause_event, end, slot, log_dir, run_id, worker_id):
     log_path = os.path.join(log_dir, "worker-%d.log" % worker_id)
     log = Log(log_path, "worker-%d" % worker_id)

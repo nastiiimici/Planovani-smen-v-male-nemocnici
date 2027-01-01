@@ -17,15 +17,6 @@ QUALIFICATION_CATALOG = (
     "neurologie",
 )
 DAY_ABBREVIATIONS = ("po", "út", "st", "čt", "pá", "so", "ne")
-DAY_MAP = {
-    "po": 0, "pon": 0, "pondeli": 0,
-    "ut": 1, "u": 1, "utery": 1,
-    "st": 2, "stred": 2, "streda": 2,
-    "ct": 3, "ctvrtek": 3,
-    "pa": 4, "pat": 4, "patek": 4,
-    "so": 5, "sob": 5, "sobota": 5,
-    "ne": 6, "ned": 6, "nedele": 6,
-}
 TYPE_NAMES = {"vse": "všechny služby", "DENNI": "denní služby", "NOCNI": "noční služby"}
 AREA_NAMES = {"celkem": "za celé období", "tyden": "v každém týdnu"}
 RANGE_NAMES = {"vse": "všechny dny", "vsedni": "všední dny", "vikend": "víkend"}
@@ -67,45 +58,6 @@ def med_to_date(text):
         return date(year, month, day)
     except ValueError:
         raise ValueError("Neplatné datum '%s'. Použij např. 2026-01-05 nebo 5.1.2026." % text)
-def _day_from_token(token):
-    t = med_strip(token).strip()
-    if t in DAY_MAP:
-        return DAY_MAP[t]
-    if t.isdigit() and 1 <= int(t) <= 7:
-        return int(t) - 1
-    raise ValueError(t)
-def med_weekdays(text):
-    replaced = text.replace(",", " ").replace(";", " ").strip()
-    if not replaced:
-        raise ValueError("Zadej dny, např. 'po út st čt pá' nebo 'vse' nebo 'zadne'.")
-    result_value = set()
-    for token in replaced.split():
-        t = med_strip(token).strip()
-        if t in ("vse", "vsechny", "vsechno", "all", "*"):
-            result_value.update(range(7))
-        elif t in ("zadne", "zadny", "zadnou", "nikdy", "zadne_dny", "-"):
-            continue
-        elif t == "vsedni":
-            result_value.update(range(0, 5))
-        elif t == "vikend":
-            result_value.update((5, 6))
-        elif "-" in t:
-            parts = t.split("-")
-            if len(parts) != 2 or not parts[0] or not parts[1]:
-                raise ValueError("Nerozumím rozsahu dnů '%s'. Použij např. 1-5 nebo po-pa." % token)
-            start = _day_from_token(parts[0])
-            end = _day_from_token(parts[1])
-            if start > end:
-                raise ValueError("Rozsah dnů '%s' je pozpátku (např. 1-5, ne 5-1)." % token)
-            result_value.update(range(start, end + 1))
-        else:
-            try:
-                result_value.add(_day_from_token(t))
-            except ValueError:
-                raise ValueError(
-                    "Nerozumím dni '%s'. Použij např. po út st čt pá, 1-5, vsedni, vikend, vse nebo zadne." % token
-                )
-    return result_value
 def med_day_names(days):
     days = set(days)
     if days == set(range(7)):
@@ -133,23 +85,12 @@ def med_range_days(config, range_value):
         elif range_value == "vikend" and date_value.weekday() >= 5:
             result_value.add(day)
     return result_value
-_OLD_QUALS = {
-    "intenzivni_medicina": "intenzivní medicína",
-    "intenzivni_medicina_": "intenzivní medicína",
-    "vseobecne_lekarstvi": "všeobecné lékařství",
-    "vnitrni_lekarstvi": "vnitřní lékařství",
-    "gynekologie_a_porodnictvi": "gynekologie a porodnictví",
-    "ortopedie_a_traumatologie": "ortopedie a traumatologie",
-}
 def med_qual(text):
     if not isinstance(text, str):
         raise ValueError("Kvalifikace musí být název z katalogu.")
     t = text.strip()
     if not t:
         raise ValueError("Prázdný název kvalifikace.")
-    for key_value, value in _OLD_QUALS.items():
-        if med_strip(t) == key_value:
-            return value
     for qualifications in QUALIFICATION_CATALOG:
         if med_strip(t) == med_strip(qualifications):
             return qualifications
@@ -341,17 +282,9 @@ class Doctor:
         }
     @classmethod
     def from_dict(cls, data):
-        phone = data.get("telefon", "")
-        email = data.get("email", "")
-        if not phone and not email and data.get("kontakt"):
-            old_value = str(data.get("kontakt", "")).strip()
-            if "@" in old_value:
-                email = old_value
-            elif any(character.isdigit() for character in old_value):
-                phone = old_value
         return cls(
             data["id"], data.get("jmeno", ""), data.get("prijmeni", ""),
-            phone, email, data.get("kvalifikace", []),
+            data.get("telefon", ""), data.get("email", ""), data.get("kvalifikace", []),
             data.get("dostupnost"), data.get("volna", []),
         )
 class Schedule:
@@ -408,7 +341,6 @@ class Schedule:
             data.get("zdroj", "vygenerováno"),
         )
 class Project:
-    VERSION = 1
     def __init__(self, name="Moje nemocnice"):
         self.name = name
         self.next_doctor_id = 1
@@ -584,23 +516,16 @@ class Project:
         description = "Projekt: %s | %s" % (self.name, med_period(start, day_count))
         k = Config(description, start, day_count)
         k.doctor_list = [d.name for d in selected]
-        k.doctor_index = {d.name: i for i, d in enumerate(selected)}
         k.qualifications = [set(d.qualifications) for d in selected]
         for day in range(day_count):
             date_value = start + timedelta(days=day)
             k.shift_counts[day][DAY] = self.required_for(date_value, DAY)
             k.shift_counts[day][NIGHT] = self.required_for(date_value, NIGHT)
-        k.cover_texts = [
-            "Denní směna: všední %d, víkend %d" % (
-                self.staffing["DENNI"]["vsedni"], self.staffing["DENNI"]["vikend"]),
-            "Noční směna: všední %d, víkend %d" % (
-                self.staffing["NOCNI"]["vsedni"], self.staffing["NOCNI"]["vikend"]),
-        ]
         rules = []
         if self.max_per_day:
-            rules.append(Rule("max_denne", "max. %d služba na den" % self.max_per_day, 0, maximum=self.max_per_day))
+            rules.append(Rule("max_denne", maximum=self.max_per_day))
         if self.after_night:
-            rules.append(Rule("po_noci", "po noční žádná denní", 0))
+            rules.append(Rule("po_noci"))
         for index, doctor in enumerate(selected):
             for shift in (DAY, NIGHT):
                 forbidden = set()
@@ -609,26 +534,21 @@ class Project:
                     if not doctor.is_available(date_value, shift):
                         forbidden.add(day)
                 if forbidden:
-                    rules.append(Rule(
-                        "zakaz_smena", "dostupnost %s (%s)" % (doctor.name, SHIFTS[shift]), 0,
-                        doctor=index, shift=shift, days=forbidden,
-                    ))
+                    rules.append(Rule("zakaz_smena", doctor=index, shift=shift, days=forbidden))
         index_by_id = {d.id: i for i, d in enumerate(selected)}
         for rule in self.shift_counts:
             if rule["doktor"] not in index_by_id:
                 continue
             type_value = None if rule["typ"] == "vse" else (DAY if rule["typ"] == "DENNI" else NIGHT)
             rules.append(Rule(
-                "pocet", "počet služeb (%s)" % self.find_doctor(rule["doktor"]).name, 0,
-                doctor=index_by_id[rule["doktor"]], kind=rule["druh"],
+                "pocet", doctor=index_by_id[rule["doktor"]], kind=rule["druh"],
                 number=int(rule["cislo"]), area=rule["oblast"], type_value=type_value,
             ))
         for rule in self.series:
             if rule["doktor"] not in index_by_id:
                 continue
             rules.append(Rule(
-                "serie", "série (%s)" % self.find_doctor(rule["doktor"]).name, 0,
-                doctor=index_by_id[rule["doktor"]], kind=rule["druh"],
+                "serie", doctor=index_by_id[rule["doktor"]], kind=rule["druh"],
                 maximum=int(rule["cislo"]),
             ))
         for rule in self.pairs:
@@ -637,40 +557,31 @@ class Project:
             i1 = index_by_id[rule["doktor1"]]
             i2 = index_by_id[rule["doktor2"]]
             if rule["druh"] == "nesmi_spolu":
-                rules.append(Rule("nesmi_spolu", "dvojice nesmí spolu", 0, doctor1=i1, doctor2=i2))
+                rules.append(Rule("nesmi_spolu", doctor1=i1, doctor2=i2))
             else:
                 days = med_range_days(k, rule.get("dny", "vse"))
-                rules.append(Rule(
-                    "spolu_jen", "dvojice spolu jen (%s)" % RANGE_NAMES.get(rule.get("dny", "vse")), 0,
-                    doctor1=i1, doctor2=i2, days=days,
-                ))
+                rules.append(Rule("spolu_jen", doctor1=i1, doctor2=i2, days=days))
         for rule in self.companions:
             if rule["doktor"] not in index_by_id:
                 continue
             companions = tuple(index_by_id[i] for i in rule["spolecnici"] if i in index_by_id)
             rules.append(Rule(
-                "spolecnik", "společník (%s)" % self.find_doctor(rule["doktor"]).name, 0,
-                doctor=index_by_id[rule["doktor"]], companions=companions,
+                "spolecnik", doctor=index_by_id[rule["doktor"]], companions=companions,
             ))
         for rule in self.requirements:
             shift = DAY if rule["smena"] == "DENNI" else NIGHT
             days = med_range_days(k, rule.get("dny", "vse"))
             k.requirements.append({
                 "smena": shift, "dny": days, "kvalifikace": rule["kvalifikace"],
-                "minimum": int(rule["minimum"]), "radek": 0,
-                "popis": "pozadavek %s %s %s min %d" % (
-                    rule["smena"], rule.get("dny", "vse"), rule["kvalifikace"],
-                    int(rule["minimum"])),
+                "minimum": int(rule["minimum"]),
             })
-            k.req_texts.append(k.requirements[-1]["popis"])
         for rule in self.preferences:
             if rule["doktor"] not in index_by_id:
                 continue
             shift = DAY if rule["smena"] == "DENNI" else NIGHT
             days = med_range_days(k, rule.get("dny", "vse"))
             rules.append(Rule(
-                "preference", "preference (%s)" % self.find_doctor(rule["doktor"]).name, 0,
-                doctor=index_by_id[rule["doktor"]], shift=shift, days=days,
+                "preference", doctor=index_by_id[rule["doktor"]], shift=shift, days=days,
             ))
         k.rules = rules
         k.settings = {"procesy": int(processes or self.processes)}
@@ -728,7 +639,6 @@ class Project:
         return problems
     def to_dict(self):
         return {
-            "verze": self.VERSION,
             "nazev": self.name,
             "dalsi_id_doktora": self.next_doctor_id,
             "dalsi_id_rozpisu": self.next_schedule_id,

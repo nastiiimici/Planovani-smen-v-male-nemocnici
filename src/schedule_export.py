@@ -205,7 +205,6 @@ def med_write_csv(path_value, project, schedule):
 def _calendar_config(project, schedule):
     k = Config("Projekt: %s" % project.name, schedule.start, schedule.day_count)
     k.doctor_list = [d.name for d in project.doctors]
-    k.doctor_index = {d.name: i for i, d in enumerate(project.doctors)}
     index_by_id = {d.id: i for i, d in enumerate(project.doctors)}
     teams = []
     for team in schedule.teams:

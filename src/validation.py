@@ -1,6 +1,6 @@
 from datetime import timedelta
 from .configuration import DAY, NIGHT, DAY_NAMES, med_doctors
-from .solver import med_can_work, med_candidates
+from .solver import med_can_work, med_candidates, med_day_possible
 def med_shift_text(config, index):
     day = index // 2
     shift = index % 2
@@ -171,19 +171,6 @@ def med_check_teams(config, teams):
             else:
                 series = 0
     return errors
-def _day_compatible(config, day):
-    per_day = config.candidates[2 * day]
-    night_shift = config.candidates[2 * day + 1]
-    if not per_day or not night_shift:
-        return False
-    maximum = config._max_day
-    if maximum is None or maximum >= 2:
-        return True
-    for day_team in per_day:
-        for night_team in night_shift:
-            if set(day_team).isdisjoint(night_team):
-                return True
-    return False
 def med_diagnose(config):
     if config.candidates is None:
         med_candidates(config)
@@ -226,7 +213,7 @@ def med_diagnose(config):
                     problems.append("%s: z dostupných lékařů (%s) nelze sestavit tým – %s." % (
                         description, _names(config, suitable), "; ".join(reasons)))
         if (config.candidates[2 * day] and config.candidates[2 * day + 1]
-                and not _day_compatible(config, day)):
+                and not med_day_possible(config, day)):
             required_total = config.shift_counts[day][DAY] + config.shift_counts[day][NIGHT]
             suitable_day = {
                 i for i in range(doctor_count)
