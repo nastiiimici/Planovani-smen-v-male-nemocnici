@@ -1,172 +1,253 @@
-"""Testy příkazů konzolového rozhraní a nastavení.
+"""Testy interaktivního rozhraní: pomocné funkce, prázdný start a živý běh aplikace."""
 
-Autorka: Anastasiia Liashenko, školní projekt 2026.
-"""
-
+import contextlib
+import io
 import os
+import queue
 import subprocess
 import sys
 import tempfile
 import threading
 import time
 import unittest
+from datetime import date, timedelta
 
-from test.pomocne import CESTA_PROJEKTU, cesta_data
-from src.aplikace import zpracuj_prikaz, NAPOVEDA
-from src.ridici import Ridici
+from test.pomocne import CESTA_PROJEKTU
+from src.aplikace import Rozhrani, UkoncitAplikaci, _klic
 
 
-class TestAplikace(unittest.TestCase):
+class TestRozhraniPomocne(unittest.TestCase):
 
     def setUp(self):
+        self._vystup = contextlib.redirect_stdout(io.StringIO())
+        self._vystup.__enter__()
         self.tmp = tempfile.TemporaryDirectory()
-        self.ridici = Ridici(
-            logy_dir=os.path.join(self.tmp.name, "logy"),
-            vystupy_dir=os.path.join(self.tmp.name, "vystupy"),
-            tisk=lambda text: None,
+        self.fronta = queue.Queue()
+        self.rozhrani = Rozhrani(
+            os.path.join(self.tmp.name, "data"),
+            os.path.join(self.tmp.name, "logy"),
+            os.path.join(self.tmp.name, "vystupy"),
+            self.fronta,
         )
 
     def tearDown(self):
-        self.ridici.shutdown()
+        self.rozhrani.ridici.shutdown()
         self.tmp.cleanup()
+        self._vystup.__exit__(None, None, None)
 
-    def prikaz(self, text):
-        return zpracuj_prikaz(self.ridici, text)
+    def test_prazdny_start_bez_predvyplnenych_dat(self):
+        self.assertEqual(self.rozhrani.projekt.doktori, [])
+        self.assertEqual(self.rozhrani.projekt.rozpisy, [])
+        self.assertFalse(os.path.exists(self.rozhrani.cesta_projektu))
+        self.assertEqual(os.listdir(self.rozhrani.data_dir), [])
 
-    def test_prazdny_prikaz(self):
-        self.assertEqual(self.prikaz("   "), ("", False))
+    def test_klic(self):
+        self.assertEqual(_klic(" PŘEHLED "), "prehled")
+        self.assertEqual(_klic("Konec"), "konec")
+        self.assertEqual(_klic(""), "")
 
-    def test_data_vypise_konfigurace(self):
-        odpoved, ukoncit = self.prikaz("data")
-        self.assertFalse(ukoncit)
-        self.assertIn("VO1.txt", odpoved)
-        self.assertIn("VU3.txt", odpoved)
-        self.assertIn("O4V.txt", odpoved)
+    def test_parsuj_vyber(self):
+        p = self.rozhrani.parsuj_vyber
+        self.assertEqual(p("", 4), [0, 1, 2, 3])
+        self.assertEqual(p("1", 4), [0])
+        self.assertEqual(p("1,3", 4), [0, 2])
+        self.assertEqual(p("1-3", 4), [0, 1, 2])
+        self.assertEqual(p("1, 3-4", 4), [0, 2, 3])
+        self.assertEqual(p("vse", 4), [0, 1, 2, 3])
+        self.assertEqual(p("2,2,2", 4), [1])
+        with self.assertRaises(ValueError):
+            p("", 4, vychozi_vse=False)
+        for spatne in ("0", "5", "1-5", "3-1", "a", "1,x"):
+            with self.assertRaises(ValueError):
+                p(spatne, 4)
 
-    def test_nacti_bez_cesty_a_bez_pripony(self):
-        for prikaz in ("nacti VO1", "nacti VO1.txt", "nacti data/VO1.txt"):
-            with self.subTest(prikaz=prikaz):
-                odpoved, _ = self.prikaz(prikaz)
-                self.assertIn("Načtena konfigurace", odpoved)
-                self.assertIn("Lékaři (2)", odpoved)
-                self.assertEqual(self.ridici.stav, "PRIPRAVENO")
+    def test_cti_a_ano(self):
+        self.fronta.put("")
+        self.fronta.put("")
+        self.fronta.put("n")
+        self.fronta.put("mozna")
+        self.fronta.put("a")
+        self.assertEqual(self.rozhrani.cti(), "")
+        self.assertTrue(self.rozhrani.ano("Otázka?", True))  # prázdné = výchozí True
+        self.assertFalse(self.rozhrani.ano("Otázka?", True))  # n = False
+        self.assertTrue(self.rozhrani.ano("Otázka?", False))  # "mozna" -> znovu, "a" = True
+        self.fronta.put(None)
+        with self.assertRaises(UkoncitAplikaci):
+            self.rozhrani.cti()
 
-    def test_nacti_neexistujici_a_chybna(self):
-        odpoved, _ = self.prikaz("nacti neexistuje.txt")
-        self.assertIn("CHYBA", odpoved)
-        odpoved, _ = self.prikaz("nacti data/chyba_ukazka.txt")
-        self.assertIn("CHYBA v konfiguraci", odpoved)
-        self.assertIn("řádek 13", odpoved)
-        self.assertEqual(self.ridici.stav, "BEZ_KONFIGURACE")
+    def test_ulozeni_a_nacteni_projektu(self):
+        self.rozhrani.projekt.pridej_doktora("Adam", "Novák", "@adam", "chirurgie")
+        self.assertTrue(self.rozhrani.uloz())
+        self.assertTrue(os.path.isfile(self.rozhrani.cesta_projektu))
+        jiny = Rozhrani(
+            os.path.join(self.tmp.name, "data"),
+            os.path.join(self.tmp.name, "logy"),
+            os.path.join(self.tmp.name, "vystupy"),
+            queue.Queue(),
+        )
+        try:
+            self.assertTrue(jiny.nacteny_projekt)
+            self.assertEqual(len(jiny.projekt.doktori), 1)
+            self.assertEqual(jiny.projekt.doktori[0].nazev, "Adam Novák")
+            self.assertEqual(jiny.projekt.doktori[0].kontakt, "@adam")
+        finally:
+            jiny.ridici.shutdown()
 
-    def test_start_bez_konfigurace(self):
-        odpoved, _ = self.prikaz("start")
-        self.assertIn("Není načtená žádná konfigurace", odpoved)
+    def test_vyber_obdobi(self):
+        dnes = date.today()
+        dalsi_pondeli = dnes + timedelta(days=(7 - dnes.weekday()) % 7 or 7)
+        self.fronta.put("1")
+        self.assertEqual(self.rozhrani.vyber_obdobi(), (dalsi_pondeli, 7))
+        self.fronta.put("2")
+        self.assertEqual(self.rozhrani.vyber_obdobi(), (dalsi_pondeli, 14))
+        self.fronta.put("3")
+        start, dni = self.rozhrani.vyber_obdobi()
+        self.assertEqual(start.day, 1)
+        self.assertGreaterEqual(dni, 28)
+        self.assertLessEqual(dni, 31)
+        self.fronta.put("4")
+        self.fronta.put("2026-01-05")
+        self.fronta.put("3")
+        self.assertEqual(self.rozhrani.vyber_obdobi(), (date(2026, 1, 5), 3))
+        self.fronta.put("z")
+        self.assertIsNone(self.rozhrani.vyber_obdobi())
 
-    def test_nastaveni_rezimu_procesu_a_ulozeni(self):
-        self.prikaz("nacti VO1")
-        odpoved, _ = self.prikaz("rezim LIMIT 25")
-        self.assertIn("LIMIT 25", odpoved)
-        self.assertEqual(self.ridici.nastaveni.rezim, "LIMIT")
-        self.assertEqual(self.ridici.nastaveni.limit, 25)
-        odpoved, _ = self.prikaz("rezim TIMEOUT 1,5")
-        self.assertIn("TIMEOUT 1,5 s", odpoved)
-        self.assertAlmostEqual(self.ridici.nastaveni.timeout, 1.5)
-        odpoved, _ = self.prikaz("rezim BEZ")
-        self.assertIn("BEZ OMEZENÍ", odpoved)
-        odpoved, _ = self.prikaz("procesy 3")
-        self.assertIn("3", odpoved)
-        self.assertEqual(self.ridici.nastaveni.procesy, 3)
-        odpoved, _ = self.prikaz("max_ulozit 50")
-        self.assertIn("50", odpoved)
-        self.assertEqual(self.ridici.nastaveni.max_ulozit, 50)
-        odpoved, _ = self.prikaz("max_ulozit vsechny")
-        self.assertIsNone(self.ridici.nastaveni.max_ulozit)
-        odpoved, _ = self.prikaz("nastaveni")
-        self.assertIn("Připravené nastavení", odpoved)
-        self.assertIn("Počet procesů: 3", odpoved)
+    def test_uprava_rozpisu_meni_tymy(self):
+        p = self.rozhrani.projekt
+        a = p.pridej_doktora("Adam", "Novák", "", "")
+        b = p.pridej_doktora("Barbora", "Svobodová", "", "")
+        c = p.pridej_doktora("Cyril", "Dvořák", "", "")
+        rozpis = p.pridej_rozpis(date(2026, 1, 5), 1, [a.id, b.id, c.id], [[a.id], [b.id]])
+        self.assertTrue(rozpis.platny)
+        # Přidání na plnou denní směnu -> hláška, beze změny (na výběr lékaře se ani nedojde).
+        self.fronta.put("1")
+        self.fronta.put("d")
+        self.rozhrani.upravit_smenu(rozpis, "pridat")
+        self.assertEqual(rozpis.tymy[0], [a.id])
+        # Odebrání Adama -> upozornění, potvrzení "a" -> zůstane prázdná směna.
+        self.fronta.put("1")
+        self.fronta.put("d")
+        self.fronta.put("1")
+        self.fronta.put("a")
+        self.rozhrani.upravit_smenu(rozpis, "odebrat")
+        self.assertEqual(rozpis.tymy[0], [])
+        self.assertFalse(rozpis.platny)
+        self.assertTrue(any("chybí 1 lékař" in x for x in rozpis.problemy))
+        # Výměna: místo Adama na denní směně dáme Cyrila; nejdřív ho ale vrátíme.
+        rozpis.tymy[0] = [a.id]
+        p.zkontroluj_rozpis(rozpis)
+        self.fronta.put("1")
+        self.fronta.put("d")
+        self.fronta.put("1")  # koho vyměnit: Adam
+        self.fronta.put("2")  # nový lékař: Barbora? ta je na noční -> warning? max 1/den
+        # Zrušíme varování "n" -> změna se neuloží
+        self.fronta.put("n")
+        self.rozhrani.upravit_smenu(rozpis, "vymenit")
+        self.assertEqual(rozpis.tymy[0], [a.id])
+        self.assertTrue(rozpis.platny)
 
-    def test_chybna_nastaveni(self):
-        self.prikaz("nacti VO1")
-        for prikaz in ("rezim", "rezim NECO", "rezim LIMIT 0", "rezim TIMEOUT -5",
-                       "procesy 0", "procesy 129", "procesy abc", "procesy",
-                       "max_ulozit -1", "max_ulozit nic", "max_ulozit"):
-            with self.subTest(prikaz=prikaz):
-                odpoved, _ = self.prikaz(prikaz)
-                self.assertIn("CHYBA", odpoved)
 
-    def test_nacti_prepise_nastaveni_ze_souboru(self):
-        self.prikaz("nacti VO1")
-        self.prikaz("procesy 7")
-        self.prikaz("rezim LIMIT 5")
-        self.prikaz("nacti VU3")
-        self.assertEqual(self.ridici.nastaveni.rezim, "LIMIT")
-        self.assertEqual(self.ridici.nastaveni.limit, 10)
-        self.assertEqual(self.ridici.nastaveni.procesy, 4)
+class TestAplikaceSubprocess(unittest.TestCase):
 
-    def test_napoveda_a_neznany_prikaz(self):
-        odpoved, _ = self.prikaz("napoveda")
-        self.assertIn("nacti", odpoved)
-        self.assertIn("pauza", odpoved)
-        self.assertIn("TIMEOUT", odpoved)
-        odpoved, _ = self.prikaz("neexistuje")
-        self.assertIn("Neznámý příkaz", odpoved)
-        self.assertEqual(NAPOVEDA, self.prikaz("pomoc")[0])
-
-    def test_vypis_bez_behu(self):
-        odpoved, _ = self.prikaz("vypis")
-        self.assertIn("žádný výpočet", odpoved.lower())
-        odpoved, _ = self.prikaz("uloz")
-        self.assertIn("Není co uložit", odpoved)
-        odpoved, _ = self.prikaz("kalendar")
-        self.assertIn("Není co exportovat", odpoved)
-
-    def test_konec(self):
-        odpoved, ukoncit = self.prikaz("konec")
-        self.assertTrue(ukoncit)
-        self.assertIn("ukončena", odpoved)
-
-    def test_dostupne_konfigurace(self):
-        soubory = self.ridici.dostupne_konfigurace()
-        jmena = [os.path.basename(s) for s in soubory]
-        self.assertIn("VO1.txt", jmena)
-        self.assertEqual(jmena, sorted(jmena))
-
-    def test_prime_spusteni_aplikace_z_jineho_adresare(self):
-        # Simuluje spuštění src/aplikace.py přímo z PyCharmu (jiná pracovní složka).
-        # Ověřuje i fungování pracovních procesů (spawn) při přímém spuštění.
-        env = os.environ.copy()
-        env["PYTHONIOENCODING"] = "utf-8"
-        env["PYTHONUTF8"] = "1"
+    def test_zivy_bez_aplikace_od_naplneni_po_export(self):
         with tempfile.TemporaryDirectory() as tmp:
+            data_dir = os.path.join(tmp, "data")
+            logy_dir = os.path.join(tmp, "logy")
+            vystupy_dir = os.path.join(tmp, "vystupy")
+            env = os.environ.copy()
+            env["PYTHONIOENCODING"] = "utf-8"
+            env["PYTHONUTF8"] = "1"
+            env["PLANOVANI_DATA_DIR"] = data_dir
+            env["PLANOVANI_LOGY_DIR"] = logy_dir
+            env["PLANOVANI_VYSTUPY_DIR"] = vystupy_dir
             proces = subprocess.Popen(
-                [sys.executable, os.path.join(CESTA_PROJEKTU, "src", "aplikace.py")],
-                cwd=tmp, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                text=True, encoding="utf-8", bufsize=1, env=env,
+                [sys.executable, os.path.join(CESTA_PROJEKTU, "main.py")],
+                cwd=CESTA_PROJEKTU, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT, text=True, encoding="utf-8", bufsize=1, env=env,
             )
             radky = []
-            hotovo = threading.Event()
+            podminka = threading.Condition()
 
             def ctej():
                 for radek in proces.stdout:
-                    radky.append(radek.rstrip("\n"))
-                    if "HOTOVO" in radek:
-                        hotovo.set()
+                    with podminka:
+                        radky.append(radek.rstrip("\n"))
+                        podminka.notify_all()
+                with podminka:
+                    radky.append(None)
+                    podminka.notify_all()
 
             vlakno = threading.Thread(target=ctej, daemon=True)
             vlakno.start()
+
+            def posli(*texty, pauza=0.05):
+                for text in texty:
+                    proces.stdin.write(str(text) + "\n")
+                    proces.stdin.flush()
+                    time.sleep(pauza)
+
+            def cekej(text, od=0, timeout=20):
+                konec = time.monotonic() + timeout
+                with podminka:
+                    while time.monotonic() < konec:
+                        for i in range(od, len(radky)):
+                            if radky[i] is None:
+                                return None
+                            if text in radky[i]:
+                                return i
+                        podminka.wait(0.1)
+                return None
+
             try:
-                time.sleep(0.5)
-                proces.stdin.write("data\n")
-                proces.stdin.write("nacti VO1\n")
-                proces.stdin.flush()
-                time.sleep(0.5)
-                proces.stdin.write("start\n")
-                proces.stdin.flush()
-                self.assertTrue(hotovo.wait(15), "Aplikace nedokončila výpočet VO1.")
-                proces.stdin.write("konec\n")
-                proces.stdin.flush()
+                self.assertIsNotNone(cekej("HLAVNÍ MENU", timeout=10))
+                self.assertEqual(os.listdir(data_dir), [])  # žádná předvyplněná data
+
+                # Přidání dvou lékařů (dostupnost hned neřešíme).
+                od = len(radky)
+                posli("L", "P", "Adam", "Novák", "@adam.novak", "chirurgie", "n")
+                posli("P", "Barbora", "Svobodová", "777 123 456", "", "n")
+                posli("Z")
+                self.assertIsNotNone(cekej("HLAVNÍ MENU", od=od, timeout=10))
+                self.assertTrue(os.path.isfile(os.path.join(data_dir, "projekt.json")))
+
+                # Nový rozpis: vlastní období 5. 1. 2026, 2 dny, všichni, potvrdit, první řešení.
+                od = len(radky)
+                posli("R", "N", "4", "2026-01-05", "2", "", "", "1")
+                i = cekej("Uložen jako rozpis č. 1", od=od, timeout=40)
+                self.assertIsNotNone(i, "Rozpis se nevygeneroval")
+                self.assertIn("Stav: v pořádku", "\n".join(radky[od:i + 5]))
+                self.assertIsNotNone(cekej("ROZPISY", od=od, timeout=10))
+
+                # Zobrazení
+                od = len(radky)
+                posli("V", "1")
+                self.assertIsNotNone(cekej("Stav: v pořádku – všechna pravidla jsou splněna.", od=od, timeout=10))
+                self.assertIsNotNone(cekej("ROZPISY", od=od, timeout=10))
+
+                # Export (neotvírat prohlížeč)
+                od = len(radky)
+                posli("E", "1", "n")
+                self.assertIsNotNone(cekej("Export rozpisu č. 1 uložen do složky", od=od, timeout=15))
+                export_dir = os.path.join(vystupy_dir, "rozpis-1")
+                self.assertTrue(os.path.isfile(os.path.join(export_dir, "prehled.html")))
+                self.assertTrue(os.path.isfile(os.path.join(export_dir, "rozpis.csv")))
+                self.assertEqual(len(os.listdir(os.path.join(export_dir, "kalendar"))), 2)
+                with open(os.path.join(export_dir, "prehled.html"), encoding="utf-8") as f:
+                    html_text = f.read()
+                self.assertIn("Vytisknout / uložit jako PDF", html_text)
+                self.assertIn("@adam.novak", html_text)
+                self.assertIsNotNone(cekej("ROZPISY", od=od, timeout=10))
+
+                # Konec
+                od = len(radky)
+                posli("Z", "K")
                 proces.wait(timeout=10)
+                self.assertEqual(proces.returncode, 0)
+                self.assertIsNotNone(cekej("Aplikace ukončena", od=od, timeout=5))
+                # Výstup nesmí obsahovat neodchycenou chybu.
+                vystup = "\n".join(r for r in radky if r is not None)
+                self.assertNotIn("Traceback", vystup)
+                self.assertNotIn("CHYBA", vystup)
             finally:
                 if proces.poll() is None:
                     proces.kill()
@@ -174,17 +255,11 @@ class TestAplikace(unittest.TestCase):
                     proces.stdin.close()
                 except OSError:
                     pass
-            vlakno.join(timeout=2)
-            try:
-                proces.stdout.close()
-            except OSError:
-                pass
-            vystup = "\n".join(radky)
-            self.assertEqual(proces.returncode, 0, vystup)
-            self.assertIn("Dostupné konfigurace", vystup)
-            self.assertIn("Načtena konfigurace", vystup)
-            self.assertIn("Nalezeno celkem: 4 řešení", vystup)
-            self.assertNotIn("CHYBA", vystup)
+                vlakno.join(timeout=2)
+                try:
+                    proces.stdout.close()
+                except OSError:
+                    pass
 
 
 if __name__ == "__main__":

@@ -219,6 +219,20 @@ class Ridici:
         radky.append("Připraveno. Napiš 'start' pro spuštění výpočtu (nebo 'napoveda').")
         return poznamka + "\n".join(radky)
 
+    def priprav_beh(self, konfigurace):
+        """Připraví výpočet z již hotového objektu Konfigurace.
+
+        Používá ho interaktivní aplikace, která sestaví Konfiguraci z lékařů,
+        dostupností a pravidel projektu (bez načítání textového souboru).
+        """
+        if self.stav in ("BEZI", "PAUZA"):
+            self.zastav_aktivni(poznamka="nova konfigurace", duvod="PRERUSENO")
+        self.konfigurace = konfigurace
+        self.nastaveni = nastaveni_z_konfigurace(konfigurace)
+        self.beh = None
+        self.stav = "PRIPRAVENO"
+        return self.nastaveni
+
     # ------------------------------------------------------------------
     # Spuštění a průběh výpočtu
     # ------------------------------------------------------------------
@@ -549,10 +563,6 @@ class Ridici:
         if beh.poznamka:
             radky.append(beh.poznamka)
         radky.append("Logy běhu: %s" % beh.log_dir)
-        if beh.ulozene:
-            radky.append("Dále můžeš zadat: vypis 1 | uloz | kalendar 1 | log")
-        else:
-            radky.append("Dále můžeš zadat: stav | log | nacti <soubor>")
         return "\n".join(radky)
 
     def zahaj_beh(self):

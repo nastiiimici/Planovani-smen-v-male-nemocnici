@@ -129,6 +129,16 @@ def bez_diakritiky(text):
     return "".join(znak for znak in rozlozeny if unicodedata.category(znak) != "Mn").lower()
 
 
+def text_lekaru(pocet):
+    """Správný český tvar: 1 lékař, 2 lékaři, 5 lékařů."""
+    pocet = int(pocet)
+    if pocet == 1:
+        return "1 lékař"
+    if 2 <= pocet <= 4:
+        return "%d lékaři" % pocet
+    return "%d lékařů" % pocet
+
+
 def _doktor_index(konfigurace, jmeno, cislo_radku, text_radku):
     if jmeno not in konfigurace.index_lekari:
         raise ChybaKonfigurace(

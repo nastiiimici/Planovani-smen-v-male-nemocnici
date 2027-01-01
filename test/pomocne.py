@@ -16,7 +16,9 @@ from src.hledac import priprav_kandidaty, zkontroluj_rozpis  # noqa: E402
 
 
 def cesta_data(nazev):
-    return os.path.join(CESTA_PROJEKTU, "data", nazev)
+    # Ukázkové konfigurace pro testy jsou ve složce test/data, aby v data/
+    # nezůstala žádná předvyplněná data pro uživatele.
+    return os.path.join(CESTA_PROJEKTU, "test", "data", nazev)
 
 
 def nacti_ze_textu(text):
