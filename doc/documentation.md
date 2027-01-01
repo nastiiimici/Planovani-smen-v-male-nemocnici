@@ -54,7 +54,7 @@ Projekt vytvořila Anastasiia Liashenko s využitím AI; přesné rozdělení, k
 
 ## 2.1 Cíl a rozsah
 
-Cílem je vytvořit univerzální **interaktivní konzolovou aplikaci**, ve které si uživatel sám vytvoří lékaře, nastaví jejich dostupnost a pravidla a nechá vygenerovat rozpis denních a nočních (dvanáctihodinových) služeb. Rozpis lze ručně upravit, zobrazit, exportovat do HTML (tisk/PDF), CSV a kalendářů `.ics`.
+Cílem je vytvořit univerzální **interaktivní konzolovou aplikaci**, ve které si uživatel sám vytvoří lékaře, nastaví jejich dostupnost a pravidla a nechá vygenerovat rozpis denních a nočních (dvanáctihodinových) služeb. Rozpis lze ručně upravit, zobrazit a exportovat do HTML (tisk/PDF), případně i do kalendářů `.ics`.
 
 Aplikace musí:
 
@@ -68,7 +68,7 @@ Aplikace musí:
 - zůstat interaktivně ovladatelná během výpočtu (stav, pauza, pokračování, restart, přerušení, ukončení),
 - pokud úplný rozpis neexistuje, **vypočítat a vypsat, na kterých dnech a směnách lékaři chybí**,
 - umět rozpis **ručně editovat** (přidat / odebrat / vyměnit lékaře na směně) a upozornit na porušená pravidla a chybějící lékaře,
-- exportovat rozpis do HTML s tiskem/uložením jako PDF, do CSV a do `.ics` kalendářů pro lékaře,
+- exportovat rozpis do HTML s tiskem/uložením jako PDF, a to buď jen HTML přehled, nebo HTML přehled společně s `.ics` kalendáři pro lékaře,
 - ukládat vytvořená data (projekty) a průběh výpočtu (logy).
 
 ## 2.2 Funkční požadavky
@@ -88,7 +88,7 @@ Aplikace musí:
 | FR11 | Diagnostika chybějících směn | Když není nalezen úplný rozpis, `med_diagnose` vypíše konkrétní den, směnu, počet chybějících lékařů, dostupné lékaře a důvod (nedostupnost, kvalifikace, max. 1 služba/den…). |
 | FR12 | Ruční úprava rozpisu | Menu `R → U`: přidat / odebrat / vyměnit lékaře na zvoleném dni a směně; po úpravě se okamžitě zobrazí upozornění a uživatel může změnu potvrdit nebo zrušit. |
 | FR13 | Zobrazení výsledku | `R → V`: tabulka po dnech (datum, den v týdnu, denní a noční služba), stav, skóre preferencí, upozornění a přehled **počtu hodin** jednotlivých lékařů (denní, noční, celkem). Chybějící lékaři jsou označeni `CHYBÍ`. |
-| FR14 | Export a PDF | `R → E`: HTML přehled s tlačítkem „Vytisknout / uložit jako PDF“ (tiskový dialog prohlížeče), tabulkou **Počet hodin** (denní/noční/celkem; 1 směna = 12 h), CSV a kalendáře `.ics` pro každého lékaře. HTML se po exportu automaticky otevře v prohlížeči. |
+| FR14 | Export a PDF | `R → E`: nejdřív se zvolí `[H]` jen HTML přehled, nebo `[K]` HTML přehled + kalendáře `.ics` pro každého lékaře. HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“ (tiskový dialog prohlížeče) a tabulku **Počet hodin** (denní/noční/celkem; 1 směna = 12 h) a po exportu se automaticky otevře v prohlížeči. CSV se neexportuje. |
 | FR15 | Ukládání více projektů | Automatické ukládání do `data/project.json`, menu `S`: přejmenovat, uložit jako, načíst jiný, vytvořit nový prázdný projekt. |
 | FR16 | Logování průběhu | Hlavní log + log každého pracovního procesu v `logs/run-…/`; každý zápis se ihned ukládá na disk metodou `flush()`. |
 | FR17 | Něco navíc | Export `.ics` kalendářů, tlačítko tisk/PDF v HTML, automatické otevření HTML v prohlížeči a diagnostika konkrétních chybějících směn. |
@@ -125,7 +125,7 @@ flowchart LR
         UC5(["Ovládat generování (stav, pauza, restart, přerušení)"])
         UC6(["Zobrazit rozpis a diagnostiku chybějících směn"])
         UC7(["Ručně upravit rozpis"])
-        UC8(["Exportovat HTML/PDF, CSV, .ics"])
+        UC8(["Exportovat HTML/PDF, případně .ics"])
         UC9(["Uložit / načíst projekt"])
         UC10(["Prohlédnout logy"])
     end
@@ -148,7 +148,7 @@ flowchart LR
 | Vytvořit rozpis | `R → N` → období → lékaři → potvrzení → paralelní hledání → uložení prvního rozpisu. | Žádní lékaři → výzva k jejich přidání; žádné řešení → diagnostika chybějících směn. |
 | Ovládat generování | Během běhu `s`, `p`, `o`, `r`, `x`, `k`. | `x` vrátí do menu bez uložení; `k` ukončí celou aplikaci a procesy. |
 | Upravit rozpis | `R → U` → den → směna → přidat / odebrat / vyměnit. | Porušení pravidel / chybějící lékař → varování, uživatel potvrdí nebo zruší. |
-| Exportovat | `R → E` → HTML s tiskem/PDF, CSV, `.ics`; HTML se samo otevře v prohlížeči. | Chyba zápisu → hláška; neúplný rozpis → v exportu červeně vyznačen. |
+| Exportovat | `R → E` → `[H]` jen HTML s tiskem/PDF, nebo `[K]` HTML + `.ics`; HTML se samo otevře v prohlížeči. | Chyba zápisu → hláška; neúplný rozpis → v exportu červeně vyznačen. |
 | Uložit / načíst projekt | Automatické ukládání; `S → U` uložit jako, `S → N` načíst, `S → V` nový. | Poškozený JSON → chyba, aplikace nespadne. |
 
 ## 2.5 Vztah k ukázkám ze zadání
@@ -210,7 +210,7 @@ flowchart TB
     RQ[["Fronta výsledků<br/>multiprocessing.Queue"]]
     EV["Event pauza / konec<br/>Value slot"]
     WLOG["Logy pracovníků<br/>worker-N.log"]
-    FILES["outputs/schedule-ID/<br/>overview.html, schedule.csv, calendar/*.ics"]
+    FILES["outputs/schedule-ID/<br/>overview.html, případně calendar/*.ics"]
 
     IN -->|"queue.Queue příkazů"| UI
     UI --> PROJ
@@ -260,7 +260,7 @@ flowchart TB
 | `src/run_messages.py` | Zpracování zpráv od pracovních procesů (dávky, stav, chyby, dokončené úlohy). | `MessageMixin` |
 | `src/log_manager.py` | Zápis událostí do logu (open, write, flush, close). | `Log` |
 | `src/output.py` | Pomocné výstupy: HTML escapování, formát času a generování `.ics` kalendářů (RFC 5545). | `med_html`, `med_time`, `med_calendar`, `_ics_event`, `_safe_name` |
-| `src/schedule_export.py` | Textová tabulka, přehled počtu hodin, HTML s tiskem/PDF, CSV, orchestrace exportu a automatické otevření HTML v prohlížeči. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html`, `med_write_csv`, `SHIFT_HOURS` |
+| `src/schedule_export.py` | Textová tabulka, přehled počtu hodin, HTML s tiskem/PDF, volitelné `.ics` kalendáře, orchestrace exportu a automatické otevření HTML v prohlížeči. | `med_table`, `med_hours`, `med_export`, `med_open`, `med_write_html`, `SHIFT_HOURS` |
 | `test/` | Automatické testy (vestavěný `unittest`); ukázkové situace sestavuje `test/helpers.py` přes `Project`. | viz kapitola 10 |
 | `data/` | Prázdné – pouze `.gitkeep`; uživatelské `*.json` se ignorují v Gitu. | – |
 | `bin/` | Spouštěcí skripty bez IDE. | `run.bat`, `run.sh`, `test.bat`, `test.sh` |
@@ -693,14 +693,14 @@ sequenceDiagram
     participant P as Project
     participant E as schedule_export
     participant V as output.med_calendar
-    U->>R: R → E → rozpis
+    U->>R: R → E → rozpis → [H] jen HTML / [K] HTML + .ics
     R->>P: med_check(schedule)
-    R->>E: med_export(project, schedule, outputs_dir)
+    R->>E: med_export(project, schedule, outputs_dir, with_calendars)
     E->>E: smaže starou složku outputs/schedule-ID, vytvoří novou
-    E->>E: med_write_html (HTML s tlačítkem window.print()), med_write_csv
-    E->>V: med_calendar pro všechny lékaře projektu
+    E->>E: med_write_html (HTML s tlačítkem window.print())
+    E->>V: med_calendar pro všechny lékaře (jen při volbě K)
     V-->>E: calendar/Jmeno_Prijmeni.ics
-    E-->>R: cesty k souborům (HTML, CSV, kalendáře)
+    E-->>R: cesty k souborům (HTML, případně kalendáře)
     R->>E: med_open(html)
     E-->>U: HTML se otevře v systémovém prohlížeči
     R-->>U: výpis cest + návod k PDF
@@ -717,7 +717,7 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 - **Nový rozpis:** `R → N`, např. `4 → 2026-01-05 → 2 → Enter → Enter` vygeneruje první platný rozpis na 2 dny se všemi lékaři (čtvrtá volba = vlastní období, dále začátek, počet dní, výběr lékařů a potvrzení). Po uložení se hned vypíše tabulka.
 - **Žádné řešení:** pokud některý den/směna nemá dostupné lékaře, aplikace vypíše „Žádný úplný rozpis se nepodařilo najít…“ a seznam problémů (např. pátek: chybí 2 lékaři, k dispozici Eva a Filip, max. 1 služba na den). Uživatel může upravit dostupnost (`D`), pravidla (`P`) nebo přidat lékaře (`L`).
 - **Ruční úprava:** `R → U` → `O` (odebrat) → den → směna → číslo lékaře → varování „chybí 1 lékař“ → `a` ponechat → tabulka ukáže `CHYBÍ (1)`. Později lze `P` (přidat) nebo `V` (vyměnit) doplnit jiného lékaře; pokud je úprava platná, uloží se bez varování.
-- **Export a PDF:** `R → E` → číslo rozpisu; vznikne `outputs/schedule-ID/overview.html`, `schedule.csv`, `calendar/*.ics`. HTML obsahuje i tabulku **Počet hodin** (kolik hodin kdo odpracuje – denní, noční a celkem), po exportu se automaticky otevře v prohlížeči a lze v něm uložit PDF.
+- **Export a PDF:** `R → E` → číslo rozpisu → `[H]` jen HTML přehled (tisk/PDF), nebo `[K]` HTML přehled + kalendáře `.ics`; vznikne `outputs/schedule-ID/overview.html` a při volbě `K` i `calendar/*.ics`. HTML obsahuje i tabulku **Počet hodin** (kolik hodin kdo odpracuje – denní, noční a celkem), po exportu se automaticky otevře v prohlížeči a lze v něm uložit PDF. CSV se neexportuje.
 - **Více projektů:** `S → U` uloží jako `data/moje_nemocnice.json` a přepne aktuální soubor; `S → N` načte jiný; `S → V` vytvoří nový prázdný.
 - **Dvě instance:** druhé spuštění dostane jiné ID (čas + případné pořadové číslo), vytvoří vlastní logy a exporty; instance spolu nekomunikují.
 
@@ -739,7 +739,6 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 | `time` | Měření času (`time.time`), timeout, krátké pauzy (`sleep`). |
 | `datetime` | Datum, dny v týdnu, kalendářní výpočty, čas logů a `.ics` (ukázka v tématu 13.6). |
 | `json` | Ukládání a načítání projektu (`data/*.json`) – téma 13.9. |
-| `csv` | Export tabulky rozpisu – téma 13.8. |
 | `os`, `sys` | Soubory, složky, cesty (`os.path`, `os.mkdir`, `os.listdir` – téma 13.7); `sys.argv` – téma 7.6. |
 | `shutil` | Smazání staré složky exportu (`shutil.rmtree` – téma 13.7). |
 | `webbrowser` | Automatické otevření exportovaného `overview.html` v prohlížeči (standardní modul Pythonu). |
@@ -778,7 +777,6 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 - **Projekt** `data/*.json`: UTF-8 JSON, schéma v kapitole 7.6.
 - **Log:** text UTF-8, řádky `čas | proces | UDÁLOST | text`.
 - **HTML:** `overview.html`, UTF-8, inline CSS, tiskové tlačítko, tabulky po dnech, tabulka **Počet hodin** (Lékař, Denní hodiny, Noční hodiny, Celkem hodin) a přehled lékařů se **samostatnými sloupci Telefon a E-mail**.
-- **CSV:** `schedule.csv`, UTF-8 s BOM (`utf-8-sig`), oddělovač středník, hlavička `cislo_rozpisu;nazev;den;datum;den_v_tydnu;smena;pozadovano;pocet;chybi;lekari;telefony;emaily`; jeden řádek na rozpis–den–směnu; telefony a e-maily jsou oddělené sloupce.
 - **ICS:** `calendar/Jmeno_Prijmeni.ics` (mezery ve jméně jsou nahrazeny podtržítkem), UTF-8 s CRLF, `VCALENDAR` pro každého lékaře projektu, události `VEVENT` s `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `DESCRIPTION`; plovoucí místní čas (bez `Z`/`TZID`), denní 07:00–19:00, noční 19:00–07:00 následujícího dne. Jde o ruční zápis textu podle RFC 5545 bez externí knihovny.
 
 ## 5.3 Platforma a spouštění
@@ -793,7 +791,7 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 - **Databáze:** nepoužívá se. Data jsou v JSON souborech; výsledky v paměti a v exportech. Nemá smysl uvádět E-R model ani DDL.
 - **Síťová komunikace:** nepoužívá se. Žádné sockety, porty, adresy, firewall. Komunikace mezi procesy je lokální (fronty, sdílená paměť OS).
 - **Externí služby, hardware, webový server:** nepoužívají se. HTML je statický soubor bez serveru; otevírá se v systémovém prohlížeči.
-- **Import/export:** vstupem jsou data zadaná v menu (ukládaná do JSON); výstupem HTML, CSV, `.ics` (formáty výše a v kapitole 8.5).
+- **Import/export:** vstupem jsou data zadaná v menu (ukládaná do JSON); výstupem HTML a případně `.ics` (formáty výše a v kapitole 8.5).
 
 ## 5.5 Přehled použitých konstrukcí z výuky
 
@@ -811,9 +809,9 @@ Tato podkapitola shrnuje, které konstrukce jazyka Python projekt používá a o
 | 8. Dědičnost, Interface | vícenásobná dědičnost mixinů: `App(MenuBase, RuleMenu, ScheduleMenu)` a `Controller(MessageMixin, StatusMixin)`; `super()` se nepoužívá | `app.py`, `controller.py`, `menu_base.py`, `menu_rules.py`, `menu_schedules.py`, `controller_status.py`, `run_messages.py` |
 | 9. Coroutine, Generator | generátory `yield` při hledání a vlastní generátor kombinací `med_combinations`; coroutiny se nepoužívají | `solver.py` |
 | 10. Lambda | `map(str, ...)` na jednom místě; `lambda` se v kódu nepoužívá | `project.py` |
-| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 78 testů | `test/` |
+| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, `subTest`, 79 testů | `test/` |
 | 12. Parallel programming | `multiprocessing.Process`, `Queue`, `Event`, `Value` (téma 12.12), `threading.Thread`, `queue.Queue`, pauza/restart/ukončení, sdílený `Value` pro počet volných míst | `controller.py`, `controller_status.py`, `run_messages.py`, `worker.py`, `app.py` |
-| 13. Práce se souborovým systémem | textové soubory `with open(...)`, `json`, `csv`, `os.path`, `os.mkdir`, `os.listdir`, `shutil.rmtree`; binární soubory, `pickle`, XML ani databáze se nepoužívají | `project.py`, `output.py`, `schedule_export.py`, `log_manager.py`, `configuration.py` |
+| 13. Práce se souborovým systémem | textové soubory `with open(...)`, `json`, `os.path`, `os.mkdir`, `os.listdir`, `shutil.rmtree`; binární soubory, `pickle`, XML ani databáze se nepoužívají | `project.py`, `output.py`, `schedule_export.py`, `log_manager.py`, `configuration.py` |
 
 **Vysvětlení několika drobných detailů (pro obhajobu):**
 
@@ -841,7 +839,7 @@ Tato podkapitola shrnuje, které konstrukce jazyka Python projekt používá a o
 - **Převzatý kód:** projekt neobsahuje žádný převzatý kód třetích stran ani knihovny třetích stran, proto není potřeba složka `/lib` ani `/vendor`. Myšlenka použití `multiprocessing` a synchronizačních primitiv vychází ze školního tématu 12 (Paralelní programování); všechny řádky kódu byly napsány a upraveny přímo pro tento projekt.
 - **Licence standardní knihovny:** standardní knihovna Pythonu je distribuována pod licencí PSF (Python Software Foundation License); Python samotný není součástí odevzdávaného projektu.
 - **Účel použití:** projekt vznikl jako školní práce; kód lze použít pro studijní a výukové účely, další použití je možné pouze se souhlasem autorky.
-- **Osobní údaje:** aplikace ukládá jen to, co do ní uživatel sám zadá (jméno, příjmení, telefon, e-mail, kvalifikace, dostupnost). Telefon a e-mail jsou osobní údaje – ukládají se pouze lokálně do `data/*.json` a do exportovaného HTML/CSV (kde jsou v samostatných sloupcích); nikam se neodesílají. Jména a kontakty v testech jsou smyšlené/ilustrativní.
+- **Osobní údaje:** aplikace ukládá jen to, co do ní uživatel sám zadá (jméno, příjmení, telefon, e-mail, kvalifikace, dostupnost). Telefon a e-mail jsou osobní údaje – ukládají se pouze lokálně do `data/*.json` a do exportovaného HTML (kde jsou v samostatných sloupcích); nikam se neodesílají. Jména a kontakty v testech jsou smyšlené/ilustrativní.
 - **Ochrana souborů:** aplikace zapisuje jen do složek `data/`, `logs/`, `outputs/` (a do uživatelem zadané složky pro export) v rámci projektu; nesahá na systémové soubory. Název souboru projektu se čistí funkcí `med_file`.
 - **Odpovědnost:** program je školní ukázka plánování; pravidla jsou modelová a nemusejí odpovídat skutečným zdravotnickým ani pracovněprávním předpisům. Autorka neodpovídá za použití výstupů v reálném provozu.
 - **Ochranné známky:** Windows, Google, Outlook, Apple Kalendář apod. jsou ochrannými známkami svých vlastníků; jsou zmíněny jen pro vysvětlení, kam lze `.ics` importovat.
@@ -863,7 +861,7 @@ Tyto části jsou nad rámec běžného učiva PV (témata 1–13) a jejich algo
 | `src/run_messages.py` | `MessageMixin` (`_initial_solutions`, `_receive_batch`, `_process_message`, `_select_message`, `_check_exit_codes`) | Protokol zpráv mezi procesy, kumulativní počítání řešení, naplnění `max_store`, reakce na chyby a pád procesu. |
 | `src/controller_status.py` | `StatusMixin` (`dem_status`, `dem_workers`), `med_text`, `med_max_text`, `med_mode_text`, `med_store_text` | Formátování průběžného stavu běhu a tabulky pracovních procesů. |
 | `src/validation.py` | `med_check_teams`, `med_diagnose` (celý soubor) | Rozsáhlý validátor všech pravidel a diagnostika chybějících směn s konkrétními českými hláškami. |
-| `src/schedule_export.py` | `_html_page`, `med_write_html`, `med_write_csv`, `_calendar_config`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, CSV export, orchestrace exportu a otevření prohlížeče. |
+| `src/schedule_export.py` | `_html_page`, `med_write_html`, `_calendar_config`, `med_export`, `med_open` | HTML stránka s CSS a tiskovým tlačítkem, orchestrace exportu (volitelné kalendáře) a otevření prohlížeče. |
 | `src/output.py` | `med_calendar`, `_ics_event`, `_ics_text_value`, `_safe_name`, `med_day_date` | Ruční zápis kalendáře `.ics` podle RFC 5545 – escapování textu, CRLF, `UID`, plovoucí místní časy. |
 | `src/project.py` | `Project.build_config` (převod projektu na pravidla hledače), `_ids_to_indexes`, `_indexes_to_ids`, `med_check`, `med_range_days`, `Project.from_dict` | Mapování uživatelských pravidel na vnitřní pravidla hledače a zpětný převod výsledků je složitější logika. |
 | `src/configuration.py` | `Config`, `Rule` | Datový model, kterému rozumí hledač (včetně pomocných cache pro solver). |
@@ -1045,7 +1043,7 @@ Po spuštění se objeví hlavní menu a prázdný projekt. Doporučený postup:
 2. `D → U` vybrat dny a směny, které lékař může pracovat (čísla 1–7 denní, 8–14 noční; nový lékař může ze začátku všechny dny) a případně `D → V` (volno/dovolená).
 3. `P → O` zkontrolovat/nastavit obsazení směn; ostatní pravidla jsou nepovinná.
 4. `R → N` vytvořit rozpis: období → lékaři → potvrzení (aplikace sama najde první platný rozpis).
-5. `R → V` zobrazit, `R → U` ručně upravit, `R → E` exportovat (HTML/PDF, CSV, `.ics`).
+5. `R → V` zobrazit, `R → U` ručně upravit, `R → E` exportovat (HTML/PDF, případně `.ics`).
 
 ## 8.4 Přehled příkazů
 
@@ -1062,11 +1060,12 @@ Hlavní menu: `L` Lékaři, `D` Dostupnost, `P` Pravidla, `R` Rozpisy, `S` Proje
 
 ## 8.5 Výstupy a PDF
 
-Adresář `outputs/schedule-<ID>/` obsahuje:
+Při `R → E` se aplikace zeptá: `[H]` jen HTML přehled (tisk / PDF), `[K]` HTML přehled + kalendáře `.ics`, `[Z]` zpět (výchozí je `H`). Adresář `outputs/schedule-<ID>/` obsahuje:
 
 - `overview.html` – hlavička (projekt, období, rozpis, čas, skóre, stav), tabulka po dnech (u jmen lékařů malým písmem telefon a e-mail), tabulka **Počet hodin** (Lékař, Denní hodiny, Noční hodiny, Celkem hodin; každá směna = 12 h), přehled lékařů se **samostatnými sloupci Telefon a E-mail**, tlačítko **„Vytisknout / uložit jako PDF“** (skryté při tisku), upozornění a červené zvýraznění chybějících směn (`CHYBÍ – chybí N`). Tiskový styl je připraven na A4.
-- `schedule.csv` – dlouhý formát pro Excel (UTF-8 s BOM, středník, hlavička a řádky viz kapitola 5.2), včetně sloupců `pozadovano`, `pocet`, `chybi`, `lekari`, `telefony`, `emaily` (telefon a e-mail zvlášť).
-- `calendar/<Jmeno>_<Prijmeni>.ics` – pro každého lékaře projektu; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne, `UID` obsahuje ID rozpisu, lékaře, den a směnu. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
+- `calendar/<Jmeno>_<Prijmeni>.ics` – jen při volbě `[K]`, pro každého lékaře projektu; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne, `UID` obsahuje ID rozpisu, lékaře, den a směnu. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
+
+CSV soubor se neexportuje.
 
 **PDF:** HTML se po exportu automaticky otevře v prohlížeči; klikni na tlačítko „Vytisknout / uložit jako PDF“ a v tiskovém dialogu zvol „Uložit jako PDF“ (Save as PDF). Vznikne PDF se správnou češtinou a tabulkou rozpisu. Pokud se HTML nepodaří automaticky otevřít, aplikace vypíše cestu k ručnímu otevření.
 
@@ -1147,16 +1146,16 @@ python -m unittest discover -s test -t . -v
 | `test/helpers.py` | Pomocné funkce pro testy: dočasná složka, čekání na doběhnutí běhu, kontrola platnosti rozpisů a stavba scénářů ze zadání přes třídu `Project` (`vo1_config`, `vt2_config`, `vu3_config`, `o4v_config`, `r5x_config`, `sample_config`, `large_config`). |
 | `test/test_project.py` | Parsování dat/dnů/rozsahů, přidání/úprava/mazání lékařů, **validace telefonu a e-mailu zvlášť**, číselný katalog kvalifikací (volný text odmítnut), výchozí dostupnost nového lékaře (všechny dny), výběr dnů dostupnosti a odmítnutí prázdného výběru, volna, převod projektu na `Config` (obsazení, dostupnost, všechny typy pravidel), výběr podmnožiny lékařů, generování a ukládání rozpisu, ruční úprava a validace, změna pravidel, diagnostika R5X a chybějících směn, JSON roundtrip, nová ID, prázdná `data/` bez ukázek. |
 | `test/test_validation.py` | Detailní validator: platný/neplatný rozpis, chybějící/přebývající/duplicitní/neplatný lékař, `max_denne`, zákaz dne, kvalifikace, dvojice (nesmí spolu / spolu jen o víkendu), společník, počty (celkem/týden/typ), série (dny/noci), diagnostika kvalifikace a víkendu bez personálu. |
-| `test/test_schedule_export.py` | Textová tabulka včetně `CHYBÍ` a počtu hodin, výpočet hodin (`med_hours` – denní/noční/celkem, i ručně upravené sestavy), HTML (tlačítko PDF, tabulka Počet hodin, oddělené sloupce Telefon a E-mail, escapování, upozornění, žádný Instagram), CSV (BOM, středník, hlavička se `telefony` a `emaily`, počty), `.ics` (počty událostí, UID, názvy souborů, CRLF), přepis staré exportní složky. |
-| `test/test_app.py` | Pomocné funkce `App`: prázdný start bez dat, `_normalize_key`, `parse_choice`, `read_line`/`ask`, uložení a načtení projektu, `pick_period`, ruční úprava s varováním a zrušením, editor dostupnosti (výběr dnů, které lékař může; ponechání Enter, zrušení Z, chyba a opakování u neplatného čísla), průběh přidání lékaře (výchozí všechny dny + otázka na úpravu), načítání kvalifikací jen čísly, úprava lékaře včetně dostupnosti; živý průchod přes metody `App`: přidání 2 lékařů (telefon, e-mail, kvalifikace číslem) → vygenerování → zobrazení → export (HTML/CSV/2× `.ics`) → bez `Traceback`/`CHYBA`. |
+| `test/test_schedule_export.py` | Textová tabulka včetně `CHYBÍ` a počtu hodin, výpočet hodin (`med_hours` – denní/noční/celkem, i ručně upravené sestavy), HTML (tlačítko PDF, tabulka Počet hodin, oddělené sloupce Telefon a E-mail, escapování, upozornění, žádný Instagram), export jen HTML bez kalendářů (`with_calendars=False`), `.ics` (počty událostí, UID, názvy souborů, CRLF), přepis staré exportní složky, žádný `schedule.csv`. |
+| `test/test_app.py` | Pomocné funkce `App`: prázdný start bez dat, `_normalize_key`, `parse_choice`, `read_line`/`ask`, uložení a načtení projektu, `pick_period`, ruční úprava s varováním a zrušením, editor dostupnosti (výběr dnů, které lékař může; ponechání Enter, zrušení Z, chyba a opakování u neplatného čísla), průběh přidání lékaře (výchozí všechny dny + otázka na úpravu), načítání kvalifikací jen čísly, úprava lékaře včetně dostupnosti; živý průchod přes metody `App`: přidání 2 lékařů (telefon, e-mail, kvalifikace číslem) → vygenerování (včetně počtu hodin) → zobrazení → export `[H]` jen HTML a `[K]` HTML + 2× `.ics` → bez `Traceback`/`CHYBA`. |
 | `test/test_solver.py` | Hledač a pravidla na scénářích ze zadání: VO1 = 4, R5X = 0 s důvodem, VU3 = 10 validních, O4V = 1 validní, VT2 prvních 5, disjunktnost a úplnost rozdělení na úkoly (36 = 36), validátor různých pravidel, preference, prázdný kandidát, 12³ bez duplicit. |
 | `test/test_output.py` | Formát času `med_time` a generování `.ics` kalendářů (počty souborů, událostí a UID). |
 | `test/test_parallel.py` | Skutečné procesy: VO1, R5X, VU3 LIMIT 10, LIMIT větší než počet řešení, O4V LIMIT 1, TIMEOUT 0,4 s, pauza (počet se nesmí měnit), pokračování, restart, VT2 přesný počet 4 066 278, logy běhu. |
 
 **Výsledek posledního spuštění (autorčin Mac):**
 
-- Python 3.13: `Ran 78 tests ... OK`, přibližně 14 s.
-- Python 3.14.7 ve `.venv` PyCharmu: `Ran 78 tests ... OK`, přibližně 17 s.
+- Python 3.13: `Ran 79 tests ... OK`, přibližně 14 s.
+- Python 3.14.7 ve `.venv` PyCharmu: `Ran 79 tests ... OK`, přibližně 17 s.
 
 Všechny testy jsou bez závislostí na knihovnách třetích stran. Na pomalejším školním PC může být sada delší, proto je v testu VT2 timeout 120 s.
 
@@ -1178,11 +1177,11 @@ Scénář `SAMPLE` (`sample_config()`, TIMEOUT 20 s, max. 200 řešení) a `larg
 
 Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné postupy jsou pokryté i v `test/test_app.py`):
 
-- **Hlavní scénář:** prázdný `data/` → přidání 3 lékařů s odděleným telefonem a e-mailem (Adam Novák `+420 777 123 456`, `adam@email.cz`; Barbora Svobodová `777 654 321`, `barbora@email.cz`; Cyril Dvořák `+420 601 222 333`, `cyril@email.cz`), kvalifikace čísly z katalogu (`1` = chirurgie) → ověření číslovaného katalogu a nepřítomnosti Instagramu → výběr dostupnosti Adama (`1-7` = jen denní směna, celá noční vypnutá) → volno Barbory 6. 1. 2026 → kvalifikační požadavek na denní směnu (výběr číslem) → dvojice Adam + Cyril nesmějí spolu → preference Barbory (noční) → výpis pravidel → vygenerování rozpisu na 2 dny → zobrazení → odebrání lékaře (varování, potvrzení) → zobrazení `CHYBÍ (1)` → přidání lékaře zpět (platná úprava) → export (HTML s tlačítkem PDF, oddělenými sloupci Telefon/E-mail a bez Instagramu; CSV; 3× `.ics`) → uložení jako `skolni_test.json` → ukončení kódem 0, bez `Traceback`/`CHYBA`.
+- **Hlavní scénář:** prázdný `data/` → přidání 3 lékařů s odděleným telefonem a e-mailem (Adam Novák `+420 777 123 456`, `adam@email.cz`; Barbora Svobodová `777 654 321`, `barbora@email.cz`; Cyril Dvořák `+420 601 222 333`, `cyril@email.cz`), kvalifikace čísly z katalogu (`1` = chirurgie) → ověření číslovaného katalogu a nepřítomnosti Instagramu → výběr dostupnosti Adama (`1-7` = jen denní směna, celá noční vypnutá) → volno Barbory 6. 1. 2026 → kvalifikační požadavek na denní směnu (výběr číslem) → dvojice Adam + Cyril nesmějí spolu → preference Barbory (noční) → výpis pravidel → vygenerování rozpisu na 2 dny → zobrazení → odebrání lékaře (varování, potvrzení) → zobrazení `CHYBÍ (1)` → přidání lékaře zpět (platná úprava) → export (`[H]` jen HTML s tlačítkem PDF, oddělenými sloupci Telefon/E-mail a bez Instagramu; `[K]` HTML + 3× `.ics`; žádné CSV) → uložení jako `skolni_test.json` → ukončení kódem 0, bez `Traceback`/`CHYBA`.
 - **Testy rozhraní navíc:** výběr dnů v editoru dostupnosti (zadání `1,2,4,5,6,7` = denní bez středy, noční nic; zadání `8-14` = jen noční), ponechání dostupnosti Enterem, zrušení editace `Z`, opakování dotazu po neplatném čísle, průběh přidání lékaře (výchozí všechny dny, otázka na úpravu, výběr `1,2,8`), načtení kvalifikací jen čísly (volný text `chirurgie` je odmítnut), úprava lékaře včetně telefonu, e-mailu, kvalifikací a dostupnosti.
 - **Ovládání během generování:** na velké úloze nebo testovacím režimu TIMEOUT: `s` stav BĚŽÍ → `p` pauza → `s` POZASTAVENO → `o` pokračuj → `r` restart → `x` přerušení a návrh do menu → `K` ukončení; logy obsahují `KONEC`.
 - **Žádné řešení:** projekt 6 lékařů, první 4 nemohou v pátek, obsazení 2+2, max. 1 služba/den → aplikace vypíše „Žádný úplný rozpis…“ a „Den 5 (09.01.2026, pátek): na obě směny chybí 2 lékaři (potřeba 4, k dispozici 2: Eva Test, Filip Test; max. 1 služba na den).“ a vrátí se do menu; žádný rozpis se neuloží.
-- **Ruční úprava s mezerou:** odebrání lékaře → varování „chybí 1 lékař“ + případně chybějící kvalifikace → po potvrzení tabulka `CHYBÍ (1)`, v HTML červeně `CHYBÍ – chybí 1`, v CSV `chybi=1`.
+- **Ruční úprava s mezerou:** odebrání lékaře → varování „chybí 1 lékař“ + případně chybějící kvalifikace → po potvrzení tabulka `CHYBÍ (1)` a v HTML červeně `CHYBÍ – chybí 1`.
 
 ## 10.5 Ruční zkušební protokol (školní PC bez IDE)
 
@@ -1193,7 +1192,7 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 5. `R → N` vygenerovat rozpis na příští týden / vlastní období; ověřit tabulku a uložení.
 6. Během delšího generování (větší počet lékařů/dní nebo více procesů) postupně zadat `s`, `p`, `s`, `o`, `r`, `x`; ověřit reakce a návrat do menu.
 7. `R → U` odebrat lékaře ze směny, potvrdit upozornění, ověřit `CHYBÍ (1)`; přidat jiného lékaře; případně zrušit neplatnou úpravu.
-8. `R → E` exportovat; otevřít `overview.html`, zkontrolovat tabulku **Počet hodin** (denní, noční, celkem), kliknout na „Vytisknout / uložit jako PDF“ a uložit PDF; zkontrolovat `schedule.csv` a import `.ics` v kalendáři.
+8. `R → E` exportovat: zkusit `[H]` (vznikne jen `overview.html` bez složky `calendar` a bez CSV), pak `[K]` (HTML + `.ics`); otevřít `overview.html`, zkontrolovat tabulku **Počet hodin** (denní, noční, celkem), kliknout na „Vytisknout / uložit jako PDF“ a uložit PDF; importovat `.ics` v kalendáři.
 9. Vytvořit situaci, kdy nikdo nemůže (např. u všech lékařů zakázat jeden den a dát obsazení 2+2), spustit generování a ověřit výpis chybějících směn.
 10. `S → U` uložit projekt jako jiný soubor, `S → V` nový prázdný projekt, `S → N` načíst původní; `K` ukončit. Znovu spustit a ověřit, že se projekt načetl.
 11. Otevřít `logs/` – zkontrolovat `main.log` a `worker-N.log`; zkusit ukončení během generování a ověřit, že ve Správci úloh nezůstaly procesy Pythonu.
@@ -1280,12 +1279,12 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
   - 10 Lambda (pouze `map`; `lambda` v projektu není),
   - 11 Unit testing (`unittest`),
   - 12 Parallel programming (`multiprocessing.Process`, `Queue`, `Event`, `Value`, `threading.Thread`, `queue.Queue`),
-  - 13 Práce se souborovým systémem (textové soubory, CSV, JSON, `os`, `shutil`).
+  - 13 Práce se souborovým systémem (textové soubory, JSON, `os`, `shutil`).
 - **Oficiální dokumentace Pythonu (standardní knihovna):**
   - `multiprocessing` – <https://docs.python.org/3/library/multiprocessing.html>
   - `threading`, `queue` – <https://docs.python.org/3/library/threading.html>, <https://docs.python.org/3/library/queue.html>
   - `datetime` – <https://docs.python.org/3/library/datetime.html>
-  - `json`, `csv`, `unittest` – <https://docs.python.org/3/library/json.html>, <https://docs.python.org/3/library/csv.html>, <https://docs.python.org/3/library/unittest.html>
+  - `json`, `unittest` – <https://docs.python.org/3/library/json.html>, <https://docs.python.org/3/library/unittest.html>
   - Formát iCalendar (`.ics`) – RFC 5545 (veřejná specifikace).
 - **AI:** Při návrhu, refaktoringu, testování a vysvětlování kódu byla použita AI (umělá inteligence) jako nástroj. Nejde o převzatý kód třetích stran; autorka projektu za výsledný kód odpovídá podle pravidel kurzu. Přesné rozdělení částí kódu, které jsou dílem AI, a částí na úrovni schopností autorky je v kapitole 6.2.
 

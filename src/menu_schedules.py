@@ -14,7 +14,7 @@ class ScheduleMenu:
             print("  [N] Nový rozpis (vygenerovat)")
             print("  [V] Zobrazit rozpis")
             print("  [U] Upravit rozpis ručně")
-            print("  [E] Exportovat (HTML / PDF, CSV, kalendáře .ics)")
+            print("  [E] Exportovat (HTML / PDF, případně kalendáře .ics)")
             print("  [S] Smazat rozpis")
             print("  [Z] Zpět")
             choice = _normalize_key(self.read_line())
@@ -224,20 +224,33 @@ class ScheduleMenu:
         schedule = self.pick_schedule("Který rozpis exportovat")
         if schedule is None:
             return
+        print("\nCo chceš exportovat?")
+        print("  [H] jen HTML přehled (tisk / PDF)")
+        print("  [K] HTML přehled + kalendáře .ics")
+        print("  [Z] Zpět")
+        choice = _normalize_key(self.read_line("Volba [H/K] (Enter = H): ")) or "h"
+        if choice in ("z", "zpet"):
+            print("Zrušeno.")
+            return
+        if choice not in ("h", "html", "k", "kalendare", "ics"):
+            print("Neznámá volba.")
+            return
+        with_calendars = choice != "h"
         self.project.med_check(schedule)
         if schedule.problems:
             print("Pozor: rozpis má upozornění (%d) – v exportu budou vyznačena." % len(schedule.problems))
         try:
-            result_value = med_export(self.project, schedule, self.outputs_dir)
+            result_value = med_export(
+                self.project, schedule, self.outputs_dir, with_calendars=with_calendars)
         except OSError as error:
             print(error)
             return
         self.save()
         print("\nExport rozpisu č. %d uložen do složky: %s" % (schedule.id, result_value["directory"]))
         print("  HTML přehled: %s" % result_value["html"])
-        print("  CSV tabulka:  %s" % result_value["csv"])
-        print("  Kalendáře .ics: %d souborů ve složce %s" % (
-            len(result_value["calendars"]), os.path.join(result_value["directory"], "calendar")))
+        if result_value["calendars"]:
+            print("  Kalendáře .ics: %d souborů ve složce %s" % (
+                len(result_value["calendars"]), os.path.join(result_value["directory"], "calendar")))
         print("PDF: v otevřeném HTML přehledu klikni na tlačítko „Vytisknout / uložit jako PDF“, "
            "pak zvol „Uložit jako PDF“.")
         print("Otevírám HTML přehled v prohlížeči…")

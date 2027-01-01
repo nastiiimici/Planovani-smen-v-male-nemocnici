@@ -1,11 +1,10 @@
-import csv
 import os
 import unittest
 from test.helpers import create_temp_dir, remove_temp_dir
 from src.configuration import med_mkdir
 from datetime import date
 from src.project import Project
-from src.schedule_export import med_table, med_hours, med_write_html, med_write_csv, med_export
+from src.schedule_export import med_table, med_hours, med_write_html, med_export
 class TestExportSchedule(unittest.TestCase):
     def setUp(self):
         self.p = Project("Nemocnice U Sv. Anny")
@@ -53,14 +52,14 @@ class TestExportSchedule(unittest.TestCase):
         text = med_table(self.p, self.schedule)
         self.assertIn("CHYBÍ (1)", text)
         self.assertIn("Stav: s upozorněními", text)
-    def test_html_and_csv_valid_schedule(self):
+    def test_html_valid_schedule(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
         directory = os.path.join(tmp, "vystup")
         result_value = med_export(self.p, self.schedule, directory)
         self.assertEqual(result_value["directory"], os.path.join(directory, "schedule-1"))
         self.assertTrue(os.path.isfile(result_value["html"]))
-        self.assertTrue(os.path.isfile(result_value["csv"]))
+        self.assertFalse(os.path.exists(os.path.join(result_value["directory"], "schedule.csv")))
         self.assertEqual(len(result_value["calendars"]), 3)
         with open(result_value["html"], encoding="utf-8") as f:
             html_text_value = f.read()
@@ -84,25 +83,14 @@ class TestExportSchedule(unittest.TestCase):
         self.assertNotIn("CHYBÍ", html_text_value)
         self.assertNotIn("Upozornění k rozpisu", html_text_value)
         self.assertNotIn("instagram", html_text_value.lower())
-        with open(result_value["csv"], "rb") as f:
-            self.assertEqual(f.read(3), b"\xef\xbb\xbf")
-        with open(result_value["csv"], "r", encoding="utf-8-sig", newline="") as f:
-            lines = list(csv.reader(f, delimiter=";"))
-        self.assertEqual(lines[0], [
-            "cislo_rozpisu", "nazev", "den", "datum", "den_v_tydnu", "smena",
-            "pozadovano", "pocet", "chybi", "lekari", "telefony", "emaily",
-        ])
-        self.assertEqual(len(lines), 1 + 2 * 2)
-        self.assertEqual(lines[1][0], "1")
-        self.assertEqual(lines[1][5], "DENNI")
-        self.assertEqual(lines[1][6:9], ["1", "1", "0"])
-        self.assertEqual(lines[1][9], "Adam Novák")
-        self.assertEqual(lines[1][10], "+420 777 123 456")
-        self.assertEqual(lines[1][11], "adam@email.cz")
-        self.assertEqual(lines[2][5], "NOCNI")
-        self.assertEqual(lines[2][9], "Barbora Svobodová")
-        self.assertEqual(lines[2][10], "777 123 456")
-        self.assertEqual(lines[2][11], "barbora@email.cz")
+    def test_export_only_html(self):
+        tmp = create_temp_dir()
+        self.addCleanup(remove_temp_dir, tmp)
+        result_value = med_export(self.p, self.schedule, tmp, with_calendars=False)
+        self.assertTrue(os.path.isfile(result_value["html"]))
+        self.assertEqual(result_value["calendars"], [])
+        self.assertFalse(os.path.exists(os.path.join(result_value["directory"], "calendar")))
+        self.assertFalse(os.path.exists(os.path.join(result_value["directory"], "schedule.csv")))
     def test_calendar_ics(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)
@@ -144,12 +132,6 @@ class TestExportSchedule(unittest.TestCase):
         self.assertIn("Upozornění k rozpisu", text)
         self.assertIn("<tr><td>Adam &lt;Novák&gt;</td><td>12 h</td><td>0 h</td><td><strong>12 h</strong></td></tr>", text)
         self.assertIn("<tr><td>Barbora Svobodová</td><td>0 h</td><td>0 h</td><td><strong>0 h</strong></td></tr>", text)
-        csv_path = os.path.join(tmp, "x.csv")
-        med_write_csv(csv_path, p, schedule)
-        with open(csv_path, "r", encoding="utf-8-sig", newline="") as f:
-            lines = list(csv.reader(f, delimiter=";"))
-        self.assertEqual(len(lines), 3)
-        self.assertEqual(lines[2][6:9], ["1", "0", "1"])
     def test_export_keeps_existing_folder(self):
         tmp = create_temp_dir()
         self.addCleanup(remove_temp_dir, tmp)

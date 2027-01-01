@@ -19,7 +19,7 @@ Aplikace je konzolová, ovládá se **krátkými příkazy** (jedno písmeno / �
 2. **Dostupnost (D)** – výběr **dnů a směn, které lékař může pracovat**: čísla 1–7 = denní pondělí–neděle, 8–14 = noční pondělí–neděle. Zadáš jen čísla dnů, které může (např. `1,2,3,8,9` nebo `1-5,8-12`); `Enter` ponechá současnou dostupnost, `Z` zruší. Lze vybrat jen denní nebo jen noční směnu, ale ne prázdný výběr – lékař musí mít alespoň jeden den alespoň na jedné směně. Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
 3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
 4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. Rozpis lze zobrazit (včetně **počtu hodin** každého lékaře), **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
-5. **Export (R → E)** – vytvoří HTML přehled s tlačítkem **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF), tabulkou **Počet hodin** (denní, noční a celkem hodin pro každého lékaře; 1 směna = 12 h), CSV tabulku a kalendáře **`.ics`** pro každého lékaře. HTML se po exportu automaticky otevře v prohlížeči.
+5. **Export (R → E)** – aplikace se zeptá, co exportovat: `[H]` jen HTML přehled (tisk / PDF), nebo `[K]` HTML přehled + kalendáře **`.ics`** pro každého lékaře. HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF) a tabulku **Počet hodin** (denní, noční a celkem hodin pro každého lékaře; 1 směna = 12 h). CSV se neexportuje. HTML se po exportu automaticky otevře v prohlížeči.
 6. **Projekt (S)** – více projektů (různé nemocnice): uložit jako, načíst jiný, vytvořit nový prázdný. Data se automaticky ukládají do `data/project.json` (JSON se necommituje do Gitu).
 
 Když úplný rozpis neexistuje (např. někdo chybí), aplikace vypíše **konkrétní dny a směny, kde lékaři chybí** – kdo je k dispozici, kolik lékařů chybí a proč (nedostupnost, kvalifikace, max. 1 služba na den…).
@@ -116,7 +116,7 @@ src/
   project.py             lékaři, dostupnost, pravidla, rozpisy, ukládání do JSON
   configuration.py       datový model Config, Rule a pomocné funkce
   validation.py          detailní kontrola rozpisu a diagnostika chybějících směn
-  schedule_export.py     textová tabulka, HTML (tisk/PDF), CSV, export a otevření prohlížeče
+  schedule_export.py     textová tabulka, počet hodin, HTML (tisk/PDF), volitelné .ics a otevření prohlížeče
   output.py              HTML escapování, formát času, generování .ics kalendářů
   solver.py              backtracking, pravidla, rozdělení hledání na úkoly
   worker.py              pracovní proces (multiprocessing.Process)
@@ -130,7 +130,7 @@ doc/documentation.md     podrobná dokumentace projektu
 bin/                     run.bat/run.sh, test.bat/test.sh
 .run/                    připravená run konfigurace pro PyCharm
 logs/                    vytváří se za běhu – logy jednotlivých běhů
-outputs/                 vytváří se za běhu – exporty rozpisů (HTML, CSV, .ics)
+outputs/                 vytváří se za běhu – exporty rozpisů (HTML, případně .ics)
 ```
 
 Všechny názvy tříd, funkcí, proměnných, souborů a složek v kódu jsou anglicky; texty a hlášky aplikace jsou česky.
@@ -139,9 +139,8 @@ Všechny názvy tříd, funkcí, proměnných, souborů a složek v kódu jsou a
 
 - **Logy** jsou v `logs/run-<datum>-<cas>/` (případně s pořadovým číslem): `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě (`flush()`), takže jde dohledat průběh i po pádu nebo restartu PC.
 - **Exporty** příkaz R → E ukládá do `outputs/schedule-<ID>/`:
-  - `overview.html` – přehledný rozpis s tabulkou **Počet hodin** (denní, noční, celkem), oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“ (po exportu se automaticky otevře v prohlížeči),
-  - `schedule.csv` – tabulka pro Excel (středník, UTF-8 s BOM, sloupce `telefony` a `emaily` zvlášť),
-  - `calendar/Jmeno_Prijmeni.ics` – kalendář pro každého lékaře.
+  - `overview.html` – přehledný rozpis s tabulkou **Počet hodin** (denní, noční, celkem), oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“ (po exportu se automaticky otevře v prohlížeči). Volba `[H]` vytvoří jen tento HTML soubor,
+  - `calendar/Jmeno_Prijmeni.ics` – kalendáře pro lékaře (jen při volbě `[K]`).
 
 ## Testy
 
@@ -158,11 +157,11 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **78 testů**.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **79 testů**.
 
 ## Použité konstrukce z výuky
 
-Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost (mixiny), generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, CSV, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Pro automatické otevření exportovaného HTML v prohlížeči používá standardní modul `webbrowser`. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
+Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost (mixiny), generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Pro automatické otevření exportovaného HTML v prohlížeči používá standardní modul `webbrowser`. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
 
 ## Dokumentace, licence a známé chyby
 

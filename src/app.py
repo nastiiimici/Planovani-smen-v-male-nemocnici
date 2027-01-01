@@ -106,8 +106,8 @@ NÁPOVĚDA – jak na to
      a zákaz denní služby hned po noční.
   4. R → N  Vytvoř nový rozpis: vyber období (příští týden, měsíc, vlastní),
             vyber lékaře a potvrď generování. Aplikace sama najde první platný rozpis.
-  5. R → V  Zobraz rozpis, R → U ho ručně uprav, R → E exportuj HTML/PDF, CSV
-            a kalendáře .ics pro lékaře.
+  5. R → V  Zobraz rozpis (včetně počtu hodin), R → U ho ručně uprav,
+            R → E exportuj HTML přehled (tisk / PDF), případně kalendáře .ics.
   6. S      Ulož projekt jinam, načti jiný nebo vytvoř nový prázdný projekt.
 BĚHEM GENEROVÁNÍ můžeš psát:
   s = stav výpočtu, p = pauza, o = pokračuj, r = restart,

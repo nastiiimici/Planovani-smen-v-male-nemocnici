@@ -1,9 +1,8 @@
-import csv
 import os
 import shutil
 import webbrowser
 from datetime import datetime, timedelta
-from .configuration import Config, DAY_NAMES, DAY, NIGHT, SHIFTS, med_mkdir
+from .configuration import Config, DAY_NAMES, DAY, NIGHT, med_mkdir
 from .output import med_calendar, med_html
 SHIFT_HOURS = 12
 def _export_doctor(project, doctor_id):
@@ -203,33 +202,6 @@ def med_write_html(path_value, project, schedule):
     with open(path_value, "w", encoding="utf-8", newline="\n") as file_name:
         file_name.write(_html_page(project, schedule, datetime.now()))
     return path_value
-def med_write_csv(path_value, project, schedule):
-    with open(path_value, "w", encoding="utf-8-sig", newline="") as file_name:
-        writer = csv.writer(file_name, delimiter=";")
-        writer.writerow([
-            "cislo_rozpisu", "nazev", "den", "datum", "den_v_tydnu", "smena",
-            "pozadovano", "pocet", "chybi", "lekari", "telefony", "emaily",
-        ])
-        for day in range(schedule.day_count):
-            date_value = _date_value(schedule, day)
-            for shift in (DAY, NIGHT):
-                index = 2 * day + shift
-                ids = list(schedule.teams[index])
-                name_list = [_export_doctor(project, i) for i in ids]
-                phones = []
-                emails = []
-                for i in ids:
-                    doctor = project.find_doctor(i)
-                    phones.append(doctor.phone if doctor is not None and doctor.phone else "-")
-                    emails.append(doctor.email if doctor is not None and doctor.email else "-")
-                required = project.required_for(date_value, shift)
-                missing = max(0, required - len(ids))
-                writer.writerow([
-                    schedule.id, schedule.name, day + 1, date_value.strftime("%Y-%m-%d"), DAY_NAMES[date_value.weekday()],
-                    SHIFTS[shift], required, len(ids), missing, ", ".join(name_list),
-                    ", ".join(phones), ", ".join(emails),
-                ])
-    return path_value
 def _calendar_config(project, schedule):
     k = Config("Projekt: %s" % project.name, schedule.start, schedule.day_count)
     k.doctor_list = [d.name for d in project.doctors]
@@ -238,27 +210,24 @@ def _calendar_config(project, schedule):
     for team in schedule.teams:
         teams.append(tuple(index_by_id[i] for i in team if i in index_by_id))
     return k, tuple(teams)
-def med_export(project, schedule, outputs_dir):
+def med_export(project, schedule, outputs_dir, with_calendars=True):
     med_mkdir(outputs_dir)
     directory = os.path.join(outputs_dir, "schedule-%d" % schedule.id)
     if os.path.isdir(directory):
         shutil.rmtree(directory)
     med_mkdir(directory)
     html_path = os.path.join(directory, "overview.html")
-    csv_path = os.path.join(directory, "schedule.csv")
     med_write_html(html_path, project, schedule)
-    med_write_csv(csv_path, project, schedule)
-    cal_dir = os.path.join(directory, "calendar")
-    k, teams = _calendar_config(project, schedule)
     calendars = []
-    if project.doctors:
+    if with_calendars and project.doctors:
+        cal_dir = os.path.join(directory, "calendar")
+        k, teams = _calendar_config(project, schedule)
         calendars = med_calendar(
             k, teams, cal_dir, number=schedule.id, run_id="project-schedule-%d" % schedule.id
         )
     return {
         "directory": directory,
         "html": html_path,
-        "csv": csv_path,
         "calendars": calendars,
     }
 def med_open(path_value):
