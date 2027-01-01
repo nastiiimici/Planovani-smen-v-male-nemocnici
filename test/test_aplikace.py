@@ -4,10 +4,14 @@ Autorka: Anastasiia Liashenko, školní projekt 2026.
 """
 
 import os
+import subprocess
+import sys
 import tempfile
+import threading
+import time
 import unittest
 
-from test.pomocne import cesta_data
+from test.pomocne import CESTA_PROJEKTU, cesta_data
 from src.aplikace import zpracuj_prikaz, NAPOVEDA
 from src.ridici import Ridici
 
@@ -127,6 +131,60 @@ class TestAplikace(unittest.TestCase):
         jmena = [os.path.basename(s) for s in soubory]
         self.assertIn("VO1.txt", jmena)
         self.assertEqual(jmena, sorted(jmena))
+
+    def test_prime_spusteni_aplikace_z_jineho_adresare(self):
+        # Simuluje spuštění src/aplikace.py přímo z PyCharmu (jiná pracovní složka).
+        # Ověřuje i fungování pracovních procesů (spawn) při přímém spuštění.
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        with tempfile.TemporaryDirectory() as tmp:
+            proces = subprocess.Popen(
+                [sys.executable, os.path.join(CESTA_PROJEKTU, "src", "aplikace.py")],
+                cwd=tmp, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                text=True, encoding="utf-8", bufsize=1, env=env,
+            )
+            radky = []
+            hotovo = threading.Event()
+
+            def ctej():
+                for radek in proces.stdout:
+                    radky.append(radek.rstrip("\n"))
+                    if "HOTOVO" in radek:
+                        hotovo.set()
+
+            vlakno = threading.Thread(target=ctej, daemon=True)
+            vlakno.start()
+            try:
+                time.sleep(0.5)
+                proces.stdin.write("data\n")
+                proces.stdin.write("nacti VO1\n")
+                proces.stdin.flush()
+                time.sleep(0.5)
+                proces.stdin.write("start\n")
+                proces.stdin.flush()
+                self.assertTrue(hotovo.wait(15), "Aplikace nedokončila výpočet VO1.")
+                proces.stdin.write("konec\n")
+                proces.stdin.flush()
+                proces.wait(timeout=10)
+            finally:
+                if proces.poll() is None:
+                    proces.kill()
+                try:
+                    proces.stdin.close()
+                except OSError:
+                    pass
+            vlakno.join(timeout=2)
+            try:
+                proces.stdout.close()
+            except OSError:
+                pass
+            vystup = "\n".join(radky)
+            self.assertEqual(proces.returncode, 0, vystup)
+            self.assertIn("Dostupné konfigurace", vystup)
+            self.assertIn("Načtena konfigurace", vystup)
+            self.assertIn("Nalezeno celkem: 4 řešení", vystup)
+            self.assertNotIn("CHYBA", vystup)
 
 
 if __name__ == "__main__":

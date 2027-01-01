@@ -53,6 +53,14 @@ python3 main.py
 
 Aplikace se ovládá příkazy v konzoli. Po spuštění se **žádný výpočet sám nespustí** – nejdřív je potřeba načíst konfiguraci a zadat `start`.
 
+### V PyCharmu (jen pro vývoj a ladění)
+
+1. Otevři v PyCharmu celou složku projektu.
+2. Spusť soubor **`main.py`** v kořeni projektu (pravé tlačítko → Run 'main'), případně použij připravenou konfiguraci **Spustit aplikaci** vpravo nahoře.
+3. Lze spustit i `src/aplikace.py` přímo – cesty k datům, logům a výstupům se najdou automaticky bez ohledu na pracovní složku.
+4. **Nespouštěj `src/__init__.py`** – to je jen pomocný soubor balíčku, aplikace se z něj nespouští (jen ukáže radu, co otevřít).
+5. Pozor: při spouštění v PyCharmu je potřeba spouštět soubor `main.py` (nebo `src/aplikace.py`), ne jednotlivé řádky v Python Console – pracovní procesy potřebují normální spuštění souboru.
+
 ## První kroky
 
 Po spuštění můžeš napsat:
@@ -140,6 +148,7 @@ data/                    ukázkové konfigurace
 test/                    automatické testy (unittest)
 doc/dokumentace.md       podrobná dokumentace projektu
 bin/                     spouštěcí skripty run.bat/run.sh a testy.bat/testy.sh
+.run/                    připravená run konfigurace pro PyCharm („Spustit aplikaci“)
 logy/                    vytváří se za běhu – logy jednotlivých běhů
 vystupy/                 vytváří se za běhu – HTML, CSV, .ics
 ```

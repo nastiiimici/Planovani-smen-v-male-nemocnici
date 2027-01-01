@@ -21,6 +21,11 @@ from .logovani import Logovani, posledni_radky
 from .pracovnik import prace_pracovnika
 from .vystup import format_cas, vypis_tabulku, uloz_vystupy, uloz_kalendar
 
+# Kořen projektu (složka, ve které je main.py). Díky tomu aplikace najde data,
+# logy a výstupy i v případě, že ji spustíme z jiné pracovní složky (např. přímo
+# soubor src/aplikace.py v PyCharmu).
+KOREN_PROJEKTU = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
 
 def text_cisla(hodnota):
     """Vrátí číslo jako text s českou desetinnou čárkou."""
@@ -134,9 +139,9 @@ class Beh:
 class Ridici:
     """Řídí celý životní cyklus aplikace a výpočtu."""
 
-    def __init__(self, logy_dir="logy", vystupy_dir="vystupy", tisk=None):
-        self.logy_dir = logy_dir
-        self.vystupy_dir = vystupy_dir
+    def __init__(self, logy_dir=None, vystupy_dir=None, tisk=None):
+        self.logy_dir = logy_dir if logy_dir is not None else os.path.join(KOREN_PROJEKTU, "logy")
+        self.vystupy_dir = vystupy_dir if vystupy_dir is not None else os.path.join(KOREN_PROJEKTU, "vystupy")
         self.tisk = tisk if tisk is not None else print
         self.konfigurace = None
         self.nastaveni = Nastaveni()
@@ -152,16 +157,28 @@ class Ridici:
         cesta = cesta.strip().strip('"').strip("'")
         if not cesta:
             return None
-        kandidati = [cesta, os.path.join("data", cesta)]
+        kandidati = [
+            cesta,
+            os.path.join("data", cesta),
+            os.path.join(KOREN_PROJEKTU, cesta),
+            os.path.join(KOREN_PROJEKTU, "data", cesta),
+        ]
         if not cesta.lower().endswith(".txt"):
-            kandidati.extend([cesta + ".txt", os.path.join("data", cesta + ".txt")])
+            kandidati.extend([
+                cesta + ".txt",
+                os.path.join("data", cesta + ".txt"),
+                os.path.join(KOREN_PROJEKTU, cesta + ".txt"),
+                os.path.join(KOREN_PROJEKTU, "data", cesta + ".txt"),
+            ])
         for kandidat in kandidati:
             if os.path.isfile(kandidat):
                 return kandidat
         return None
 
-    def dostupne_konfigurace(self, slozka="data"):
+    def dostupne_konfigurace(self, slozka=None):
         """Vrátí seřazený seznam konfiguračních souborů ve složce data."""
+        if slozka is None:
+            slozka = os.path.join(KOREN_PROJEKTU, "data")
         if not os.path.isdir(slozka):
             return []
         return sorted(

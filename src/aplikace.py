@@ -8,13 +8,23 @@ Autor: Anastasiia Liashenko
 Školní projekt, 2026
 """
 
+import os
 import queue
+import sys
 import threading
 import traceback
 
+if not __package__:
+    # Umožní spustit tento soubor přímo (např. tlačítkem Run v PyCharmu).
+    # Stejný kód se spustí i v potomkovi při multiprocessing spawn, proto
+    # podmínka nezávisí na __name__ (potomek má __name__ == "__mp_main__").
+    # Normálně se aplikace spouští souborem main.py v kořeni projektu.
+    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    __package__ = "src"
+
 from .konfigurace import bez_diakritiky
 from .logovani import najdi_nedokoncene_behy
-from .ridici import Ridici
+from .ridici import KOREN_PROJEKTU, Ridici
 
 
 NAPOVEDA = """NÁPOVĚDA – přehled příkazů
@@ -75,10 +85,11 @@ def _text_data(ridici):
     radky = ["Dostupné konfigurace (načti příkazem 'nacti <soubor>'):"]
     for cesta in soubory:
         popis = _popis_souboru(cesta)
+        zobrazena = os.path.relpath(cesta, KOREN_PROJEKTU)
         if popis:
-            radky.append("  %s  – %s" % (cesta, popis))
+            radky.append("  %s  – %s" % (zobrazena, popis))
         else:
-            radky.append("  %s" % cesta)
+            radky.append("  %s" % zobrazena)
     return "\n".join(radky)
 
 
@@ -198,3 +209,8 @@ def spustit_aplikaci():
             ridici.shutdown()
             print("\nAplikace ukončena (Ctrl+C).", flush=True)
             break
+
+
+if __name__ == "__main__":
+    # Přímé spuštění souboru src/aplikace.py (např. v PyCharmu).
+    spustit_aplikaci()

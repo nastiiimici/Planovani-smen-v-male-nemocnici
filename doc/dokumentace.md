@@ -724,7 +724,7 @@ flowchart TD
 
 - **Windows:** `bin\run.bat` přepne kódovou stránku na UTF-8 (`chcp 65001`), nastaví `PYTHONIOENCODING` a `PYTHONUTF8`, zkusí `py -3`, jinak `python`. Procesy se na Windows spouštějí metodou `spawn` – proto je v `main.py` blok `if __name__ == "__main__":` a všechny předávané objekty (`Konfigurace`, `Pravidlo`, `Nastaveni`, fronty, `Event`, `RawValue`) jsou serializovatelné pomocí `pickle`. Žádná cesta neobsahuje pevně zadaná jména disků.
 - **macOS/Linux:** `bin/run.sh` použije `python3` (nebo `python`). Na macOS je výchozí metoda také `spawn`, takže chování je stejné jako na Windows a bylo možné ho testovat.
-- **Cesta ke složce projektu:** skripty se samy přesunou do kořene projektu (`cd /d "%~dp0\.."` / `cd "$(dirname "$0")/.."`), takže je lze spustit odkudkoli. Datové soubory se hledají relativně k pracovní složce projektu, případně s automatickým doplněním `data/`.
+- **Cesta ke složce projektu:** skripty se samy přesunou do kořene projektu (`cd /d "%~dp0\.."` / `cd "$(dirname "$0")/.."`), takže je lze spustit odkudkoli. Aplikace navíc počítá kořen projektu z umístění zdrojových souborů (`KOREN_PROJEKTU` v `src/ridici.py`), takže výchozí složky `logy/` a `vystupy/` i hledání souborů v `data/` fungují bez ohledu na aktuální pracovní složku (například při přímém spuštění `src/aplikace.py` v PyCharmu).
 - **Kódování:** všechny textové soubory jsou UTF-8; konfigurace se čte s `encoding="utf-8"`.
 
 ## 5.4 Co projekt nepoužívá
@@ -922,7 +922,12 @@ bin/run.sh
 
 nebo `python3 main.py` z kořene projektu.
 
-Aplikace nepotřebuje PyCharm ani žádné jiné IDE. PyCharm lze použít jen pro pohodlné ladění během vývoje (stačí otevřít složku projektu a spustit `main.py`; pro procesy je důležité spouštět soubor `main.py`, ne jednotlivé řádky v konzoli).
+Aplikace nepotřebuje PyCharm ani žádné jiné IDE. PyCharm lze použít jen pro pohodlné ladění během vývoje:
+
+- Otevři celou složku projektu a spusť soubor **`main.py`** v kořeni (pravé tlačítko → Run 'main'), případně použij připravenou konfiguraci **Spustit aplikaci** ze souboru `.run/Spustit aplikaci.run.xml` (vpravo nahoře v PyCharmu).
+- Lze spustit i soubor `src/aplikace.py` přímo – na začátku si doplní kořen projektu do `sys.path` a nastaví balíček `src`, takže relativní importy i pracovní procesy fungují; cesty k datům, logům a výstupům se počítají od kořene projektu (`KOREN_PROJEKTU`).
+- Soubor `src/__init__.py` je jen pomocný soubor balíčku; při přímém spuštění vypíše radu, že se má spustit `main.py`. Nespouštěj ho jako aplikaci.
+- Při ladění je potřeba spouštět celý soubor (`main.py` nebo `src/aplikace.py`), ne jednotlivé řádky v Python Console – pracovní procesy potřebují normální spuštění souboru kvůli metodě `spawn`.
 
 ## 8.3 První spuštění krok za krokem
 
@@ -1099,17 +1104,17 @@ python -m unittest discover -s test -t . -v
 | `test/test_hledac.py` | VO1 = přesně 4, R5X = 0 s vysvětlením, VU3 = 10 validních unikátních, O4V = 1 validní (kontrola pravidel), VT2 prvních 5 validních, disjunktnost a úplnost rozdělení na úkoly (36 = 36), validátor pro `po_noci`, dvojice, kvalifikace, společníka, počty, série, týdenní minima, preference, prázdný kandidát, velký počet bez duplicit (12³). |
 | `test/test_vystup.py` | Textová tabulka, HTML (escapování, struktura), CSV (BOM, středník, počet řádků, hlavička), `.ics` (počty událostí, časy denních/nočních směn, unikátní UID, CRLF), uložení výstupů a prázdný přehled. |
 | `test/test_paralelne.py` | Skutečné procesy: VO1 (4), R5X (0, bez procesů), VU3 LIMIT 10, LIMIT větší než počet řešení, O4V LIMIT 1, TIMEOUT 0,4 s, pauza (počet se nesmí měnit), pokračování, restart (nové ID, staré procesy mrtvé), `nacti` za běhu (neplatný soubor běh nezastaví, platný zastaví a čeká na start), VT2 přesný počet 4 066 278, logy včetně simulace nedokončeného běhu, výpis/uložení/kalendář/log. |
-| `test/test_aplikace.py` | Příkazy rozhraní: prázdný příkaz, `data`, `nacti` bez cesty a přípony, neexistující a chybný soubor, `start` bez konfigurace, nastavení režimu/procesů/`max_ulozit`, chybná nastavení, přepsání nastavení při `nacti`, nápověda, neznámý příkaz, výpis/uložení bez běhu, `konec`. |
+| `test/test_aplikace.py` | Příkazy rozhraní: prázdný příkaz, `data`, `nacti` bez cesty a přípony, neexistující a chybný soubor, `start` bez konfigurace, nastavení režimu/procesů/`max_ulozit`, chybná nastavení, přepsání nastavení při `nacti`, nápověda, neznámý příkaz, výpis/uložení bez běhu, `konec`; přímé spuštění `src/aplikace.py` z jiné pracovní složky včetně skutečných pracovních procesů (simulace spuštění v PyCharmu). |
 
 **Výsledek posledního spuštění (autorčin Mac, Python 3.13):**
 
 ```text
-Ran 70 tests in 6.916s
+Ran 71 tests in 8.143s
 
 OK
 ```
 
-Všechny testy jsou bez závislosti na knihovnách třetích stran. Integrační test VT2 trvá na tomto počítači přibližně 4–5 s, celá sada přibližně 7 s. Na pomalejším školním PC může být delší, proto je v testu nastaven timeout 120 s.
+Všechny testy jsou bez závislosti na knihovnách třetích stran. Integrační test VT2 trvá na tomto počítači přibližně 4–5 s, celá sada přibližně 8 s. Na pomalejším školním PC může být delší, proto je v testu nastaven timeout 120 s.
 
 ## 10.3 Ověření ukázkových scénářů
 
@@ -1177,6 +1182,7 @@ Poznámka k R5X: v pátek jsou k dispozici jen Eva a Filip; každá směna potř
 - Sdílené příznaky `Event` se kontrolují po 256 krocích, aby se nesrážely zámky mezi procesy; `misto` je `RawValue` bez zámku.
 - Parser `spolecnik` povoluje i jediného společníka; kvalifikace se načítají před ostatními pravidly, takže na pořadí řádků nezáleží.
 - Opraveno počítání uzlů u přerušených úloh a zobrazení počtu řešení v tabulce pracovníků (počty přijaté ředitelem).
+- Doplněno přímé spuštění `src/aplikace.py` (funguje i s pracovními procesy při metodě `spawn`), cesty k datům/logům/výstupům nezávislé na pracovní složce (`KOREN_PROJEKTU`) a připravená run konfigurace pro PyCharm (`.run/Spustit aplikaci.run.xml`).
 
 ## 11.2 Známá omezení a otevřené problémy
 
