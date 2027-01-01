@@ -97,7 +97,7 @@ class TestProject(unittest.TestCase):
         self.assertEqual(self.b.phone, "777 123 456")
         self.assertEqual(self.b.email, "barbora@email.cz")
         self.assertEqual(self.a.availability, [set(range(7)), set(range(7))])
-        self.assertIn("denní: všechny dny", self.a.availability_text())
+        self.assertEqual(self.a.availability_text(), "všechny dny (denní i noční)")
         self.assertNotIn("instagram", (self.a.phone + self.a.email).lower())
     def test_duplicate_name_and_invalid_phone_email(self):
         with self.assertRaises(ValueError):

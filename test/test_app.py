@@ -128,34 +128,57 @@ class TestApplicationHelpers(unittest.TestCase):
         self.application.edit_shift(schedule, "vymenit")
         self.assertEqual(schedule.teams[0], [a.id])
         self.assertTrue(schedule.is_valid)
-    def test_availability_editor_toggles_days(self):
+    def test_availability_editor_selects_allowed_days(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz")
-        self.input_queue.put("3")
-        self.input_queue.put("8-14")
-        self.input_queue.put("")
+        self.input_queue.put("1,2,4,5,6,7")
         self.assertTrue(self.application.edit_availability(a))
         self.assertEqual(a.availability[0], {0, 1, 3, 4, 5, 6})
         self.assertEqual(a.availability[1], set())
-        self.input_queue.put("v")
-        self.input_queue.put("q")
+        self.input_queue.put("8-14")
+        self.assertTrue(self.application.edit_availability(a))
+        self.assertEqual(a.availability[0], set())
+        self.assertEqual(a.availability[1], set(range(7)))
+        self.input_queue.put("z")
         self.assertFalse(self.application.edit_availability(a))
-        self.assertEqual(a.availability[0], {0, 1, 3, 4, 5, 6})
-        self.assertEqual(a.availability[1], set())
-    def test_availability_editor_rejects_all_off(self):
+        self.assertEqual(a.availability[0], set())
+        self.assertEqual(a.availability[1], set(range(7)))
+        self.input_queue.put("")
+        self.assertFalse(self.application.edit_availability(a))
+        self.assertEqual(a.availability[0], set())
+        self.assertEqual(a.availability[1], set(range(7)))
+    def test_availability_editor_invalid_input_repeats(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz")
-        self.input_queue.put("z")
-        self.input_queue.put("")
+        self.input_queue.put("abc")
+        self.input_queue.put("15")
         self.input_queue.put("1")
-        self.input_queue.put("")
         self.assertTrue(self.application.edit_availability(a))
         self.assertEqual(a.availability[0], {0})
         self.assertEqual(a.availability[1], set())
+        text = "\n".join(self.output_lines)
+        self.assertIn("Neplatné číslo", text)
+        self.assertIn("není v nabídce", text)
+    def test_add_doctor_availability_flow(self):
+        for value in ("Adam", "Novák", "777 111 222", "adam@test.cz", "", "a", "1,2,8"):
+            self.input_queue.put(value)
+        self.application.add_doctor()
+        doctor = self.application.project.doctors[0]
+        self.assertEqual(doctor.availability[0], {0, 1})
+        self.assertEqual(doctor.availability[1], {0})
+        text = "\n".join(self.output_lines)
+        self.assertIn("Nový lékař může pracovat všechny dny", text)
+        self.assertIn("Chceš upravit dny, které může pracovat? [a/N]:", text)
+        for value in ("Barbora", "Nováková", "777 333 444", "barbora@test.cz", "", ""):
+            self.input_queue.put(value)
+        self.application.add_doctor()
+        doctor2 = self.application.project.doctors[1]
+        self.assertEqual(doctor2.availability[0], set(range(7)))
+        self.assertEqual(doctor2.availability[1], set(range(7)))
     def test_edit_doctor_including_availability(self):
         p = self.application.project
         a = p.add_doctor("Adam", "Novák", "777 111 222", "adam@test.cz", "1")
-        for value in ("1", "", "", "", "", "", "", "3", "8", ""):
+        for value in ("1", "", "", "", "", "", "a", "1,2,4,5,6,7,9-14"):
             self.input_queue.put(value)
         self.application.edit_doctor()
         self.assertEqual(a.phone, "777 111 222")

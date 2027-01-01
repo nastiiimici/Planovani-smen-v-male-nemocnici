@@ -248,10 +248,13 @@ class Doctor:
                 return False
         return True
     def availability_text(self):
-        base_config = "denní: %s | noční: %s" % (
-            med_day_names(self.availability[DAY]),
-            med_day_names(self.availability[NIGHT]),
-        )
+        if self.availability[DAY] == set(range(7)) and self.availability[NIGHT] == set(range(7)):
+            base_config = "všechny dny (denní i noční)"
+        else:
+            base_config = "denní: %s | noční: %s" % (
+                med_day_names(self.availability[DAY]),
+                med_day_names(self.availability[NIGHT]),
+            )
         if self.days_off:
             days_off_text = []
             for v in self.days_off:
@@ -464,8 +467,7 @@ class Project:
                     raise ValueError("Neplatný den v týdnu (0 = pondělí až 6 = neděle).")
         if not day_shift and not night_shift:
             raise ValueError(
-                "Lékař nemůže pracovat ani na jedné směně. Povol mu alespoň jeden den "
-                "alespoň pro denní nebo noční směnu."
+                "Musíš vybrat alespoň jeden den alespoň pro denní nebo noční směnu."
             )
         doctor.availability[DAY] = day_shift
         doctor.availability[NIGHT] = night_shift

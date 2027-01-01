@@ -247,9 +247,10 @@ class MenuBase:
         doctor = self.project.add_doctor(first_name, last_name, phone, email, qualifications)
         print("Přidán lékař č. %d: %s" % (len(self.project.doctors), doctor.name))
         print("  Telefon: %s | E-mail: %s" % (doctor.phone_text, doctor.email_text))
-        print("  Kvalifikace: %s | Dostupnost: %s" % (doctor.quals_text, doctor.availability_text()))
+        print("  Kvalifikace: %s" % doctor.quals_text)
+        print("  Nový lékař může pracovat všechny dny – denní i noční směny.")
         self.save()
-        if self.ask("Nastavit dostupnost hned? (můžeš přepínat jednotlivé dny a směny) [A/n]:", True):
+        if self.ask("Chceš upravit dny, které může pracovat? [a/N]:", False):
             self.edit_availability(doctor)
     def edit_doctor(self):
         doctor = self.pick_doctor("Kterého lékaře upravit")
@@ -279,7 +280,7 @@ class MenuBase:
         print("Uloženo: %s | telefon: %s | e-mail: %s | kvalifikace: %s" % (
             doctor.name, doctor.phone_text, doctor.email_text, doctor.quals_text))
         self.save()
-        if self.ask("Upravit dostupnost lékaře (jednotlivé dny a směny)? [A/n]:", True):
+        if self.ask("Chceš upravit dny, které může pracovat? [a/N]:", False):
             self.edit_availability(doctor)
     def delete_doctor(self):
         doctor = self.pick_doctor("Kterého lékaře smazat")
@@ -294,7 +295,7 @@ class MenuBase:
     def menu_availability(self):
         while True:
             print("\n--- DOSTUPNOST ---")
-            print("  [U] Upravit dostupnost lékaře (přepínat jednotlivé dny a směny)")
+            print("  [U] Upravit dny, které může lékař pracovat")
             print("  [V] Přidat volno / dovolenou (konkrétní dny)")
             print("  [S] Smazat volno / dovolenou")
             print("  [P] Přehled dostupnosti všech lékařů")
@@ -314,64 +315,37 @@ class MenuBase:
                 return
             else:
                 print("Neznámá volba.")
-    def grid_text(self, day_shift, night_shift):
-        day_parts = []
-        night_parts = []
-        for i in range(7):
-            day_parts.append("%d %s=%s" % (i + 1, DAY_ABBREVIATIONS[i], "ANO" if i in day_shift else "NE"))
-            night_parts.append("%d %s=%s" % (i + 8, DAY_ABBREVIATIONS[i], "ANO" if i in night_shift else "NE"))
-        return "  Denní: " + ", ".join(day_parts) + "\n  Noční: " + ", ".join(night_parts)
     def edit_availability(self, doctor):
-        day_shift = set(doctor.availability[DAY])
-        night_shift = set(doctor.availability[NIGHT])
         print("\nDOSTUPNOST LÉKAŘE – %s" % doctor.name)
-        print("Čísla 1–7 = denní směna (1 = pondělí … 7 = neděle), 8–14 = noční směna (8 = pondělí … 14 = neděle).")
+        print("  Denní směna (1–7):  " + ", ".join(
+            "%d = %s" % (i + 1, DAY_ABBREVIATIONS[i]) for i in range(7)))
+        print("  Noční směna (8–14): " + ", ".join(
+            "%d = %s" % (i + 8, DAY_ABBREVIATIONS[i]) for i in range(7)))
+        print("Nyní může pracovat: %s" % doctor.availability_text())
         while True:
-            print("")
-            print(self.grid_text(day_shift, night_shift))
-            print("Zadej čísla pro přepnutí (např. '3' přepne středu denní, '4' čtvrtek denní, '8-14' celou noční).")
-            print("  [V] všechny dny na obou směnách ANO | [Z] všechny dny na obou směnách NE | [Q] zrušit | Enter = uložit")
-            text = self.read_line("Volba: ")
+            text = self.read_line(
+                "Zadej čísla dnů a směn, které lékař MŮŽE pracovat (např. 1,2,3,8,9; Enter = ponechat; Z = zrušit):")
             if not text:
-                if not day_shift and not night_shift:
-                    print("Lékař nemůže pracovat ani na jedné směně – musí mít alespoň jeden den "
-                       "na denní nebo noční směně. Zkus to znovu.")
-                    continue
-                self.project.set_availability(doctor.id, day_shift, night_shift)
-                print("Dostupnost uložena: %s" % doctor.availability_text())
-                self.save()
-                return True
-            key_value = _normalize_key(text)
-            if key_value in ("q", "zpet", "zrusit"):
+                print("Dostupnost ponechána: %s" % doctor.availability_text())
+                return False
+            if _normalize_key(text) in ("z", "zpet", "zrusit", "q"):
                 print("Zrušeno (dostupnost zůstala beze změny).")
                 return False
-            if key_value in ("v", "vse", "vsechny"):
-                day_shift = set(range(7))
-                night_shift = set(range(7))
-                continue
-            if key_value in ("z", "zadne", "zadny"):
-                day_shift = set()
-                night_shift = set()
-                print("Všechny dny vypnuty. Teď nějaký den zapni (např. '1' = pondělí denní), "
-                   "jinak nepůjde dostupnost uložit.")
-                continue
             try:
                 indexes = med_numbers(text, 14, default_all=False)
             except ValueError as error:
                 print(error)
                 continue
-            for index in indexes:
-                if index < 7:
-                    if index in day_shift:
-                        day_shift.remove(index)
-                    else:
-                        day_shift.add(index)
-                else:
-                    day = index - 7
-                    if day in night_shift:
-                        night_shift.remove(day)
-                    else:
-                        night_shift.add(day)
+            day_shift = {index for index in indexes if index < 7}
+            night_shift = {index - 7 for index in indexes if index >= 7}
+            try:
+                self.project.set_availability(doctor.id, day_shift, night_shift)
+            except ValueError as error:
+                print(error)
+                continue
+            print("Dostupnost uložena: %s" % doctor.availability_text())
+            self.save()
+            return True
     def add_day_off(self):
         doctor = self.pick_doctor("Komu přidat volno / dovolenou")
         if doctor is None:

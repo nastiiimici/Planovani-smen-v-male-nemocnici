@@ -15,8 +15,8 @@ Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
 
 Aplikace je konzolová, ovládá se **krátkými příkazy** (jedno písmeno / číslo) v přehledném menu. Po spuštění je **prázdná – neobsahuje žádná předvyplněná data ani ukázkové rozpisy**. Všechno si uživatel vytváří sám:
 
-1. **Lékaři (L)** – přidání lékaře: jméno, příjmení, **telefon** a **e-mail** (zvlášť, oba povinné – žádný Instagram) a nepovinně kvalifikace. Kvalifikace se neopisují ručně: aplikace nabídne **číslovaný katalog** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …) a zadáš jen čísla těch, které lékař má. Při úpravě lékaře (`L → U`) lze upravit i jeho dostupnost.
-2. **Dostupnost (D)** – přepínání **jednotlivých dnů a směn** lékaře (čísla 1–7 = denní pondělí–neděle, 8–14 = noční pondělí–neděle; `3` vypne/zapne středu denní, `4` čtvrtek denní…). Lze vypnout celou denní nebo celou noční směnu, ale **ne obě zároveň** – lékaře, který nemůže nikdy pracovat, aplikace vytvořit/nastavit nedovolí. Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
+1. **Lékaři (L)** – přidání lékaře: jméno, příjmení, **telefon** a **e-mail** (zvlášť, oba povinné – žádný Instagram) a nepovinně kvalifikace. Kvalifikace se neopisují ručně: aplikace nabídne **číslovaný katalog** (1 chirurgie, 2 intenzivní medicína, 3 anesteziologie, …) a zadáš jen čísla těch, které lékař má. **Nový lékař může pracovat všechny dny (denní i noční)** a hned po přidání se aplikace zeptá, jestli chceš dny upravit. Při úpravě lékaře (`L → U`) lze upravit i jeho dostupnost.
+2. **Dostupnost (D)** – výběr **dnů a směn, které lékař může pracovat**: čísla 1–7 = denní pondělí–neděle, 8–14 = noční pondělí–neděle. Zadáš jen čísla dnů, které může (např. `1,2,3,8,9` nebo `1-5,8-12`); `Enter` ponechá současnou dostupnost, `Z` zruší. Lze vybrat jen denní nebo jen noční směnu, ale ne prázdný výběr – lékař musí mít alespoň jeden den alespoň na jedné směně. Přidat lze i volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
 3. **Pravidla (P)** – nepovinná pravidla: obsazení směn (kolik lékařů denně/nocně, všední/víkend), max. služeb na den, zákaz denní služby po noční, počty služeb lékaře (min/max, týden/celkem, denní/noční), série dnů/nocí po sobě, dvojice (nesmějí spolu / spolu jen o víkendu), společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference a počet procesů. Výchozí je 1 lékař na denní i noční směnu, max. 1 služba na den a zákaz denní služby po noční.
 4. **Rozpisy (R)** – vytvoření rozpisu na **příští týden**, **další 2 týdny**, **příští měsíc** nebo vlastní období; vybere se, kteří lékaři mají být v rozpisu, a spustí se hledání. Rozpis lze zobrazit, **ručně upravit** (přidat / odebrat / vyměnit lékaře na směně – aplikace okamžitě upozorní na porušená pravidla a chybějící lékaře), exportovat a smazat.
 5. **Export (R → E)** – vytvoří HTML přehled s tlačítkem **„Vytisknout / uložit jako PDF“** (v prohlížeči pak stačí zvolit Uložit jako PDF), CSV tabulku a kalendáře **`.ics`** pro každého lékaře. HTML se po exportu automaticky otevře v prohlížeči.
@@ -69,10 +69,10 @@ V podmenu všude funguje `Z` = zpět a `Enter` často znamená výchozí hodnotu
 Příklad první práce s aplikací:
 
 ```text
-L → P   Adam / Novák / +420 777 123 456 / adam@email.cz / 1 (katalog: chirurgie) → n (dostupnost později)
+L → P   Adam / Novák / +420 777 123 456 / adam@email.cz / 1 (katalog: chirurgie) → n (nechat všechny dny)
 L → P   Barbora / Svobodová / 777 654 321 / barbora@email.cz / Enter (žádná kvalifikace) → n
 L → U   1 → Enter (jméno) → Enter (příjmení) → Enter (telefon) → Enter (e-mail) → Enter (kvalifikace)
-        → Enter (Ano, upravit dostupnost) → 3 (vypne středu denní) → 8-14 (vypne celou noční) → Enter (uložit)
+        → a (ano, upravit dny, které může pracovat) → 1,2,4,5,6,7 (denní po,út,čt,pá,so,ne; noční nic)
 L → Z
 R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit generování)
 R → V   1 (zobrazit)
@@ -158,7 +158,7 @@ nebo ručně:
 python -m unittest discover -s test -t . -v
 ```
 
-Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **76 testů**.
+Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou sestavené v `test/helpers.py` pomocí modelu `Project`, takže v `data/` nezůstávají žádná předvyplněná data. Aktuálně je v sadě **77 testů**.
 
 ## Použité konstrukce z výuky
 

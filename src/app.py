@@ -97,8 +97,9 @@ class App(MenuBase, RuleMenu, ScheduleMenu):
 NÁPOVĚDA – jak na to
   1. L → P  Přidej lékaře: jméno, příjmení, telefon, e-mail (zvlášť, oba povinné),
             kvalifikace se vybírají jen čísly z katalogu (nepovinné).
-  2. D → U  Přepínej jednotlivé dny a směny lékaře (čísla 1–7 denní, 8–14 noční;
-            Enter uloží). Lze vypnout celou denní nebo celou noční směnu, ale ne obě.
+  2. D → U  Vyber dny a směny, které může lékař pracovat (čísla 1–7 = denní,
+            8–14 = noční; Enter = ponechat, Z = zrušit). Nový lékař může vždy
+            všechny dny – upravit to jde hned po přidání nebo tady.
      D → V  Přidej volno / dovolenou na konkrétní dny (třeba 8. 1. – 14. 1.).
   3. P → O  Nastav obsazení směn (kolik lékařů denně/nocně, všední/víkend).
      Ostatní pravidla (P) jsou nepovinná – výchozí je max. 1 služba na den
