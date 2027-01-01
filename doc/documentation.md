@@ -1,6 +1,6 @@
 # Plánování služeb lékařů v malé nemocnici
 
-**Dokumentace školního programátorského projektu – verze 2.2 (interaktivní aplikace)**
+**Dokumentace školního programátorského projektu – verze 2.3 (interaktivní aplikace)**
 
 | Položka | Údaj |
 |---|---|
@@ -11,13 +11,13 @@
 | Škola | Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30 |
 | Typ práce | školní programátorský projekt |
 | Datum vypracování | 29. 12. 2026 – 1. 1. 2027 |
-| Verze | 2.2 |
+| Verze | 2.3 |
 | Programovací jazyk | Python 3.8 nebo novější, pouze standardní knihovna |
 | Dokument | `doc/documentation.md` |
 
-Prohlašuji, že tento projekt jsem vypracovala sama, vlastními silami a s porozuměním každému řádku odevzdaného kódu. Veškerý kód je můj vlastní; nepoužívám žádné knihovny třetích stran ani převzaté části kódu. Při výuce a tvorbě mi byly oporou školní materiály k vláknům a procesům v Pythonu (`komunikace_python`) a oficiální dokumentace standardní knihovny Pythonu; všechny zdroje jsou uvedeny v kapitole 13.
+Na tvorbě projektu se podílela autorka Anastasiia Liashenko s využitím AI asistenta OpenCode (model DeepSeek) jako nástroje pro návrh, refaktoring a vysvětlení kódu. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a přiznání AI asistence jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit (pravidlo kurzu).
 
-> **Poznámka k verzi 2.2:** Aplikace je plně interaktivní. Po spuštění je **prázdná** – neobsahuje žádné předvyplněné lékaře, rozpisy ani ukázková data. Uživatel si sám vytváří lékaře (jméno, příjmení, **telefon a e-mail zvlášť**, kvalifikace z číselného katalogu), jejich dostupnost (přepínání jednotlivých dnů a směn), pravidla a rozpisy. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou použity **pouze v testech** ve složce `test/data/`, nikoli v aplikaci.
+> **Poznámka k verzi 2.3:** Aplikace je plně interaktivní. Po spuštění je **prázdná** – neobsahuje žádné předvyplněné lékaře, rozpisy ani ukázková data. Uživatel si sám vytváří lékaře (jméno, příjmení, **telefon a e-mail zvlášť**, kvalifikace z číselného katalogu), jejich dostupnost (přepínání jednotlivých dnů a směn), pravidla a rozpisy. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou použity **pouze v testech** ve složce `test/data/`, nikoli v aplikaci.
 
 ---
 
@@ -47,7 +47,7 @@ Prohlašuji, že tento projekt jsem vypracovala sama, vlastními silami a s poro
 - **Datum vypracování:** 29. 12. 2026 – 1. 1. 2027
 - **Název školy:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Informace o charakteru práce:** školní programátorský projekt; aplikace je odevzdávána jako samostatný program spustitelný bez vývojového prostředí.
-- **Verze aplikace:** 2.2 (interaktivní aplikace s prázdným startem)
+- **Verze aplikace:** 2.3 (interaktivní aplikace s prázdným startem)
 - **Licence:** vlastní kód autorky určený pro školní účely (kapitola 6).
 
 ---
@@ -84,15 +84,15 @@ Aplikace musí:
 | FR5 | Pravidla projektu | Menu `P`: obsazení směn (všední/víkend, denní/noční), max. služeb na den, zákaz denní po noční, počty služeb (min/max, týden/celkem, typ), série dnů/nocí, dvojice, společníci, požadavky na kvalifikaci (výběr číslem z katalogu), preference, počet procesů. |
 | FR6 | Volba období rozpisu | Menu `R → N`: příští týden (7 dní), další 2 týdny (14 dní), příští měsíc (celý kalendářní měsíc), vlastní období (začátek + 1–366 dní). |
 | FR7 | Volba lékařů v rozpisu | Po výběru období se zobrazí seznam lékařů; Enter = všichni, jinak čísla / rozsahy (např. `1,3-5`). |
-| FR8 | Paralelní generování | `N` pracovních procesů `multiprocessing.Process`; počet je v projektu (výchozí min(8, počet jader)) a lze ho změnit v `P → P`. |
+| FR8 | Paralelní generování | `N` pracovních procesů `multiprocessing.Process`; výchozí počet jsou 2 procesy a lze ho změnit v `P → P`. |
 | FR9 | Automatické hledání bez volby technologie | Po potvrzení `R → N` aplikace sama hledá první platný rozpis (LIMIT 1); uživatel se neptá na režim ani technologii. Režimy LIMIT N / BEZ OMEZENÍ / TIMEOUT zůstávají jen jako vnitřní možnost enginu a testů. |
 | FR10 | Ovládání během generování | Krátké příkazy: `s` stav, `p` pauza, `o` pokračuj, `r` restart, `x` přerušit a vrátit se do menu, `k` ukončit celou aplikaci. |
-| FR11 | Diagnostika chybějících směn | Když není nalezen úplný rozpis, `diagnose_coverage` vypíše konkrétní den, směnu, počet chybějících lékařů, dostupné lékaře a důvod (nedostupnost, kvalifikace, max. 1 služba/den…). |
+| FR11 | Diagnostika chybějících směn | Když není nalezen úplný rozpis, `med_diagnose_coverage` vypíše konkrétní den, směnu, počet chybějících lékařů, dostupné lékaře a důvod (nedostupnost, kvalifikace, max. 1 služba/den…). |
 | FR12 | Ruční úprava rozpisu | Menu `R → U`: přidat / odebrat / vyměnit lékaře na zvoleném dni a směně; po úpravě se okamžitě zobrazí upozornění a uživatel může změnu potvrdit nebo zrušit. |
 | FR13 | Zobrazení výsledku | `R → V`: tabulka po dnech (datum, den v týdnu, denní a noční služba), stav, skóre preferencí, upozornění. Chybějící lékaři jsou označeni `CHYBÍ`. |
 | FR14 | Export a PDF | `R → E`: HTML přehled s tlačítkem „Vytisknout / uložit jako PDF“ (tiskový dialog prohlížeče), CSV, kalendáře `.ics` pro každého lékaře. |
 | FR15 | Ukládání více projektů | Automatické ukládání do `data/project.json`, menu `S`: přejmenovat, uložit jako, načíst jiný, vytvořit nový prázdný projekt. |
-| FR16 | Logování průběhu | Hlavní log + log každého pracovního procesu v `logs/run-…/`; klíčové události se ihned ukládají na disk (`fsync`), při startu se detekují běhy bez řádku `KONEC`. |
+| FR16 | Logování průběhu | Hlavní log + log každého pracovního procesu v `logs/run-…/`; každý zápis se rovnou ukládá metodou `flush()` a při startu se detekují běhy bez řádku `KONEC`. |
 | FR17 | Něco navíc | Export `.ics` kalendářů, tlačítko tisk/PDF v HTML a diagnostika konkrétních chybějících směn. |
 | FR18 | Ošetření chybových stavů | Kontrola vstupů (telefon, e-mail, čísla z katalogu, dny v týdnu, alespoň jedna směna s nějakou dostupností), srozumitelné české chyby, varování při neúplné úpravě, ošetření chyb souborů, pracovních procesů a časového limitu (kapitola 9). |
 | FR19 | Dvě instance | Každý běh má vlastní ID (čas + PID), vlastní logy a exporty; instance si nepřekážejí (kapitola 8.7). |
@@ -108,8 +108,8 @@ Aplikace musí:
 | NFR4 | Rychlost a efektivita | Předpočítané kandidátské sestavy, ořezávání větví, dávkové odesílání řešení, skutečný paralelní běh. |
 | NFR5 | Žádná duplicitní práce | Disjunktní rozdělení hledacího stromu, kombinace místo permutací, každý úkol odebírá právě jeden proces. |
 | NFR6 | Bez uváznutí | Hlavní proces průběžně odebírá výsledky z fronty; `join()` až po vybrání fronty a smrti procesů; po timeoutu `terminate()`/`kill()`. |
-| NFR7 | Spolehlivost a perzistence | Projekt se ukládá atomicky (`zápis do .tmp` + `os.replace`), logy se průběžně ukládají na disk. |
-| NFR8 | Přenositelnost | Windows i macOS/Linux; na Windows je v `main.py` a `src/app.py` ochrana `if __name__ == "__main__":` kvůli `spawn`. |
+| NFR7 | Spolehlivost a perzistence | Projekt se ukládá do JSON souboru, logy se průběžně ukládají na disk. |
+| NFR8 | Přenositelnost | Windows i macOS/Linux; na Windows je v `main.py` ochrana `if __name__ == "__main__":` kvůli `spawn` (spouští se vždy přes `main.py`). |
 | NFR9 | Autorství | Hlavičky zdrojových souborů, README, dokumentace, Git historie. |
 
 ## 2.4 Aktéři a případ užití
@@ -159,11 +159,11 @@ Aplikace **neobsahuje** žádná data z ukázek. Ukázky jsou použity jen jako 
 
 | Situace ze zadání | Ověření v testech | Výsledek |
 |---|---|---|
-| VO1 – Jednoduché plánování | `test_hledac`, `test_paralelne` (fixture `VO1.txt`) | 4 rozpisy |
-| VT2 – Individuální dostupnost | `test_paralelne` (fixture `VT2.txt`, 4 procesy) | 4 066 278 řešení (ukládá se 100) |
-| VU3 – Kvalifikace a vztahy | `test_hledac`, `test_paralelne` (fixture `VU3.txt`) | LIMIT 10 → 10 platných různých rozpisů |
-| O4V – Změny v průběhu období | `test_hledac`, `test_paralelne` (fixture `O4V.txt`) | LIMIT 1 → 1 platný 28denní rozpis |
-| R5X – Nedostatek personálu | `test_hledac`, `test_paralelne` (fixture `R5X.txt`) | 0 řešení s vysvětlením pro pátek |
+| VO1 – Jednoduché plánování | `test_solver`, `test_parallel` (fixture `VO1.txt`) | 4 rozpisy |
+| VT2 – Individuální dostupnost | `test_parallel` (fixture `VT2.txt`, 4 procesy) | 4 066 278 řešení (ukládá se 100) |
+| VU3 – Kvalifikace a vztahy | `test_solver`, `test_parallel` (fixture `VU3.txt`) | LIMIT 10 → 10 platných různých rozpisů |
+| O4V – Změny v průběhu období | `test_solver`, `test_parallel` (fixture `O4V.txt`) | LIMIT 1 → 1 platný 28denní rozpis |
+| R5X – Nedostatek personálu | `test_solver`, `test_parallel` (fixture `R5X.txt`) | 0 řešení s vysvětlením pro pátek |
 | Demonstrace paralelního běhu | `SAMPLE.txt` (fixture pro testy) | TIMEOUT 20 s → miliony nalezených řešení, uloženo 200 |
 
 ## 2.6 Přehled pravidel dostupných v menu `P`
@@ -178,7 +178,7 @@ Aplikace **neobsahuje** žádná data z ukázek. Ukázky jsou použity jen jako 
 | Dvojice a společníci | `P → D` | žádné | Barbora a Cyril nesmějí spolu; Eva a Filip spolu jen o víkendu; David jen s Adamem nebo Gabrielou |
 | Požadavek na kvalifikaci | `P → K` | žádné | na každé denní/noční směně alespoň 1 chirurg |
 | Preference lékaře | `P → F` | žádné | Ivan preferuje noční, Jana denní (skóre, neomezuje přípustnost) |
-| Počet procesů | `P → P` | min(8, počet jader) | 1–128 pracovních procesů |
+| Počet procesů | `P → P` | 2 | 1–128 pracovních procesů |
 
 ---
 
@@ -196,7 +196,7 @@ flowchart TB
         PROJ["Project<br/>src/project.py<br/>Doctor, Rule, Schedule"]
         KONT["Kontrola a diagnostika<br/>src/validation.py"]
         CTRL["Řídicí centrum<br/>src/controller.py (Controller, Run)"]
-        SPLIT["Dělení hledacího stromu<br/>solver.prepare_tasks"]
+        SPLIT["Dělení hledacího stromu<br/>solver.med_prepare_tasks"]
         EXP["Exporty<br/>src/schedule_export.py"]
         LOGM["Hlavní log<br/>logs/run-…/main.log"]
     end
@@ -210,7 +210,7 @@ flowchart TB
     JSON[("data/project.json<br/>(uživatelská data)")]
     TQ[["Fronta úkolů<br/>multiprocessing.Queue"]]
     RQ[["Fronta výsledků<br/>multiprocessing.Queue"]]
-    EV["Event pauza / konec<br/>RawValue misto"]
+    EV["Event pauza / konec<br/>Value slot"]
     WLOG["Logy pracovníků<br/>worker-N.log"]
     FILES["outputs/schedule-ID/<br/>overview.html, schedule.csv, calendar/*.ics"]
 
@@ -218,8 +218,8 @@ flowchart TB
     UI --> PROJ
     UI --> KONT
     UI --> CTRL
-    PROJ -->|"sestav_konfiguraci()"| CTRL
-    JSON <-->|"nacti / uloz"| PROJ
+    PROJ -->|"build_configuration()"| CTRL
+    JSON <-->|"load_action / save_action"| PROJ
     CTRL --> SPLIT
     SPLIT -->|"úkoly (prefixy)"| TQ
     TQ --> W1
@@ -235,7 +235,7 @@ flowchart TB
     EV <--> WN
     CTRL --> LOGM
     W1 --> WLOG
-    UI -->|"vysledek -> pridej_rozpis()"| PROJ
+    UI -->|"vysledek -> add_schedule()"| PROJ
     UI --> EXP
     EXP --> FILES
     JSON -->|"projekt pro export"| EXP
@@ -248,16 +248,16 @@ flowchart TB
 | Soubor | Zodpovědnost | Klíčové třídy / funkce |
 |---|---|---|
 | `main.py` | Vstupní bod, ochrana `if __name__ == "__main__":`. | – |
-| `src/app.py` | Interaktivní menu, krátké příkazy, načítání vstupu, ovládání generování, ukládání/načítání projektů. | `Application`, `ExitApplication`, `run_application` |
-| `src/project.py` | Uživatelský model: lékaři (telefon, e-mail, kvalifikace z katalogu), dostupnost, volna, pravidla, rozpisy, JSON, převod na `Konfiguraci`. | `Doctor`, `Schedule`, `Project`, `QUALIFICATION_CATALOG`, `parse_qualifications`, `validate_phone`, `validate_email`, `set_availability`, … |
-| `src/validation.py` | Detailní kontrola (i neúplného) rozpisu a diagnostika chybějících směn. | `validate_teams`, `diagnose_coverage` |
-| `src/schedule_export.py` | Textová tabulka, HTML s tiskem/PDF, CSV, kalendáře `.ics`. | `format_table`, `export_schedule`, `open_in_browser` |
-| `src/configuration.py` | Datový model `Configuration`, `Rule`; parser textových fixtures pro testy. | `Configuration`, `Rule`, `load_configuration`, `doctors_text` |
-| `src/solver.py` | Kandidáti, přírůstkové přidávání/odebírání, backtracking, úplný validátor, dělení úkolů, skóre. | `SearchState`, `prepare_candidates`, `add_team`, `search_prefix`, `prepare_tasks`, `validate_schedule` |
-| `src/worker.py` | Kód pracovního procesu: odebírá úkoly, hledá, posílá dávky a stav. | `worker_main` |
+| `src/app.py` | Interaktivní menu, krátké příkazy, načítání vstupu, ovládání generování, ukládání/načítání projektů. | `Application`, `ExitApplication`, `med_run_application` |
+| `src/project.py` | Uživatelský model: lékaři (telefon, e-mail, kvalifikace z katalogu), dostupnost, volna, pravidla, rozpisy, JSON, převod na `Konfiguraci`. | `Doctor`, `Schedule`, `Project`, `QUALIFICATION_CATALOG`, `med_parse_qualifications`, `med_validate_phone`, `med_validate_email`, `set_availability`, … |
+| `src/validation.py` | Detailní kontrola (i neúplného) rozpisu a diagnostika chybějících směn. | `med_validate_teams`, `med_diagnose_coverage` |
+| `src/schedule_export.py` | Textová tabulka, HTML s tiskem/PDF, CSV, kalendáře `.ics`. | `med_format_table`, `med_export_schedule` |
+| `src/configuration.py` | Datový model `Configuration`, `Rule`; parser textových fixtures pro testy. | `Configuration`, `Rule`, `med_load_configuration`, `med_doctors_text` |
+| `src/solver.py` | Kandidáti, přírůstkové přidávání/odebírání, backtracking, úplný validátor, dělení úkolů, skóre. | `SearchState`, `med_prepare_candidates`, `med_add_team`, `med_search_prefix`, `med_prepare_tasks`, `med_validate_schedule` |
+| `src/worker.py` | Kód pracovního procesu: odebírá úkoly, hledá, posílá dávky a stav. | `med_worker_main` |
 | `src/controller.py` | Řízení běhu: fronty, procesy, časovač, limity, logy, výsledky. | `Controller`, `Run`, `RunSettings` |
-| `src/log_manager.py` | Zápis událostí, hledání nedokončených běhů. | `LogManager`, `find_incomplete_runs` |
-| `src/output.py` | Pomocné výstupy (tabulka, HTML/CSV starší cesty) a generování `.ics`. | `save_calendar`, … |
+| `src/log_manager.py` | Zápis událostí, hledání nedokončených běhů. | `LogManager`, `med_find_incomplete_runs` |
+| `src/output.py` | Pomocné výstupy (tabulka, HTML/CSV starší cesty) a generování `.ics`. | `med_save_calendar`, … |
 | `test/` | Automatické testy (vestavěný `unittest`), fixtures v `test/data/`. | viz kapitola 10 |
 | `data/` | Prázdné – pouze `.gitkeep`; uživatelské `*.json` se ignorují v Gitu. | – |
 | `bin/` | Spouštěcí skripty bez IDE. | `run.bat`, `run.sh`, `test.bat`, `test.sh` |
@@ -301,7 +301,7 @@ classDiagram
         +set_availability(id, day_availability, night_availability)
         +build_configuration(start, number_of_days, ids, processes)
         +add_schedule_from_result(...)
-        +validate_schedule(schedule)
+        +med_validate_schedule(schedule)
         +save_action(path)
         +load_action(path)$
     }
@@ -353,7 +353,7 @@ classDiagram
         +result_values: Queue
         +pause_event: Event
         +end_event: Event
-        +slot: RawValue
+        +slot: Value
         +stored: list
         +found_total: int
         +worker_states: dict
@@ -387,7 +387,7 @@ classDiagram
     Configuration "1" *-- "0..N" Rule
     Controller "1" --> "0..1" Run
     Controller ..> SearchState : prostřednictvím solveru
-    Schedule ..> Configuration : validace přes validation.validate_teams
+    Schedule ..> Configuration : validace přes validation.med_validate_teams
 ```
 
 **Vysvětlení modelu:**
@@ -403,7 +403,7 @@ classDiagram
   - pravidla odkazující na nevybrané lékaře se pro daný výpočet vynechají.
 - `SearchState` je pomocná struktura jednoho rekurzivního hledání (rozpracovaný rozpis a průběžné počty), díky které se pravidla kontrolují přírůstkově.
 - `Controller` a `Run` obsluhují výpočetní běh (fronty, procesy, časovač, výsledky); nevědí nic o lékařích, telefonech ani e-mailech – dostanou hotovou `Konfiguraci`.
-- `validation.validate_teams` a `validation.diagnose_coverage` jsou oddělené funkce nad `Konfigurací` (validace a diagnostika); `schedule_export` pracuje přímo s `Projektem` a `Rozpisem`.
+- `validation.med_validate_teams` a `validation.med_diagnose_coverage` jsou oddělené funkce nad `Konfigurací` (validace a diagnostika); `schedule_export` pracuje přímo s `Projektem` a `Rozpisem`.
 
 ## 3.4 Návrhové vzory a principy
 
@@ -411,12 +411,12 @@ classDiagram
 |---|---|---|
 | **Model–View–Controller** (oddělení dat, logiky a rozhraní) | `projekt.py` (data), `solver.py` + `controller.py` + `validation.py` (logika), `app.py` + `schedule_export.py` (zobrazení) | Jednotlivé části se dají vysvětlit, testovat a měnit samostatně. |
 | **Adaptér / převodník** | `Project.build_configuration()` převádí uživatelský projekt na `Konfiguraci` hledače | Hledač zůstává obecný a nezávislý na uživatelském modelu; lze ho použít i pro textové fixtures. |
-| **Master–Worker** | `Controller` spouští N procesů `worker_main` | Skutečný paralelní výpočet bez sdílené paměti; hlavní proces zůstává ovladatelný. |
+| **Master–Worker** | `Controller` spouští N procesů `med_worker_main` | Skutečný paralelní výpočet bez sdílené paměti; hlavní proces zůstává ovladatelný. |
 | **Producer–Consumer** | Fronta úkolů `tasks` (ředitel → pracovníci), fronta výsledků `result_values` (pracovníci → ředitel) | Přirozené oddělení rozdělení práce, výpočtu a sběru výsledků. |
 | **Snímek nastavení (snapshot)** | `RunSettings.copy_items()` do `Run.settings` | Změna připraveného nastavení neovlivní právě běžící výpočet. |
 | **Hodnotové objekty** | hotový rozpis = n-tice sestav; sestava = n-tice indexů lékařů | Bezpečné předávání mezi procesy, snadné porovnání. |
-| **Repository / serializace** | `Project.save_action`, `Project.load_action`, `list_projects` | Jedno místo pro ukládání a načítání JSON; atomický zápis. |
-| **Monitor / sdílený stav** | `Run` vlastní jen hlavní proces; pracovníci mají fronty, `Event`, `RawValue` | Žádné složité zámky nad výsledky. |
+| **Repository / serializace** | `Project.save_action`, `Project.load_action`, `med_list_projects` | Jedno místo pro ukládání a načítání JSON. |
+| **Monitor / sdílený stav** | `Run` vlastní jen hlavní proces; pracovníci mají fronty, `Event`, `Value` | Žádné složité zámky nad výsledky. |
 | **Rozvětvení podle typu pravidla** | `Rule.type_value` + obsluha v `solver.py` a `validation.py` | Jednoduché rozšíření o nový typ pravidla. |
 
 ## 3.5 Paralelní zpracování a synchronizace
@@ -427,9 +427,9 @@ Python používá GIL, takže vlákna jednoho interpretu nevykonávají Python b
 
 ### 3.5.2 Rozdělení práce na nezávislé úkoly
 
-Hledání tvoří strom (v každém uzlu se vybere sestava pro další směnu). `solver.prepare_tasks(configuration, target_tasks)` ho rozdělí na **disjunktní prefixy**:
+Hledání tvoří strom (v každém uzlu se vybere sestava pro další směnu). `solver.med_prepare_tasks(configuration, target_tasks)` ho rozdělí na **disjunktní prefixy**:
 
-1. Začne frontou `message_queue = deque([()])` (prázdný prefix).
+1. Začne seznamem `message_queue = [()]` (prázdný prefix).
 2. Dokud je fronta menší než `target_tasks` a nepřekročil se počet expanzí `max_expansions`, vezme první prefix, sestaví jeho stav a zkusí všechny kandidátské sestavy další směny.
 3. Když rozšíření vytvoří **hotový rozpis** (prefix měl všech 2×D směn), ověří se a uloží do `completed`; do fronty se nevrací.
 4. Jinak se nové prefixy přidají do fronty. Původní prefix zmizel a byl nahrazen potomky – množina prefixů je stále **disjunktní pokrytí** neprohledané části stromu.
@@ -437,15 +437,15 @@ Hledání tvoří strom (v každém uzlu se vybere sestava pro další směnu). 
 
 V `Controller.start_run` se používá `cil_ukolu = max(8, procesy * 4)` a výchozí `max_expansi = max(2, cil_ukolu // 2)`. Díky tomu vznikne pro větší úlohy více menších úkolů a pracovníci se lépe vytíží; malé části se mohou dokončit už při dělení.
 
-**Proč žádná práce dvakrát:** prefixy jsou disjunktní; hotové rozpisy z dělení se z fronty odstranily; sestava je kombinace (`itertools.combinations`) setříděná podle indexů, takže nevzniká v různém pořadí; každý úkol z `multiprocessing.Queue` dostane právě jeden pracovník.
+**Proč žádná práce dvakrát:** prefixy jsou disjunktní; hotové rozpisy z dělení se z fronty odstranily; sestava je kombinace vytvořená vlastní funkcí `med_make_combinations` a setříděná podle indexů, takže nevzniká v různém pořadí; každý úkol z `multiprocessing.Queue` dostane právě jeden pracovník.
 
 ### 3.5.3 Hledání a průběžná kontrola pravidel
 
-1. **Kandidátské sestavy** (`prepare_candidates`): pro každou směnu se předpočítají kombinace lékařů požadovaného počtu splňující statická pravidla: dostupnost (`zakaz`, `zakaz_smena`, `jen_smena`), kvalifikační požadavky, dvojice (`nesmi_spolu`, `spolu_jen`) a společníci (`spolecnik`).
-2. **Backtracking** (`search_prefix`): rekurzivní `search_action(index)` zkouší kandidáty směny `index`; `add_team` přírůstkově zkontroluje `max_denne`, `ban_day_after_night`, `pocet` (max hned, min s výpočtem zbývajících směn v rozsahu – tabulky `remaining_total`/`remaining_week`) a `serie`. Při selhání vrátí `False` a změny vrátí; po rekurzi se sestava odebere (`remove_team`).
+1. **Kandidátské sestavy** (`med_prepare_candidates`): pro každou směnu se předpočítají kombinace lékařů požadovaného počtu splňující statická pravidla: dostupnost (`zakaz`, `zakaz_smena`, `jen_smena`), kvalifikační požadavky, dvojice (`nesmi_spolu`, `spolu_jen`) a společníci (`spolecnik`).
+2. **Backtracking** (`med_search_prefix`): rekurzivní `search_action(index)` zkouší kandidáty směny `index`; `med_add_team` přírůstkově zkontroluje `max_denne`, `ban_day_after_night`, `pocet` (max hned, min s výpočtem zbývajících směn v rozsahu – tabulky `remaining_total`/`remaining_week`) a `serie`. Při selhání vrátí `False` a změny vrátí; po rekurzi se sestava odebere (`med_remove_team`).
 3. **List stromu:** všechny směny jsou obsazené. Protože kandidáti prošli statickými pravidly a každé přidání dynamickými, je rozpis platný. Volitelný `check_ends=True` navíc pustí nezávislý validátor; produkční hledání ho kvůli rychlosti vynechává.
-4. **Úplný validátor** `validate_schedule` je nezávislá kontrola celého rozpisu; používají ho testy a `check_ends=True`.
-5. **Detailní kontrola pro uživatele** (`validation.validate_teams`) pracuje i s neúplnými sestavami po ruční úpravě a vrací konkrétní české zprávy (chybějící lékař, kvalifikace, dvojice, max. služeb, po noční, počty, série…).
+4. **Úplný validátor** `med_validate_schedule` je nezávislá kontrola celého rozpisu; používají ho testy a `check_ends=True`.
+5. **Detailní kontrola pro uživatele** (`validation.med_validate_teams`) pracuje i s neúplnými sestavami po ruční úpravě a vrací konkrétní české zprávy (chybějící lékař, kvalifikace, dvojice, max. služeb, po noční, počty, série…).
 
 ### 3.5.4 Komunikace mezi procesy
 
@@ -455,7 +455,7 @@ V `Controller.start_run` se používá `cil_ukolu = max(8, procesy * 4)` a vých
 | `multiprocessing.Queue` `result_values` | pracovníci → ředitel | Zprávy `batch`, `state`, `uloha_hotova`, `error` (kapitola 5.2). |
 | `multiprocessing.Event` `pause_event` | ředitel → pracovníci | Nastaveno = pozastavit. |
 | `multiprocessing.Event` `end` | ředitel → pracovníci | Nastaveno = ukončit práci (limit, timeout, chyba, restart, přerušení). |
-| `multiprocessing.RawValue("i", …)` `slot` | ředitel ↔ pracovníci | Počet míst pro ukládání řešení: `-1` = vše, `0` = jen počítat, kladné = zbývající kapacita. Bez zámku (jedno celé číslo, přesnost na úrovni dávek). |
+| `multiprocessing.Value("i", …)` `slot` | ředitel ↔ pracovníci | Počet míst pro ukládání řešení: `-1` = vše, `0` = jen počítat, kladné = zbývající kapacita. Sdílené celé číslo (třída `Value` z učiva 12.12). |
 | `Process.join/terminate/kill` | ředitel → pracovníci | Řádné čekání; tvrdé ukončení při timeoutu/chybě. |
 
 **Dávkování řešení:** při velkém počtu řešení by posílání každého zvlášť bylo pomalé. Pracovník řešení shromažďuje do dávky `(schedule, score)` a odešle ji, když má 200 položek nebo uplyne 0,15 s. Ke každé dávce přikládá **kumulativní počet** `total_in_task` řešení v dané úloze; ředitel si pro úlohu pamatuje poslední hodnotu (`Run.number_of_tasks`) a přičte jen rozdíl. Tím se nic nezapočítá dvakrát a započítají se i řešení, která se už neposílají kvůli naplněnému `max_ulozit` (pracovník pak posílá prázdné dávky s novým kumulativním počtem).
@@ -469,7 +469,7 @@ V `Controller.start_run` se používá `cil_ukolu = max(8, procesy * 4)` a vých
 - **Limit N:** ředitel přijímá řešení z dávek; po dosažení N nastaví `limit_reached`, `Event end`, zruší `pause_event`, nastaví `slot = 0` a poznamená čas zastavování. Pracovníci se do 256 kroků zastaví; další dávky ředitel ignoruje. Výsledkem je přesně N různých platných řešení.
 - **Timeout X:** ředitel si uloží `end_limit = start + X` a v `check_run()` porovnává `time.monotonic()`; po vypršení nastaví `timer_expired`, `Event end`, zruší `pause_event` a čeká na doběhnutí pracovníků. Pauza se do času počítá. Ještě se přijmou dávky odeslané před zastavením.
 - **Přerušení / restart / konec v interaktivní aplikaci:** během generování obsluhuje `Application.wait_for_generation` příkazy `s` (stav), `p` (pauza), `o` (pokračuj), `r` (restart), `x` (přerušit výpočet a vrátit se do menu) a `k` (ukončit celou aplikaci). `x` i `k` volají `stop_active`/`shutdown`: nastaví `end`, zruší `pause_event`, průběžně odebírají frontu, čekají až 1,5 s na řádné skončení, pak `terminate()` a případně `kill()`, uzavřou fronty a zapíší `KONEC`.
-- **Chyba pracovníka:** pracovník výjimku zachytí, zapíše traceback do svého logu a pošle zprávu `error`. Ředitel nastaví `end` pro ostatní, poznamená chybu a běh uzavře s důvodem `CHYBA`. Pád procesu bez zprávy se pozná podle nenulového `exitcode`.
+- **Chyba pracovníka:** pracovník výjimku zachytí, zapíše její text (`str(error)`) do svého logu a pošle zprávu `chyba`. Ředitel nastaví `end` pro ostatní, poznamená chybu a běh uzavře s důvodem `CHYBA`. Pád procesu bez zprávy se pozná podle nenulového `exitcode`.
 
 ### 3.5.6 Životní cyklus běhu
 
@@ -478,7 +478,7 @@ stateDiagram-v2
     [*] --> PRIPRAVENO
     PRIPRAVENO --> BEZI : zahaj_beh (zahájení generování)
     BEZI --> PAUZA : pauza
-    PAUZA --> BEZI : pokracuj
+    PAUZA --> BEZI : resume
     BEZI --> HOTOVO : vše prohledáno / LIMIT / TIMEOUT / CHYBA
     PAUZA --> HOTOVO : TIMEOUT / CHYBA
     BEZI --> PRIPRAVENO : x (přerušit) / restart (zastavení starého)
@@ -503,7 +503,7 @@ Stav pracovního procesu v tabulce `state`:
 
 ### 3.5.7 Diagnostika chybějících směn
 
-`validation.diagnose_coverage(configuration)` se volá, když hledání nenajde žádný úplný rozpis (nebo ho už při dělení nejde sestavit). Pro každý den a směnu:
+`validation.med_diagnose_coverage(configuration)` se volá, když hledání nenajde žádný úplný rozpis (nebo ho už při dělení nejde sestavit). Pro každý den a směnu:
 
 - Pokud neexistuje žádná kandidátská sestava:
   - při nedostatku staticky dostupných lékařů vypíše, kolik lékařů chybí a kdo je k dispozici (např. „Den 5 (09.01.2026, pátek) – denní: chybí 2 lékaři (požadováno 2, dostupných 0: nikdo)“),
@@ -515,13 +515,13 @@ Stav pracovního procesu v tabulce `state`:
 
 - **Hlavní log** `logs/run-<ID>/main.log`: `START`, `ROZDELENI`, `SPUSTENI`, `ULOHA_HOTOVA`, `LIMIT_DOSAZEN`, `TIMEOUT`, `PAUZA`, `POKRACUJ`, `CHYBA`, `KONEC`.
 - **Log pracovníka** `worker-N.log`: `START`, `ULOHA_START`, vybraná `RESENI` (prvních 50 a pak každé tisící), `ULOZENI_PLNE`, `ULOHA_KONEC`/`ULOHA_PRERUSENA`, `CHYBA`, `KONEC`.
-- **Formát řádku:** `RRRR-MM-DD HH:MM:SS.mmm | PID <pid> | <process> | <vlákno> | <UDALOST> | <text>`; každý zápis se `flush()`uje, důležité události a nejméně jednou za sekundu se volá `os.fsync()`.
-- **Detekce nedokončeného běhu:** `find_incomplete_runs("logs")` hledá složky `run-*`, jejichž `main.log` neobsahuje `| KONEC |`; aplikace na ně při startu upozorní.
-- **Projekt:** `Project.save_action(path_value)` zapíše JSON do dočasného souboru `path_value.tmp` a atomicky ho přejmenuje na `path_value` (`os.replace`). Při každé změně v menu aplikace automaticky ukládá do aktuálního souboru (výchozí `data/project.json`). Poškozený JSON se odmítne s chybou a aplikace začne prázdným projektem (původní soubor nepřepíše, dokud uživatel neprovede změnu).
+- **Formát řádku:** `RRRR-MM-DD HH:MM:SS.mmm | <proces> | <UDALOST> | <text>`; každý zápis se ihned odesílá na disk metodou `flush()`.
+- **Detekce nedokončeného běhu:** `med_find_incomplete_runs("logs")` hledá složky `run-*`, jejichž `main.log` neobsahuje `| KONEC |`; aplikace na ně při startu upozorní.
+- **Projekt:** `Project.save_action(path_value)` zapíše JSON přímo do souboru `path_value` pomocí `with open(...)`. Při každé změně v menu aplikace automaticky ukládá do aktuálního souboru (výchozí `data/project.json`). Poškozený JSON se odmítne s chybou a aplikace začne prázdným projektem (původní soubor nepřepíše, dokud uživatel neprovede změnu).
 
 ## 3.7 Rozšiřitelnost
 
-- **Nové pravidlo:** přidat položku do `Project` / JSON, převod v `build_configuration`, obsluhu v `solver.py` (statická do `team_is_valid`, dynamická do `add_team`/`_violates_after_add`) a kontrolu v `validate_schedule` i `validation.validate_teams`, případně položku v menu `P`.
+- **Nové pravidlo:** přidat položku do `Project` / JSON, převod v `build_configuration`, obsluhu v `solver.py` (statická do `med_team_is_valid`, dynamická do `med_add_team`/`_violates_after_add`) a kontrolu v `med_validate_schedule` i `validation.med_validate_teams`, případně položku v menu `P`.
 - **Nový výstup:** přidat funkci do `schedule_export.py` a zavolat z `Application.prompt_export_schedule`.
 - **Změna kalendářních časů:** časy jsou na jednom místě v `output._ics_event` (`07:00`, `19:00`).
 - **Běžné variace bez zásahu do kódu:** jiní lékaři, telefony/e-maily, výběr kvalifikací z katalogu, dostupnost, volna, počty na směnách, vztahy, preference i období se mění jen v interaktivním menu. Pro přidání nové kvalifikace do nabídky se doplní položka do `QUALIFICATION_CATALOG` v `src/project.py`.
@@ -532,7 +532,7 @@ Stav pracovního procesu v tabulce `state`:
 
 ## 4.1 Spuštění a načtení projektu
 
-`main.py` zavolá `app.run_application()`. Ta zjistí složky (`data`, `logs`, `outputs`; volitelně z env proměnných `SCHEDULER_DATA_DIR`, `SCHEDULER_LOGS_DIR`, `SCHEDULER_OUTPUTS_DIR` pro testy), spustí vstupní vlákno a vytvoří `Application`. To se podívá na `data/project.json`: pokud existuje, načte projekt; jinak začne prázdný projekt **bez jakýchkoli dat**. Následuje úvodní obrazovka a hlavní menu. Po startu se nic nepočítá.
+`main.py` zavolá `app.med_run_application()`. Ta zjistí složky (`data`, `logs`, `outputs`; volitelně lze jako tři argumenty příkazové řádky předat jiné cesty – používají to testy), spustí vstupní vlákno a vytvoří `Application`. To se podívá na `data/project.json`: pokud existuje, načte projekt; jinak začne prázdný projekt **bez jakýchkoli dat**. Následuje úvodní obrazovka a hlavní menu. Po startu se nic nepočítá.
 
 ## 4.2 Vytvoření rozpisu (hlavní scénář)
 
@@ -545,34 +545,34 @@ sequenceDiagram
     participant W as Pracovní procesy
     participant H as Hledač / Kontrola
     U->>R: R → N, období, výběr lékařů, potvrzení, režim
-    R->>P: sestav_konfiguraci(start, pocet_dni, vybrani_ids, procesy)
+    R->>P: build_configuration(start, pocet_dni, vybrani_ids, procesy)
     P-->>R: Configuration (shift_counts, pravidla, požadavky, dostupnost)
     R->>R: nastaví konfigurace.nastaveni (rezim, procesy, max_ulozit)
-    R->>C: priprav_beh(konfigurace)
+    R->>C: prepare_run(konfigurace)
     R->>C: zahaj_beh()
-    C->>H: priprav_kandidaty(konfigurace), priprav_ukoly(konfigurace, cil, max_expansi)
+    C->>H: med_prepare_candidates(konfigurace), med_prepare_tasks(konfigurace, cil, max_expansi)
     H-->>C: kandidáti, úkoly (prefixy), hotové rozpisy, případný důvod
     alt nejsou úkoly nebo je hned dosažen limit
         C-->>R: souhrn HOTOVO (BEZ_RESENI / LIMIT / HOTOVO)
     else existují úkoly
         C->>W: Process.start() pro N pracovníků, fronta úkolů + sentinely
-        loop dokud běží (cekej_na_generovani)
+        loop dokud běží (wait_for_generation)
             U->>R: s / p / o / r / x / k
-            R->>C: stav_text / pauza / pokracuj / restart / zastav_aktivni / shutdown
+            R->>C: state_text_value / pauza / resume / restart / stop_active / shutdown
             C->>W: Event pauza / konec
             W->>C: dávky řešení, stav, uloha_hotova (fronta vysledky)
-            C->>C: zkontroluj_beh() – odebírání zpráv, timeout, limit, konec
+            C->>C: check_run() – odebírání zpráv, timeout, limit, konec
         end
         C-->>R: souhrn HOTOVO
     end
     alt bylo nalezeno řešení
-        R->>P: pridej_rozpis_ze_vysledku(start, dni, ids, prvni_tym, skore)
-        P->>H: zkontroluj_rozpis (zkontroluj_tymy)
+        R->>P: add_schedule_from_result(start, dni, ids, prvni_tym, skore)
+        P->>H: med_validate_schedule (med_validate_teams)
         P-->>R: Schedule (uloženo, zkontrolováno)
         R->>P: uloz() → data/project.json
         R-->>U: tabulka rozpisu + nabídka uložit další řešení
     else žádné řešení
-        R->>H: diagnostika_pokryti(konfigurace)
+        R->>H: med_diagnose_coverage(konfigurace)
         H-->>R: seznam chybějících směn a důvodů
         R-->>U: výpis „Kde chybí lékaři…“ (rozpis se neukládá)
     end
@@ -589,7 +589,7 @@ sequenceDiagram
     participant C as Controller
     participant W as Pracovní procesy
     U->>R: s
-    R->>C: stav_text()
+    R->>C: state_text_value()
     C-->>U: Stav: BĚŽÍ + tabulka (PID, stav, úloha, uzly, řešení)
     U->>R: p
     R->>C: pauza() → pauza.set(), stav = PAUZA
@@ -597,12 +597,12 @@ sequenceDiagram
     U->>R: s
     C-->>U: Stav: POZASTAVENO + procesy „pauza“
     U->>R: o
-    R->>C: pokracuj() → pauza.clear(), stav = BEZI
+    R->>C: resume() → pauza.clear(), stav = BEZI
     W->>W: pokračují od rozpracovaného stavu
     U->>R: r
     R->>C: restart() – zastaví starý běh a spustí nový od začátku
     U->>R: x
-    R->>C: zastav_aktivni() – konec.set(), pauza.clear(), odebírání fronty, terminate/kill po 1,5 s
+    R->>C: stop_active() – konec.set(), pauza.clear(), odebírání fronty, terminate/kill po 1,5 s
     C-->>R: stav PRIPRAVENO, beh = None
     R-->>U: „Generování přerušeno…“ + menu Rozpisy
     U->>R: k
@@ -619,12 +619,12 @@ sequenceDiagram
     actor U as Uživatel
     participant R as Application
     participant P as Project
-    participant K as kontrola.zkontroluj_tymy
+    participant K as validation.med_validate_teams
     U->>R: R → U → rozpis → P/O/V → den → směna → lékař
     R->>R: upraví kopii sestavy (přidání / odebrání / výměna)
-    R->>P: zkontroluj_rozpis(rozpis)
-    P->>P: sestav_konfiguraci(aktualni pravidla)
-    P->>K: zkontroluj_tymy(konfigurace, tymy)
+    R->>P: med_validate_schedule(rozpis)
+    P->>P: build_configuration(aktualni pravidla)
+    P->>K: med_validate_teams(konfigurace, tymy)
     K-->>P: seznam konkrétních chyb a upozornění
     P-->>R: problemy, skore
     alt problemy nejsou
@@ -642,7 +642,7 @@ sequenceDiagram
     end
 ```
 
-Validátor `validation.validate_teams` kontroluje: počet lékařů na směně (chybí / přebytek), duplicity v sestavě, dostupnost a zákazy, kvalifikační požadavky, dvojice `nesmi_spolu` a `spolu_jen`, společníky, `max_denne`, zákaz denní po noční, počty služeb (`celkem`/`tyden`, `vse`/`DENNI`/`NOCNI`) a série (`max_dni`, `max_noci`). Při zobrazení, úpravě a exportu rozpisu se validace spustí znovu podle **aktuálních** pravidel projektu – pokud uživatel pravidla později změnil, upozornění se objeví.
+Validátor `validation.med_validate_teams` kontroluje: počet lékařů na směně (chybí / přebytek), duplicity v sestavě, dostupnost a zákazy, kvalifikační požadavky, dvojice `nesmi_spolu` a `spolu_jen`, společníky, `max_denne`, zákaz denní po noční, počty služeb (`celkem`/`tyden`, `vse`/`DENNI`/`NOCNI`) a série (`max_dni`, `max_noci`). Při zobrazení, úpravě a exportu rozpisu se validace spustí znovu podle **aktuálních** pravidel projektu – pokud uživatel pravidla později změnil, upozornění se objeví.
 
 ## 4.5 Export a PDF
 
@@ -651,20 +651,17 @@ sequenceDiagram
     actor U as Uživatel
     participant R as Application.prompt_export_schedule
     participant P as Project
-    participant E as export_rozpisu
-    participant V as output.save_calendar
+    participant E as schedule_export
+    participant V as output.med_save_calendar
     U->>R: R → E → rozpis
-    R->>P: zkontroluj_rozpis(rozpis)
-    R->>E: export_schedule(project, schedule, outputs_dir)
+    R->>P: med_validate_schedule(schedule)
+    R->>E: med_export_schedule(project, schedule, outputs_dir)
     E->>E: smaže starou složku outputs/schedule-ID, vytvoří novou
-    E->>E: zapis_html (HTML s tlačítkem window.print()), zapis_csv
-    E->>V: save_calendar pro všechny lékaře projektu
+    E->>E: med_write_html (HTML s tlačítkem window.print()), med_write_csv
+    E->>V: med_save_calendar pro všechny lékaře projektu
     V-->>E: calendar/Jmeno_Prijmeni.ics
     E-->>R: cesty k souborům
-    R-->>U: výpis cest + návod k PDF
-    opt uživatel potvrdí (výchozí A)
-        R->>R: otevri_v_prohlizeci(overview.html)
-    end
+    R-->>U: výpis cest + návod k PDF (HTML si uživatel otevře ručně)
 ```
 
 HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="window.print()"`) a tiskové CSS (`@page`, skrytí tlačítka při tisku). V prohlížeči uživatel zvolí tisk → „Uložit jako PDF“. Tím vznikne PDF se správnou češtinou bez potřeby knihovny třetích stran.
@@ -688,29 +685,24 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 
 ## 5.1 Jazyk a knihovny
 
-- **Python 3.8+** (školní materiály `komunikace_python`: „Stačí Python 3.8 nebo novější“). Ověřeno na Pythonu 3.13 (macOS) a 3.14.7 (prostředí PyCharm).
+- **Python 3.8+.** Ověřeno na Pythonu 3.13 (macOS) a 3.14.7 (prostředí PyCharm).
 - **Knihovny třetích stran: žádné.** Žádný `pip install`, virtuální prostředí není podmínkou (v `.venv` v PyCharmu funguje).
 - **Použité moduly standardní knihovny:**
 
 | Modul | Použití |
 |---|---|
-| `multiprocessing` | `Process`, `Queue`, `Event`, `RawValue`, `current_process` – pracovní procesy a komunikace. |
-| `queue` | `queue.Queue` pro příkazy vstupního vlákna; `queue.Empty` při neblokujícím čtení. |
-| `threading` | Vstupní vlákno, `current_thread` v logování. |
-| `time` | Měření času, timeout, krátké pauzy. |
-| `datetime` | Datum, dny v týdnu, kalendářní výpočty (příští měsíc, poslední den v měsíci), čas logů a `.ics`. |
-| `unicodedata` | Normalizace klíčových slov a dnů bez diakritiky. |
-| `itertools` | `combinations` pro sestavy bez duplicit. |
-| `collections` | `deque` pro frontu prefixů. |
-| `json` | Ukládání a načítání projektu (`data/*.json`). |
-| `os`, `sys` | Soubory, složky, PID, cesty, ukončení. |
-| `traceback` | Chybové výpisy a logy. |
-| `csv` | Export tabulky rozpisu. |
-| `html` | Escapování hodnot v HTML. |
-| `pathlib` | Převod cesty na `file://` URI pro otevření prohlížeče. |
-| `webbrowser` | Otevření HTML přehledu v prohlížeči. |
-| `shutil` | Smazání staré složky exportu před novým exportem. |
-| `unittest` | Automatické testy. |
+| `multiprocessing` | `Process`, `Queue`, `Event`, `Value` – pracovní procesy, fronty a synchronizace (téma 12). |
+| `queue` | `queue.Queue` pro příkazy vstupního vlákna; `queue.Empty` při čekání s timeoutem. |
+| `threading` | Vstupní vlákno `Thread` pro čtení klávesnice během výpočtu (téma 12). |
+| `time` | Měření času (`time.time`), timeout, krátké pauzy (`sleep`). |
+| `datetime` | Datum, dny v týdnu, kalendářní výpočty, čas logů a `.ics` (ukázka v tématu 13.6). |
+| `json` | Ukládání a načítání projektu (`data/*.json`) – téma 13.9. |
+| `csv` | Export tabulky rozpisu – téma 13.8. |
+| `os`, `sys` | Soubory, složky, cesty (`os.path`, `os.mkdir`, `os.listdir` – téma 13.7); `sys.argv` – téma 7.6. |
+| `shutil` | Smazání staré složky exportu (`shutil.rmtree` – téma 13.7). |
+| `unittest` | Automatické testy – téma 11. |
+
+**Nepoužívané (odstraněné) moduly:** `re`, `itertools`, `collections`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `contextlib`, `pickle`. Projekt nepoužívá binární soubory ani databázi.
 
 ## 5.2 Interní protokol mezi procesy
 
@@ -728,7 +720,7 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 | `("davka", id_pracovnika, id_ulohy, davka, celkem_v_ulaze)` | pracovník | `batch` = seznam dvojic `(schedule, score)` (může být prázdný – jen aktualizace počtu); `total_in_task` = kumulativní počet řešení v úloze. |
 | `("stav", id_pracovnika, udaje)` | pracovník | `data_values`: `state` (`ceka`/`hleda`/`done`), `task_item`, `nodes`, `found_count`. Ředitel pro tabulku používá vlastní přijaté počty. |
 | `("uloha_hotova", id_pracovnika, id_ulohy)` | pracovník | Úloha dokončena normálně (nikoli přerušena); ředitel zvýší `tasks_done`. |
-| `("chyba", id_pracovnika, text)` | pracovník | Výjimka s tracebackem; ředitel zastaví ostatní a běh ukončí s důvodem `CHYBA`. |
+| `("chyba", id_pracovnika, text)` | pracovník | Text výjimky (`str(error)`); ředitel zastaví ostatní a běh ukončí s důvodem `CHYBA`. |
 
 ### Sdílené objekty
 
@@ -736,7 +728,7 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 |---|---|---|
 | `pause_event` | `multiprocessing.Event` | Nastaveno = pozastaveno. |
 | `end` | `multiprocessing.Event` | Nastaveno = ukončit práci (limit, timeout, chyba, restart, přerušení, konec). |
-| `slot` | `multiprocessing.RawValue("i", …)` | `-1` = ukládat vše; `0` = jen počítat; kladné = zbývající kapacita. |
+| `slot` | `multiprocessing.Value("i", …)` | `-1` = ukládat vše; `0` = jen počítat; kladné = zbývající kapacita. |
 
 ### Datové formáty souborů
 
@@ -745,13 +737,13 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 - **HTML:** `overview.html`, UTF-8, inline CSS, tiskové tlačítko, tabulky po dnech a přehled lékařů se **samostatnými sloupci Telefon a E-mail**.
 - **CSV:** `schedule.csv`, UTF-8 s BOM (`utf-8-sig`), oddělovač středník, hlavička `cislo_rozpisu;nazev;den;datum;den_v_tydnu;smena;pozadovano;pocet;chybi;lekari;telefony;emaily`; jeden řádek na rozpis–den–směnu; telefony a e-maily jsou oddělené sloupce.
 - **ICS:** `calendar/Jmeno_Prijmeni.ics`, UTF-8 s CRLF, `VCALENDAR` pro každého lékaře projektu, události `VEVENT` s `UID`, `DTSTAMP`, `DTSTART`, `DTEND`, `SUMMARY`, `DESCRIPTION`; plovoucí místní čas (bez `Z`/`TZID`), denní 07:00–19:00, noční 19:00–07:00 následujícího dne.
-- **Textové fixtures pro testy** `test/data/*.txt`: starší textový formát pro `load_configuration` (řádky `obdobi`, `lekar`, `pokryti`, `pravidlo`, …); používají se jen v testech, běžný uživatel se s ním nesetká.
+- **Textové fixtures pro testy** `test/data/*.txt`: starší textový formát pro `med_load_configuration` (řádky `obdobi`, `lekar`, `pokryti`, `pravidlo`, …); používají se jen v testech, běžný uživatel se s ním nesetká.
 
 ## 5.3 Platforma a spouštění
 
-- **Windows:** `bin\run.bat` přepne kódovou stránku na UTF-8 (`chcp 65001`), nastaví `PYTHONIOENCODING`/`PYTHONUTF8`, zkusí `py -3`, jinak `python`. Procesy se spouštějí metodou `spawn` – proto je v `main.py` a `src/app.py` blok `if __name__ == "__main__":` a předávané objekty jsou serializovatelné (`pickle`). Žádné pevné cesty k diskům.
+- **Windows:** `bin\run.bat` přepne kódovou stránku na UTF-8 (`chcp 65001`), nastaví `PYTHONIOENCODING`/`PYTHONUTF8`, zkusí `py -3`, jinak `python`. Procesy se spouštějí metodou `spawn` – proto je v `main.py` blok `if __name__ == "__main__":`; projekt se spouští vždy přes `main.py` (ne přímo `src/app.py`). Předávané objekty jsou jednoduché třídy a datové struktury, které Python umí mezi procesy předat. Žádné pevné cesty k diskům.
 - **macOS/Linux:** `bin/run.sh` použije `python3`/`python`; výchozí metoda na macOS je také `spawn`, takže chování je stejné jako na Windows a bylo možné ho testovat.
-- **Cesty:** výchozí složky se počítají z umístění zdrojových souborů (`PROJECT_ROOT` v `src/controller.py`), takže aplikace funguje bez ohledu na aktuální pracovní složku (i při přímém spuštění `src/app.py`). `bin` skripty se navíc samy přesunou do kořene projektu.
+- **Cesty:** výchozí složky se počítají z umístění zdrojových souborů (`PROJECT_ROOT` v `src/controller.py`), takže aplikace funguje bez ohledu na aktuální pracovní složku. `bin` skripty se navíc samy přesunou do kořene projektu. Projekt se spouští souborem `main.py` (v PyCharmu nebo přes `bin/run.*`), ne přímo `src/app.py`.
 - **Kódování:** všechny textové soubory UTF-8; JSON se čte/zapisuje s `encoding="utf-8"`.
 
 ## 5.4 Co projekt nepoužívá
@@ -761,16 +753,51 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 - **Externí služby, hardware, webový server:** nepoužívají se. HTML je statický soubor bez serveru; otevírá se v systémovém prohlížeči.
 - **Import/export:** vstupem jsou data zadaná v menu (ukládaná do JSON); výstupem HTML, CSV, `.ics` (formáty výše a v kapitole 8.5).
 
+## 5.5 Přehled použitých konstrukcí z výuky
+
+Tato podkapitola shrnuje, které konstrukce jazyka Python projekt používá a odkud jsou z výuky PV (kurz PV C4abc, Moodle). Všechny jsou na úrovni probraných témat; žádný kód nepoužívá knihovny ani konstrukce mimo výuku.
+
+| Téma Moodle | Konkrétní konstrukce v projektu | Kde v kódu |
+|---|---|---|
+| 1. Basics | proměnné, podmínky `if/elif/else`, cykly `for`/`while`, `range()`, `input()`, `print()`, formátování `%`, funkce | `app.py`, `configuration.py`, `project.py` |
+| 2. Errors and Exceptions | `try/except`, `raise ValueError(...)`, vlastní výjimky `ConfigurationError`, `ExitApplication`, validace vstupů | `configuration.py`, `app.py`, `project.py` |
+| 3. Collections | `list`, `tuple`, `set`, `dict`, seznamové/slovníkové/množinové komprehenze, `sorted`, `min`, `max`, `sum`, `any` | `project.py`, `solver.py`, `validation.py`, `app.py` |
+| 4. String processing | metody řetězců (`strip`, `split`, `join`, `replace`, `lower`, `startswith`, `isdigit`) – regulární výrazy ani SQL se nepoužívají | `project.py`, `configuration.py`, `output.py` |
+| 5. Object oriented programming | třídy, `__init__`, atributy, metody, `@property`, `@classmethod`, `isinstance`, přetížené operátory nepoužíváme | `project.py`, `configuration.py`, `controller.py`, `solver.py` |
+| 6. Closure | vnořené funkce uvnitř `med_worker_main` a `Controller` (používají proměnné z okolí, např. `send_state`, `send_lines`, `state_callback`) | `worker.py`, `controller.py` |
+| 7. Modul, Package | balíček `src/`, importy mezi moduly, `if __name__ == "__main__":` v `main.py`, `sys.argv` pro volitelné cesty v testech | `main.py`, `app.py`, `src/__init__.py` |
+| 8. Dědičnost, Interface | dědění vlastních výjimek od `Exception`, volání `super().__init__`; vícenásobnou dědičnost ani interface nepoužíváme | `configuration.py`, `app.py` |
+| 9. Coroutine, Generator | generátory `yield` při hledání a vlastní generátor kombinací `med_make_combinations`; coroutiny nepoužíváme | `solver.py` |
+| 10. Lambda | `map(str, ...)` na jednom místě; `lambda` se v kódu nepoužívá | `project.py` |
+| 11. Unit testing | `unittest.TestCase`, `setUp/tearDown`, `assertEqual`, `assertRaises`, 110 testů | `test/` |
+| 12. Parallel programming | `multiprocessing.Process`, `Queue`, `Event`, `Value` (téma 12.12), `threading.Thread`, `queue.Queue`, pauza/restart/ukončení, sdílený `Value` pro počet volných míst | `controller.py`, `worker.py`, `app.py`, `log_manager.py` |
+| 13. Práce se souborovým systémem | textové soubory `with open(...)`, `json`, `csv`, `os.path`, `os.mkdir`, `os.listdir`, `shutil.rmtree`; binární soubory, `pickle`, XML ani databáze nepoužíváme | `project.py`, `output.py`, `schedule_export.py`, `log_manager.py` |
+
+**Vysvětlení několika drobných detailů (pro obhajobu):**
+
+- **`queue.get(timeout=0.2)` a `queue.Empty`:** fronta se ptá na další řádek nebo zprávu nejvýše 0,2 s. Když nic nepřijde, Python vyhodí výjimku `queue.Empty`; aplikace ji zachytí a mezitím zkontroluje, jestli výpočet ještě běží. Nečeká tedy napevno a program nezamrzne.
+- **`thread.daemon = True`:** vstupní vlákno čte klávesnici po celou dobu běhu programu. Označení `daemon` znamená, že když skončí hlavní program, nesmí toto pomocné vlákno blokovat ukončení aplikace. Je to obyčejná vlastnost objektu `threading.Thread`.
+- **`timedelta`:** slouží k přičítání dnů k datu (např. `start + timedelta(days=7)` = za týden). Datum se ukládá jako objekt `date`, textově se vypisuje přes `strftime` a načítá přes `strptime` (ukázka `datetime` je v Moodle v tématu 13.6).
+- **`multiprocessing.Value("i", hodnota)`:** sdílené celé číslo mezi procesy (téma 12.12). Používá se pouze pro počítadlo volných míst `slot`; hodnota se čte a zapisuje vlastností `.value`.
+- **`multiprocessing.Event`:** synchronizační příznak (téma 12.13). `pause_event.is_set()` znamená pauzu, `end.is_set()` znamená konec; pracovníci se podle toho zastaví.
+- **`multiprocessing.Queue` a `queue.Queue`:** fronta zpráv. `multiprocessing.Queue` spojuje hlavní proces s pracovními procesy (téma 12.12/12.13), `queue.Queue` spojuje vstupní vlákno s hlavním vláknem (téma 12.14 – producent a konzument).
+- **`@property` a `@classmethod`:** `@property` umožňuje číst hodnotu jako atribut (např. `doctor.name`), i když se počítá metodou; `@classmethod` je metoda třídy (`Project.load_action(...)`). Obě anotace jsou z Moodle 5.19–5.22.
+- **`with open(...) as file_name:`:** bezpečné otevření souboru, které ho po skončení bloku samo zavře (téma 13.1–13.2).
+
+**Pracovní názvy podle zadání:** veřejné funkce v modulech mají jednotný prefix `med_` (např. `med_validate_schedule`, `med_export_schedule`), v kódu jsou dále `hospitalOctopus` (alias třídy `Controller` a atribut v `Application`), `PEN_GUINE_MODE` (výchozí `"LIMIT 1"`), `nocturnalCounter` (vlastnost běhu vracející `found_total`), metody stavu s prefixem `dem_` (`dem_status`, `dem_workers`), jméno pracovního procesu `_stethoscope_worker_N` a komentář `Parallel Hippocrates Protocol` v místě spouštění a synchronizace procesů.
+
+**Co projekt záměrně nepoužívá:** regulární výrazy, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `contextlib`, `pickle`, binární soubory, XML, databázi, síť ani asyncio. Všechny tyto části byly při zjednodušení odstraněny nebo nahrazeny jednoduchými prostředky z výuky (např. vlastní převod diakritiky slovníkem, vlastní generátor kombinací, vlastní `med_escape_html` pomocí `replace`).
+
 ---
 
 # 6. Právní a licenční aspekty
 
-- **Autorství:** veškerý zdrojový kód, texty, testy a tato dokumentace jsou vlastním dílem autorky Anastasiie Liashenko. Každý zdrojový soubor nese v hlavičce jméno autorky a informaci o školním projektu.
-- **Převzatý kód:** projekt neobsahuje žádný převzatý kód ani knihovny třetích stran, proto není potřeba složka `/lib` ani `/vendor`. Myšlenka použití `multiprocessing` vychází ze školních materiálů `komunikace_python`, ale všechny řádky kódu jsou napsané vlastními slovy a přizpůsobené projektu.
+- **Autorství a AI asistence:** Projekt zpracovala Anastasiia Liashenko jako školní práci. Při návrhu, refaktoringu a vysvětlování kódu byl použit AI asistent OpenCode (model DeepSeek) jako nástroj; nejde o převzatý kód třetí strany. Autorka projektu nese za kód odpovědnost podle pravidel kurzu (Moodle: „Používání AI“) a před odevzdáním si musí být schopna každou část kódu vysvětlit.
+- **Převzatý kód:** projekt neobsahuje žádný převzatý kód třetích stran ani knihovny třetích stran, proto není potřeba složka `/lib` ani `/vendor`. Myšlenka použití `multiprocessing` a synchronizačních primitiv vychází ze školního tématu 12 (Paralelní programování); všechny řádky kódu byly napsány a upraveny přímo pro tento projekt.
 - **Licence standardní knihovny:** standardní knihovna Pythonu je distribuována pod licencí PSF (Python Software Foundation License); Python samotný není součástí odevzdávaného projektu.
 - **Účel použití:** projekt vznikl jako školní práce; kód lze použít pro studijní a výukové účely, další použití je možné pouze se souhlasem autorky.
 - **Osobní údaje:** aplikace ukládá jen to, co do ní uživatel sám zadá (jméno, příjmení, telefon, e-mail, kvalifikace, dostupnost). Telefon a e-mail jsou osobní údaje – ukládají se pouze lokálně do `data/*.json` a do exportovaného HTML/CSV (kde jsou v samostatných sloupcích); nikam se neodesílají. Jména a kontakty v testech jsou smyšlené/ilustrativní.
-- **Ochrana souborů:** aplikace zapisuje jen do složek `data/`, `logs/`, `outputs/` (a do uživatelem zadané složky pro export) v rámci projektu; nesahá na systémové soubory. Cesta k souboru projektu se sanitizuje (`safe_filename`).
+- **Ochrana souborů:** aplikace zapisuje jen do složek `data/`, `logs/`, `outputs/` (a do uživatelem zadané složky pro export) v rámci projektu; nesahá na systémové soubory. Cesta k souboru projektu se sanitizuje (`med_safe_filename`).
 - **Odpovědnost:** program je školní ukázka plánování; pravidla jsou modelová a nemusejí odpovídat skutečným zdravotnickým ani pracovněprávním předpisům. Autorka neodpovídá za použití výstupů v reálném provozu.
 - **Ochranné známky:** Windows, Google, Outlook, Apple Kalendář apod. jsou ochrannými známkami svých vlastníků; jsou zmíněny jen pro vysvětlení, kam lze `.ics` importovat.
 - **Známé chyby a omezení:** viz kapitola 11.
@@ -787,7 +814,7 @@ Obecná pravidla zadávání:
 
 - Klávesy menu a krátké příkazy se porovnávají **bez ohledu na velikost písmen a diakritiku** (`_normalize_key`).
 - Jména a příjmení lékařů se ukládají tak, jak je uživatel zadá (trimované); dvojice jméno+příjmení musí být v projektu **unikátní** (porovnává se bez diakritiky a velikosti písmen). Prázdné jméno/příjmení není povoleno.
-- **Telefon a e-mail jsou dva samostatné povinné údaje** (žádný Instagram). Telefon se validuje (`validate_phone`: jen číslice, `+`, mezery, pomlčky, závorky; 6–15 číslic), e-mail se validuje (`validate_email`: tvar `jmeno@domena.tld`). Při úpravě lékaře prázdný vstup znamená **ponechat** současnou hodnotu; neplatný vstup se odmítne a dotaz se opakuje.
+- **Telefon a e-mail jsou dva samostatné povinné údaje** (žádný Instagram). Telefon se validuje (`med_validate_phone`: jen číslice, `+`, mezery, pomlčky, závorky; 6–15 číslic), e-mail se validuje (`med_validate_email`: tvar `jmeno@domena.tld`). Při úpravě lékaře prázdný vstup znamená **ponechat** současnou hodnotu; neplatný vstup se odmítne a dotaz se opakuje.
 - **Kvalifikace se nikdy nepíší ručně** – vybírají se jen čísly z pevného katalogu `QUALIFICATION_CATALOG` v `src/project.py`:
 
   | Číslo | Kvalifikace |
@@ -849,7 +876,7 @@ Pravidla odkazující na lékaře, kteří nejsou vybráni pro daný rozpis, se 
 
 | Nastavení | Kde se zadává | Hodnoty / výchozí |
 |---|---|---|
-| Počet procesů | `P → P` (nebo v `project.json` `procesy`) | 1–128; výchozí `max(1, min(8, os.cpu_count() or 2))` |
+| Počet procesů | `P → P` (nebo v `project.json` `procesy`) | 1–128; výchozí 2 |
 | Počet dní | Při `R → N → 4` | 1–366 (výchozí 7) |
 | Volba lékařů | Při `R → N` | všichni (Enter) nebo čísla/rozsahy; alespoň jeden |
 
@@ -923,7 +950,7 @@ Modul `src/configuration.py` obsahuje také parser jednoduchého textového form
 
 **macOS/Linux:** `bin/run.sh` nebo `python3 main.py`.
 
-**PyCharm (jen vývoj/ladění):** otevři celou složku projektu, spusť `main.py` (pravé tlačítko → Run 'main') nebo připravenou konfiguraci **Spustit aplikaci** (`.run/Run app.run.xml`). Lze spustit i `src/app.py` přímo; `src/__init__.py` je jen pomocný soubor balíčku. Procesy potřebují spuštění celého souboru, ne řádky v Python Console.
+**PyCharm (jen vývoj/ladění):** otevři celou složku projektu, spusť `main.py` (pravé tlačítko → Run 'main') nebo připravenou konfiguraci **Spustit aplikaci** (`.run/Run app.run.xml`). `src/__init__.py` je jen pomocný soubor balíčku; `src/app.py` se přímo nespouští. Procesy potřebují spuštění celého souboru, ne řádky v Python Console.
 
 ## 8.3 První kroky
 
@@ -961,13 +988,13 @@ Adresář `outputs/schedule-<ID>/` obsahuje:
 ## 8.6 Logy
 
 - `logs/run-<RRRRMMDD>-<HHMMSS>-<PID>[-<pořadí>]/main.log` a `worker-N.log`.
-- Klíčové události se ukládají ihned (`fsync`), ostatní nejméně jednou za sekundu.
+- Každý řádek se ihned ukládá na disk metodou `flush()`.
 - Při startu aplikace se vypíše upozornění na běhy bez `KONEC` (pád, restart PC nebo jiná běžící instance).
 - Běh po `x` (přerušení) nebo `k` během generování zapíše `KONEC PRERUSENO`.
 
 ## 8.7 Dvě instance
 
-Lze spustit dvě instance programu najednou (dvě okna konzole). Každá má vlastní hlavní proces, pracovní procesy, složku logů (ID obsahuje čas a PID) a exporty; instance spolu nekomunikují a nepřepisují si soubory. Protože výchozí počet procesů je min(8, počet jader), je vhodné u jedné instance snížit `P → P` (např. na 2). Pokud druhá instance právě běží, může ji první při startu uvést mezi „nedokončenými běhy“ (její log ještě nemá `KONEC`); po skončení se to srovná.
+Lze spustit dvě instance programu najednou (dvě okna konzole). Každá má vlastní hlavní proces, pracovní procesy, složku logů (ID obsahuje čas a případně pořadové číslo) a exporty; instance spolu nekomunikují a nepřepisují si soubory. Výchozí počet procesů jsou 2, takže není potřeba nic snižovat. Pokud druhá instance právě běží, může ji první při startu uvést mezi „nedokončenými běhy“ (její log ještě nemá `KONEC`); po skončení se to srovná.
 
 ---
 
@@ -1016,8 +1043,8 @@ Aplikace používá české texty; hlavní kategorie: `CHYBA: …` (zachycená c
 
 - **Jednotkové testy** (`unittest`) pro model projektu, parsování vstupů, pravidla, validátor, diagnostiku, exporty a pomocné funkce rozhraní.
 - **Integrační testy** se skutečnými pracovními procesy (`multiprocessing.Process`) pro režimy, pauzu, pokračování, restart, změnu konfigurace, logy, exporty a přesný počet řešení VT2.
-- **Živý test interaktivní aplikace** jako podproces (`test_aplikace.py`): prázdný start → přidání lékařů → vygenerování rozpisu → zobrazení → export → ukončení; ověřuje i to, že v `data/` nejsou předvyplněná data.
-- **Ověření proti nezávislému validátoru:** každý uložený rozpis lze zkontrolovat `validate_schedule` / `validate_teams`.
+- **Test živého průchodu aplikací** (`test_app.py`): volá skutečné metody `Application` (přidání lékařů → vygenerování rozpisu → zobrazení → export) bez podprocesů; ověřuje i to, že v `data/` nejsou předvyplněná data.
+- **Ověření proti nezávislému validátoru:** každý uložený rozpis lze zkontrolovat `med_validate_schedule` / `med_validate_teams`.
 - **Srovnání 1 vs. 4 procesy:** VT2 dává shodný počet 4 066 278 řešení.
 - **Manuální zkušební protokol** (10.5) a zkouška obhajoby.
 
@@ -1036,7 +1063,7 @@ python -m unittest discover -s test -t . -v
 | `test/test_project.py` | Parsování dat/dnů/rozsahů, přidání/úprava/mazání lékařů, **validace telefonu a e-mailu zvlášť**, číselný katalog kvalifikací (volný text odmítnut), přepínání dostupnosti a odmítnutí lékaře s oběma směnami prázdnými, volna, převod projektu na `Konfiguraci` (obsazení, dostupnost, všechny typy pravidel), výběr podmnožiny lékařů, generování a ukládání rozpisu, ruční úprava a validace, změna pravidel, diagnostika R5X a chybějících směn, JSON roundtrip, nová ID, prázdná `data/` bez ukázek. |
 | `test/test_validation.py` | Detailní validator: platný/neplatný rozpis, chybějící/přebývající/duplicitní/neplatný lékař, `max_denne`, zákaz dne, kvalifikace, dvojice (nesmí spolu / spolu jen o víkendu), společník, počty (celkem/týden/typ), série (dny/noci), diagnostika kvalifikace a víkendu bez personálu. |
 | `test/test_schedule_export.py` | Textová tabulka včetně `CHYBÍ`, HTML (tlačítko PDF, oddělené sloupce Telefon a E-mail, escapování, upozornění, žádný Instagram), CSV (BOM, středník, hlavička se `telefony` a `emaily`, počty), `.ics` (počty událostí, UID, názvy souborů, CRLF), přepis staré exportní složky. |
-| `test/test_app.py` | Pomocné funkce `Application`: prázdný start bez dat, `_normalize_key`, `parse_selection`, `read_line`/`ask_yes_no`, uložení a načtení projektu, `choose_period`, ruční úprava s varováním a zrušením, editor dostupnosti (přepínání jednotlivých dnů, zákaz uložení obou prázdných směn, zrušení Q), načítání kvalifikací jen čísly, úprava lékaře včetně dostupnosti; živý podprocesový běh: přidání 2 lékařů (telefon, e-mail, kvalifikace číslem) → vygenerování → zobrazení → export (HTML/CSV/2× `.ics`) → konec (kód 0, bez `Traceback`/`CHYBA`). |
+| `test/test_app.py` | Pomocné funkce `Application`: prázdný start bez dat, `_normalize_key`, `parse_selection`, `read_line`/`ask_yes_no`, uložení a načtení projektu, `choose_period`, ruční úprava s varováním a zrušením, editor dostupnosti (přepínání jednotlivých dnů, zákaz uložení obou prázdných směn, zrušení Q), načítání kvalifikací jen čísly, úprava lékaře včetně dostupnosti; živý průchod přes metody `Application`: přidání 2 lékařů (telefon, e-mail, kvalifikace číslem) → vygenerování → zobrazení → export (HTML/CSV/2× `.ics`) → bez `Traceback`/`CHYBA`. |
 | `test/test_configuration.py` | Parser starších textových fixtures: všechny vzorové konfigurace, chyby s číslem řádku, výrazy dnů, režimy, nastavení. |
 | `test/test_solver.py` | Hledač a pravidla na fixtures: VO1 = 4, R5X = 0 s důvodem, VU3 = 10 validních, O4V = 1 validní, VT2 prvních 5, disjunktnost a úplnost rozdělení na úkoly (36 = 36), validátor různých pravidel, preference, prázdný kandidát, 12³ bez duplicit. |
 | `test/test_output.py` | Textová tabulka, HTML, CSV a `.ics` (starší cesta `output.py`) – escapování, formáty, čas nočních směn. |
@@ -1044,10 +1071,10 @@ python -m unittest discover -s test -t . -v
 
 **Výsledek posledního spuštění (autorčin Mac):**
 
-- Python 3.13: `Ran 110 tests ... OK`, přibližně 10–15 s.
-- Python 3.14.7 ve `.venv` PyCharmu: `Ran 110 tests ... OK`, přibližně 10–15 s.
+- Python 3.13: `Ran 110 tests ... OK`, přibližně 15–30 s.
+- Python 3.14.7 ve `.venv` PyCharmu: `Ran 110 tests ... OK`, přibližně 15–30 s.
 
-Všechny testy jsou bez závislostí na knihovnách třetích stran; celá sada trvá přibližně 10–15 s. Na pomalejším školním PC může být delší, proto je v testu VT2 timeout 120 s.
+Všechny testy jsou bez závislostí na knihovnách třetích stran; celá sada trvá přibližně 15–30 s. Na pomalejším školním PC může být delší, proto je v testu VT2 timeout 120 s.
 
 ## 10.3 Ověření ukázkových situací (fixtures)
 
@@ -1088,8 +1115,8 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 
 - **Žádné duplicity:** kombinační výběr bez permutací; disjunktní prefixy; každý úkol zpracuje právě jeden proces; ředitel počítá kumulativní přírůstky po úlohách. V režimu LIMIT přijme nejvýše N řešení.
 - **Úplnost:** každý přípustný rozpis má jednoznačnou posloupnost sestav. Při dělení stromu každý prefix buď skončí v `completed`, nebo jako úkol v `tasks`, nebo je vyřazen jako neplatný (žádné rozšíření neplatného prefixu nemůže být platné, protože pravidla jsou dědičné). Pracovník projde celý podstrom prefixu.
-- **Platnost:** kandidáti splňují statická pravidla, každé přidání směny dynamická pravidla; nezávislý validátor a `validation.validate_teams` kontrolují celý rozpis.
-- **Diagnostika:** pokud neexistuje kandidát na směnu nebo nelze sladit denní+noční sestavu dne, `diagnose_coverage` to najde přímo z dostupnosti, kvalifikací a `max_denne`; obecné kombinace pravidel vrátí obecné vysvětlení.
+- **Platnost:** kandidáti splňují statická pravidla, každé přidání směny dynamická pravidla; nezávislý validátor a `validation.med_validate_teams` kontrolují celý rozpis.
+- **Diagnostika:** pokud neexistuje kandidát na směnu nebo nelze sladit denní+noční sestavu dne, `med_diagnose_coverage` to najde přímo z dostupnosti, kvalifikací a `max_denne`; obecné kombinace pravidel vrátí obecné vysvětlení.
 
 ---
 
@@ -1103,21 +1130,22 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 | 2.0 | 1. 1. 2027 | **Interaktivní aplikace s prázdným startem:** lékaři s kontakty a kvalifikacemi, týdenní dostupnost a volna, pravidla v menu, vytváření rozpisů na týden/2 týdny/měsíc/vlastní období, výběr lékařů, diagnostika chybějících směn, ruční úprava s okamžitou validací, HTML s tiskem/PDF, JSON projekty (více projektů), samostatné `test/data` fixtures (v `data/` žádné ukázky), nové testy. |
 | 2.1 | 1. 1. 2027 | **Telefon a e-mail zvlášť** (oba povinné a validované, bez Instagramu); **editor dostupnosti přepíná jednotlivé dny a směny** (1–7 denní, 8–14 noční) a je dostupný i při úpravě lékaře (`L → U`); nelze vytvořit/uložit lékaře s oběma směnami úplně zakázanými; **kvalifikace jen čísly z pevného katalogu** (1 chirurgie … 10 neurologie), volný text je odmítnut; export HTML/CSV se samostatnými sloupci Telefon a E-mail (CSV `telefony`, `emaily`); nové testy (celkem 110). |
 | 2.2 | 1. 1. 2027 | **Automatické hledání bez otázky na technologii:** `R → N` se uživatele neptá na režim, sám najde první platný rozpis. **Kód přejmenován do angličtiny:** třídy, funkce, proměnné, moduly, soubory, složky i výstupní adresáře (`src/app.py`, `solver.py`, `controller.py`, `logs/`, `outputs/`, `outputs/schedule-<ID>/overview.html`, `schedule.csv`, `calendar/`); české texty a hlášky zůstávají. Nový výchozí soubor projektu `data/project.json` (starší `projekt.json` se automaticky migruje). |
+| 2.3 | 1. 1. 2027 | **Zjednodušení podle učiva:** odstraněny moduly a konstrukce mimo probraná témata (`re`, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `contextlib`, `RawValue`); nahrazeny vlastními jednoduchými funkcemi (převod diakritiky, generátor kombinací, `med_escape_html`). `RawValue` → `Value` (téma 12.12), `os.replace`/`fsync` odstraněny, výchozí počet procesů 2. Živý test aplikace je bez podprocesů. Doplněna kapitola 5.5 s přehledem použitých konstrukcí z výuky a přiznaná AI asistence v kapitole 6. |
 
 **Opravy a vylepšení během vývoje (verze 2.0):**
 
 - Nový model `Project` / `Doctor` / `Schedule` a převod na `Konfiguraci` (`build_configuration`), včetně automatického převodu dostupnosti a volna na pravidla `zakaz_smena`.
-- Nové `validation.validate_teams` (detailní české zprávy i pro neúplné rozpisy) a `diagnose_coverage` (chybějící lékaři po dnech a směnách).
-- Nový `schedule_export.py` (HTML s tiskovým tlačítkem, CSV s kontakty, `.ics` pro všechny lékaře) a `Project` JSON ukládání (atomický zápis).
+- Nové `validation.med_validate_teams` (detailní české zprávy i pro neúplné rozpisy) a `med_diagnose_coverage` (chybějící lékaři po dnech a směnách).
+- Nový `schedule_export.py` (HTML s tiskovým tlačítkem, CSV s kontakty, `.ics` pro všechny lékaře) a `Project` JSON ukládání.
 - Přepracované rozhraní `src/app.py` na krátké příkazy s prázdným startem; ovládání generování `s/p/o/r/x/k`; `Controller.prepare_run` pro předání hotové `Configuration`.
-- Opraveno: přímé spuštění `src/app.py` v PyCharmu (včetně `spawn` potomků), cesty nezávislé na pracovní složce (`PROJECT_ROOT`).
+- Opraveno: cesty nezávislé na pracovní složce (`PROJECT_ROOT`); spouštění je vždy přes `main.py`.
 - Opraveno: české tvary množství („1 lékař“, „2 lékaři“, „5 lékařů“, „2 služby“), název rozpisu bez duplicitního období, skrytí starých příkazových nápověd ze souhrnu generování.
 - Původní ukázková data přesunuta z `data/` do `test/data/`; aplikace startuje prázdná.
 
 **Změny ve verzi 2.1:**
 
-- `Doctor`: místo jednoho pole `contact` má samostatné `phone` a `email`; obě jsou povinné a validované (`validate_phone`, `validate_email`). Starší JSON s polem `contact` se při načtení migruje.
-- `QUALIFICATION_CATALOG` + `parse_qualifications` (jen čísla/rozsahy z katalogu), `qualification_catalog_text`, `normalize_qualification`; model i rozhraní odmítají volný text; výběr kvalifikace v `P → K` je také jen číselný.
+- `Doctor`: místo jednoho pole `contact` má samostatné `phone` a `email`; obě jsou povinné a validované (`med_validate_phone`, `med_validate_email`). Starší JSON s polem `contact` se při načtení migruje.
+- `QUALIFICATION_CATALOG` + `med_parse_qualifications` (jen čísla/rozsahy z katalogu), `med_qualification_catalog_text`, `med_normalize_qualification`; model i rozhraní odmítají volný text; výběr kvalifikace v `P → K` je také jen číselný.
 - `Project.set_availability` a `edit_availability_editor`: mřížka 14 přepínatelných položek, invariant alespoň jedné dostupné směny; editor je součástí `D → U` i nabídky po `L → U`.
 - Export HTML/CSV přepracován na oddělené telefonní a e-mailové sloupce; aktualizovány testy, README a tato dokumentace.
 
@@ -1125,19 +1153,19 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 
 1. **Pevné typy směn:** pouze `DENNI` a `NOCNI` (dvanáctihodinové), jak odpovídá zadání. Jiné typy směn by vyžadovaly úpravu kódu.
 2. **Pevné časy v kalendáři:** denní 07:00–19:00, noční 19:00–07:00 (v zadání nejsou určeny); změna na jednom místě v `src/output.py`.
-3. **PDF se vytváří přes prohlížeč:** aplikace negeneruje PDF soubor přímo (bez knihoven třetích stran); HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“, které v prohlížeči otevře tiskový dialog. Je to spolehlivé a se správnou češtinou.
+3. **PDF se vytváří přes prohlížeč:** aplikace negeneruje PDF soubor přímo (bez knihoven třetích stran); HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“, které v prohlížeči otevře tiskový dialog. Aplikace HTML soubor v prohlížeči sama neotvírá (modul `webbrowser` není součástí učiva) – uživatel soubor otevře ručně.
 4. **Týdny jsou bloky od začátku období:** pravidla `pocet … tyden` počítají sedmidenní bloky od prvního dne rozpisu (včetně posledního neúplného), nikoli kalendářní týdny podle data. Při začátku v pondělí splývají.
 5. **Volno je jen na souvislý rozsah dnů:** v `D → V` lze zadat jedno období od–do (volitelně jen denní/noční); nelze jedním krokem zadat nesouvislý seznam jednotlivých dnů (lze přidat více volna za sebou). Týdenní dostupnost pokrývá pravidelné dny.
 6. **Omezená množina typů pravidel a pevný katalog kvalifikací:** interaktivní menu nabízí všechny druhy pravidel ze zadání a jejich kombinace; zcela nový druh pravidla (např. „po noční alespoň 24 hodin volna“ nebo podmíněná pravidla „když A, tak B“) vyžaduje doplnění kódu podle kapitoly 3.7. Kvalifikace jsou pevně dané číselným katalogem `QUALIFICATION_CATALOG` (10 položek); novou kvalifikaci lze přidat jen doplněním položky do tohoto katalogu v `src/project.py` (záměrně, aby uživatel nemohl zadávat nesmysly).
-7. **Telefon a e-mail jsou povinné:** bez platného telefonu (6–15 číslic) a e-mailu ve tvaru `jmeno@domena.tld` nelze lékaře přidat; starší projekty s prázdnými kontaktními údaji lze načíst, ale při úpravě je třeba je doplnit.
+7. **Telefon a e-mail jsou povinné:** bez platného telefonu (6–15 číslic) a e-mailu ve tvaru `jmeno@domena.tld` nelze lékaře přidat; e-mail se kontroluje jednoduše metodami řetězce (bez regulárních výrazů). Starší projekty s prázdnými kontaktními údaji lze načíst, ale při úpravě je třeba je doplnit.
 8. **Změna zadání během generování jen přes `x`:** běžící výpočet se nepřepočítává za chodu; uživatel příkazem `x` výpočet přeruší, upraví data a spustí nové generování. `r` restartuje se stejným zadáním.
 9. **Ruční úpravy mohou být neplatné:** uživatel může po varování potvrdit i neúplný rozpis (chybějící lékař) nebo rozpis porušující pravidla; takový rozpis je zřetelně označen (`CHYBÍ`, „s upozorněními“) a při zobrazení/úpravě/exportu se validuje znovu. Je to záměr (umožňuje ručně řešit výjimky), není to tichá chyba.
 10. **Pořadí řešení v LIMIT N:** které konkrétní N řešení se najde, závisí na časování procesů; všechna jsou platná a různá, ale výběr není deterministický. Reprodukovatelný výběr lze získat s `procesy 1`.
 11. **Automatické hledání:** interaktivní aplikace vždy hledá první platný rozpis (LIMIT 1), takže se uživatel nesetká s volbou režimu ani s ukládáním milionů řešení. Režimy BEZ/LIMIT/TIMEOUT a `max_ulozit` zůstávají jen ve vnitřním enginu a testech.
 12. **Žádné obnovení výpočtu po pádu:** logy umožňují analýzu, ale rozdělané úkoly se po pádu začínají znovu; není to checkpointování.
 13. **Stav pracovníků je přibližný:** počet uzlů se aktualizuje po 5000 krocích; `úkoly hotové: 0/N` těsně po dosažení limitu znamená, že úlohy byly přerušeny, ne dokončeny.
-14. **Logování řešení je výběrové:** u velkých úloh se logují první řešení a pak každé tisící; přesné počty jsou na konci úloh a v hlavním logu. Po tvrdém pádu může chybět poslední sekunda běžných řádků (klíčové události se ukládají hned).
-15. **Dvě instance bez koordinace:** nesdílejí nastavení počtu procesů; obě mohou použít výchozí počet jader. Doporučuje se ručně snížit `P → P`.
+14. **Logování řešení je výběrové:** u velkých úloh se logují první řešení a pak každé tisící; přesné počty jsou na konci úloh a v hlavním logu. Každý řádek se ihned `flush()`uje, ale bez `fsync` může po tvrdém pádu chybět poslední zápis operačního systému.
+15. **Dvě instance bez koordinace:** nesdílejí nastavení počtu procesů; výchozí počet jsou 2 procesy, lze změnit v `P → P`.
 16. **Windows nebyl při vývoji fyzicky k dispozici:** vývoj a testy proběhly na macOS s Pythonem 3.13 a 3.14.7 (macOS používá stejnou metodu `spawn` jako Windows, takže chování procesů je ověřené). `bin\run.bat` a kódování jsou připraveny pro Windows; před odevzdáním je vhodné ověřit spuštění na školním PC (kapitola 10.5).
 17. **Vzhled konzole:** po dokončení generování se souhrn vypíše asynchronně, takže se výzva `>` může vizuálně objevit před ním; je to kosmetická záležitost konzole.
 18. **Projekty jsou lokální:** JSON soubory v `data/` se necommitují do Gitu (ignoruje je `.gitignore`); pro přenos mezi počítači je třeba soubor zkopírovat (nebo použít ZIP projektu).
@@ -1180,16 +1208,28 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 
 # 13. Použité zdroje
 
-- **Zadání projektu:** „Plánování služeb lékařů v nemocnici“ a doprovodné dokumenty `zadani.md`, `dokumentace.md`, `pokyny.md`, `rules.md`, `hodnoceni.md` (školní materiály).
-- **Školní materiály k vláknům a procesům:** složka `komunikace_python` (README a ukázky 01–15: vlákna, `queue.Queue`, `Lock`, `Event`, `Process`, `multiprocessing.Queue`, `Pipe`, `Value`, `Array`, `Manager`). Odtud vychází základní myšlenka použití `Process`, `Queue` a `Event`; kód projektu je vlastní.
+- **Zadání projektu:** Moodle SPŠE Ječná, kurz PV C4abc 2026/2027 – stránka „I. Plánování směn v malé nemocnici“ (<https://moodle.spsejecna.cz/mod/page/view.php?id=20328>), pravidla projektu „Jak zpracovat programátorský projekt nebo jeho část?“, „Jak zpracovat dokumentaci?“, „Co a jak se bude hodnotit?“ a „Jaké platí povinnosti a jaká jsou omezení?“.
+- **Výuková témata PV (Moodle, kurz PV C4abc 2026/2027, <https://moodle.spsejecna.cz/course/view.php?id=314>):**
+  - 1 Basics (proměnné, vstupy, podmínky, cykly, formátování řetězců),
+  - 2 Errors and Exceptions (kontrola vstupu, výjimky),
+  - 3 Collections (list, tuple, set, dict),
+  - 4 String processing (metody řetězců; regulární výrazy jsme v projektu nepoužili),
+  - 5 Object oriented programming (třídy, konstruktory, `@property`, `@classmethod`, statické metody),
+  - 6 Closure (vnořené funkce),
+  - 7 Modul, Package and code management (`sys.argv`, `if __name__ == "__main__"`),
+  - 8 Dědičnost, Interface (dědičnost výjimek, `super()`),
+  - 9 Coroutine, Generator (`yield`),
+  - 10 Lambda (pouze `map`; `lambda` v projektu není),
+  - 11 Unit testing (`unittest`),
+  - 12 Parallel programming (`multiprocessing.Process`, `Queue`, `Event`, `Value`, `threading.Thread`, `queue.Queue`),
+  - 13 Práce se souborovým systémem (textové soubory, CSV, JSON, `os`, `shutil`).
 - **Oficiální dokumentace Pythonu (standardní knihovna):**
   - `multiprocessing` – <https://docs.python.org/3/library/multiprocessing.html>
   - `threading`, `queue` – <https://docs.python.org/3/library/threading.html>, <https://docs.python.org/3/library/queue.html>
   - `datetime` – <https://docs.python.org/3/library/datetime.html>
-  - `json`, `csv`, `html` – <https://docs.python.org/3/library/json.html>, <https://docs.python.org/3/library/csv.html>, <https://docs.python.org/3/library/html.html>
-  - `unittest` – <https://docs.python.org/3/library/unittest.html>
+  - `json`, `csv`, `unittest` – <https://docs.python.org/3/library/json.html>, <https://docs.python.org/3/library/csv.html>, <https://docs.python.org/3/library/unittest.html>
   - Formát iCalendar (`.ics`) – RFC 5545 (veřejná specifikace).
-- **Vlastní projekty autorky** (styl kódu, komentářů a README): `DesignovaHraFinal` (textová konfigurace `svet.txt`, třída `Configuration`, Javadoc), `Nanoomega` (konzolové menu), cvičení v Pythonu (kolekce, testy) – použity jen jako inspirace pro styl, žádný kód nebyl převzat.
+- **AI asistence:** Při návrhu, refaktoringu a vysvětlování kódu byl použit AI asistent OpenCode (model DeepSeek). Nejde o převzatý kód třetích stran; autorka projektu za výsledný kód odpovídá podle pravidel kurzu.
 
 ---
 

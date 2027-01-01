@@ -10,14 +10,14 @@ Autor: Anastasiia Liashenko
 
 import json
 import os
-import re
 from datetime import date, datetime, timedelta
 
 from .configuration import (
-    Configuration, Rule, DAY, NIGHT, SHIFTS, DAY_NAMES, strip_diacritics
+    Configuration, Rule, DAY, NIGHT, SHIFTS, DAY_NAMES, med_strip_diacritics,
+    med_ensure_directory,
 )
-from .solver import score_schedule
-from .validation import validate_teams
+from .solver import med_score_schedule
+from .validation import med_validate_teams
 
 # Pevný číselný katalog kvalifikací. Uživatel nikdy nepíše kvalifikaci ručně,
 # vybírá jen čísla z tohoto seznamu (aby nevznikaly překlepy a nesmysly).
@@ -49,18 +49,18 @@ AREA_NAMES = {"celkem": "za celé období", "tyden": "v každém týdnu"}
 RANGE_NAMES = {"vse": "všechny dny", "vsedni": "všední dny", "vikend": "víkend"}
 
 
-def format_date(date_value):
+def med_format_date(date_value):
     return date_value.strftime("%d.%m.%Y")
 
 
-def format_period(start, number_of_days):
+def med_format_period(start, number_of_days):
     end = start + timedelta(days=number_of_days - 1)
     if number_of_days == 1:
-        return format_date(start)
-    return "%s – %s" % (format_date(start), format_date(end))
+        return med_format_date(start)
+    return "%s – %s" % (med_format_date(start), med_format_date(end))
 
 
-def days_text(count):
+def med_days_text(count):
     """Správný český tvar: 1 den, 2 dny, 5 dní."""
     if count == 1:
         return "1 den"
@@ -69,19 +69,36 @@ def days_text(count):
     return "%d dní" % count
 
 
-def parse_date(text):
+def med_parse_date(text):
     """Přijme 2026-01-05, 5.1.2026, 05.01.2026 nebo 5/1/2026."""
     text = text.strip()
-    for fmt in ("%Y-%m-%d", "%d.%m.%Y", "%d.%m.%y", "%d/%m/%Y"):
-        try:
-            return datetime.strptime(text, fmt).date()
-        except ValueError:
-            pass
-    raise ValueError("Neplatné datum '%s'. Použij např. 2026-01-05 nebo 5.1.2026." % text)
+    try:
+        if "-" in text:
+            parts = text.split("-")
+            if len(parts) != 3:
+                raise ValueError
+            year, month, day = int(parts[0]), int(parts[1]), int(parts[2])
+        elif "." in text:
+            parts = text.split(".")
+            if len(parts) != 3:
+                raise ValueError
+            day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
+            if len(parts[2]) <= 2:
+                year += 2000 if year <= 68 else 1900
+        elif "/" in text:
+            parts = text.split("/")
+            if len(parts) != 3:
+                raise ValueError
+            day, month, year = int(parts[0]), int(parts[1]), int(parts[2])
+        else:
+            raise ValueError
+        return date(year, month, day)
+    except ValueError:
+        raise ValueError("Neplatné datum '%s'. Použij např. 2026-01-05 nebo 5.1.2026." % text)
 
 
 def _day_from_token(token):
-    t = strip_diacritics(token).strip()
+    t = med_strip_diacritics(token).strip()
     if t in DAY_MAP:
         return DAY_MAP[t]
     if t.isdigit() and 1 <= int(t) <= 7:
@@ -89,7 +106,7 @@ def _day_from_token(token):
     raise ValueError(t)
 
 
-def parse_weekdays(text):
+def med_parse_weekdays(text):
     """Převede text na množinu dnů v týdnu (0 = pondělí … 6 = neděle).
 
     Podporuje: vse, zadne, vsedni, vikend, po út st čt pá so ne, čísla 1-7,
@@ -100,7 +117,7 @@ def parse_weekdays(text):
         raise ValueError("Zadej dny, např. 'po út st čt pá' nebo 'vse' nebo 'zadne'.")
     result_value = set()
     for token in replaced.split():
-        t = strip_diacritics(token).strip()
+        t = med_strip_diacritics(token).strip()
         if t in ("vse", "vsechny", "vsechno", "all", "*"):
             result_value.update(range(7))
         elif t in ("zadne", "zadny", "zadnou", "nikdy", "zadne_dny", "-"):
@@ -128,7 +145,7 @@ def parse_weekdays(text):
     return result_value
 
 
-def weekday_text(days):
+def med_weekday_text(days):
     days = set(days)
     if days == set(range(7)):
         return "všechny dny"
@@ -137,9 +154,9 @@ def weekday_text(days):
     return ", ".join(DAY_ABBREVIATIONS[i] for i in sorted(days))
 
 
-def parse_day_range(text):
+def med_parse_day_range(text):
     """Převede text na 'vse', 'vsedni' nebo 'vikend'."""
-    t = strip_diacritics(text).strip()
+    t = med_strip_diacritics(text).strip()
     if t in ("", "v", "vse", "vsechny", "vsechno", "all"):
         return "vse"
     if t in ("vs", "vsedni", "vsednich", "pracovni"):
@@ -149,7 +166,7 @@ def parse_day_range(text):
     raise ValueError("Nerozumím rozsahu '%s'. Použij: vse, vsedni nebo vikend." % text)
 
 
-def range_to_days(configuration, range_value):
+def med_range_to_days(configuration, range_value):
     """Vrátí množinu indexů dní období pro rozsah 'vse'/'vsedni'/'vikend'."""
     result_value = set()
     for day in range(configuration.number_of_days):
@@ -173,7 +190,7 @@ _LEGACY_QUALIFICATIONS = {
 }
 
 
-def normalize_qualification(text):
+def med_normalize_qualification(text):
     """Převede název/starý zápis kvalifikace na položku katalogu; jinak chyba."""
     if not isinstance(text, str):
         raise ValueError("Kvalifikace musí být název z katalogu.")
@@ -181,22 +198,22 @@ def normalize_qualification(text):
     if not t:
         raise ValueError("Prázdný název kvalifikace.")
     for key_value, value in _LEGACY_QUALIFICATIONS.items():
-        if strip_diacritics(t) == key_value:
+        if med_strip_diacritics(t) == key_value:
             return value
     for qualifications in QUALIFICATION_CATALOG:
-        if strip_diacritics(t) == strip_diacritics(qualifications):
+        if med_strip_diacritics(t) == med_strip_diacritics(qualifications):
             return qualifications
     raise ValueError(
         "Kvalifikace '%s' není v katalogu. Povolené jsou jen kvalifikace z číselného seznamu." % text
     )
 
 
-def qualification_catalog_text():
+def med_qualification_catalog_text():
     """Vrátí naformátovaný číselný seznam kvalifikací."""
     return "\n".join("  %2d) %s" % (i, k) for i, k in enumerate(QUALIFICATION_CATALOG, start=1))
 
 
-def parse_numbers(text, count, default_all=False):
+def med_parse_numbers(text, count, default_all=False):
     """Převede '1,3-5' na seřazený seznam indexů 0..pocet-1.
 
     Prázdný vstup znamená všechny (vychozi_vse=True), jinak chybu.
@@ -235,10 +252,10 @@ def parse_numbers(text, count, default_all=False):
 
 
 def _normalize_key(text):
-    return strip_diacritics((text or "").strip()).lower()
+    return med_strip_diacritics((text or "").strip()).lower()
 
 
-def parse_qualifications(value):
+def med_parse_qualifications(value):
     """Převede čísla z katalogu (např. '1,3') nebo seznam názvů na kvalifikace.
 
     Řetězec musí obsahovat jen čísla / rozsahy z číselného katalogu; volný text
@@ -249,7 +266,7 @@ def parse_qualifications(value):
     if isinstance(value, str):
         if not value.strip() or value.strip() == "-":
             return []
-        indexes = parse_numbers(value, len(QUALIFICATION_CATALOG), default_all=False)
+        indexes = med_parse_numbers(value, len(QUALIFICATION_CATALOG), default_all=False)
         return [QUALIFICATION_CATALOG[i] for i in indexes]
     if isinstance(value, (list, tuple, set)):
         result_value = set()
@@ -264,7 +281,7 @@ def parse_qualifications(value):
                     raise ValueError("Číslo kvalifikace %s není v katalogu (1 až %d)." % (
                         item, len(QUALIFICATION_CATALOG)))
             else:
-                result_value.add(normalize_qualification(item))
+                result_value.add(med_normalize_qualification(item))
         return [k for k in QUALIFICATION_CATALOG if k in result_value]
     raise ValueError("Kvalifikace musí být zadané čísly z katalogu.")
 
@@ -274,7 +291,7 @@ def _safe_qualifications(entries):
     result_value = []
     for item in entries or []:
         try:
-            qualification = normalize_qualification(item)
+            qualification = med_normalize_qualification(item)
         except ValueError:
             continue
         if qualification not in result_value:
@@ -285,7 +302,7 @@ def _safe_qualifications(entries):
 _PHONE_CHARS = set("+0123456789 -()")
 
 
-def validate_phone(text):
+def med_validate_phone(text):
     """Zkontroluje telefon (jen číslice, +, mezery, pomlčky, závorky; min. 6 číslic)."""
     phone = (text or "").strip()
     if not phone:
@@ -298,20 +315,26 @@ def validate_phone(text):
     return phone
 
 
-_EMAIL_PATTERN = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-
-
-def validate_email(text):
-    """Základní kontrola e-mailu (něco@neco.tečka)."""
+def med_validate_email(text):
+    """Základní kontrola e-mailu (něco@neco.tečka) pomocí metod řetězce."""
     email = (text or "").strip()
     if not email:
         raise ValueError("E-mail nesmí být prázdný.")
-    if not _EMAIL_PATTERN.match(email):
+    valid = True
+    if " " in email or "\t" in email or "\n" in email or email.count("@") != 1:
+        valid = False
+    else:
+        local_part, domain = email.split("@")
+        if not local_part or "." not in domain:
+            valid = False
+        elif domain.startswith(".") or domain.endswith("."):
+            valid = False
+    if not valid:
         raise ValueError("Neplatný e-mail '%s'. Použij tvar jmeno@example.cz." % email)
     return email
 
 
-def safe_filename(text, default_value="projekt"):
+def med_safe_filename(text, default_value="projekt"):
     characters = []
     for character in text.strip():
         if character.isalnum() or character in ("-", "_"):
@@ -342,9 +365,9 @@ class Doctor:
             date_from = item["od"]
             date_to = item["do"]
             if isinstance(date_from, str):
-                date_from = parse_date(date_from)
+                date_from = med_parse_date(date_from)
             if isinstance(date_to, str):
-                date_to = parse_date(date_to)
+                date_to = med_parse_date(date_to)
             shift = item.get("smena")
             if shift is not None:
                 shift = int(shift)
@@ -377,8 +400,8 @@ class Doctor:
 
     def availability_description(self):
         base_config = "denní: %s | noční: %s" % (
-            weekday_text(self.availability[DAY]),
-            weekday_text(self.availability[NIGHT]),
+            med_weekday_text(self.availability[DAY]),
+            med_weekday_text(self.availability[NIGHT]),
         )
         if self.days_off:
             days_off_text = []
@@ -388,9 +411,9 @@ class Doctor:
                 else:
                     shift = "denní" if v["smena"] == DAY else "noční"
                 if v["od"] == v["do"]:
-                    period = format_date(v["od"])
+                    period = med_format_date(v["od"])
                 else:
-                    period = "%s – %s" % (format_date(v["od"]), format_date(v["do"]))
+                    period = "%s – %s" % (med_format_date(v["od"]), med_format_date(v["do"]))
                 days_off_text.append("%s (%s)" % (period, shift))
             base_config += " | volno: " + ", ".join(days_off_text)
         return base_config
@@ -405,7 +428,7 @@ class Doctor:
             "kvalifikace": list(self.qualifications),
             "dostupnost": [sorted(self.availability[DAY]), sorted(self.availability[NIGHT])],
             "volna": [
-                {"od": v["od"].isoformat(), "do": v["do"].isoformat(), "smena": v["smena"]}
+                {"od": v["od"].strftime("%Y-%m-%d"), "do": v["do"].strftime("%Y-%m-%d"), "smena": v["smena"]}
                 for v in self.days_off
             ],
         }
@@ -437,12 +460,15 @@ class Schedule:
         self.name = name
         if isinstance(created_at, str):
             try:
-                created_at = datetime.fromisoformat(created_at)
+                date_part, time_part = created_at.split("T")
+                year, month, day = [int(x) for x in date_part.split("-")]
+                hour, minute, second = [int(x) for x in time_part.split(":")]
+                created_at = datetime(year, month, day, hour, minute, second)
             except ValueError:
                 created_at = datetime.now()
         self.created_at = created_at
         if isinstance(start, str):
-            start = date.fromisoformat(start)
+            start = med_parse_date(start)
         self.start = start
         self.number_of_days = int(number_of_days)
         self.selected_ids = [int(i) for i in selected_ids]
@@ -460,14 +486,14 @@ class Schedule:
 
     @property
     def period_text(self):
-        return format_period(self.start, self.number_of_days)
+        return med_format_period(self.start, self.number_of_days)
 
     def to_dict(self):
         return {
             "id": self.id,
             "nazev": self.name,
-            "vytvoreno": self.created_at.isoformat(timespec="seconds"),
-            "start": self.start.isoformat(),
+            "vytvoreno": self.created_at.strftime("%Y-%m-%dT%H:%M:%S"),
+            "start": self.start.strftime("%Y-%m-%d"),
             "pocet_dni": self.number_of_days,
             "vybrani_ids": list(self.selected_ids),
             "tymy": [list(t) for t in self.teams],
@@ -508,7 +534,7 @@ class Project:
         self.companions = []  # lékař A jen s někým z uvedených
         self.requirements = []   # požadavky na kvalifikaci na směně
         self.preferences = []  # měkké preference (skóre)
-        self.processes = max(1, min(8, os.cpu_count() or 2))
+        self.processes = 2
         self.schedules = []
 
     # ------------------------------------------------------------------
@@ -534,11 +560,11 @@ class Project:
             raise ValueError("Jméno nesmí být prázdné.")
         if not last_name:
             raise ValueError("Příjmení nesmí být prázdné.")
-        new_items = strip_diacritics(("%s %s" % (first_name, last_name)).strip()).lower()
+        new_items = med_strip_diacritics(("%s %s" % (first_name, last_name)).strip()).lower()
         for doctor in self.doctors:
             if doctor.id == excluded_id:
                 continue
-            existing = strip_diacritics(doctor.name).lower()
+            existing = med_strip_diacritics(doctor.name).lower()
             if existing == new_items:
                 raise ValueError("Lékař '%s %s' už v projektu je. Použij jiné jméno (třeba střední jméno)." % (
                     first_name, last_name))
@@ -546,9 +572,9 @@ class Project:
 
     def add_doctor(self, first_name, last_name, phone="", email="", qualifications=None):
         first_name, last_name = self._validate_names(first_name, last_name)
-        phone = validate_phone(phone)
-        email = validate_email(email)
-        qualifications = parse_qualifications(qualifications) if qualifications is not None else []
+        phone = med_validate_phone(phone)
+        email = med_validate_email(email)
+        qualifications = med_parse_qualifications(qualifications) if qualifications is not None else []
         doctor = Doctor(
             self.next_doctor_id, first_name, last_name, phone, email, qualifications=qualifications,
         )
@@ -564,9 +590,9 @@ class Project:
         new_first_name = doctor.first_name if first_name is None else first_name
         new_last_name = doctor.last_name if last_name is None else last_name
         new_first_name, new_last_name = self._validate_names(new_first_name, new_last_name, excluded_id=doctor_id)
-        new_phone = doctor.phone if phone is None else validate_phone(phone)
-        new_email = doctor.email if email is None else validate_email(email)
-        new_qualifications = doctor.qualifications if qualifications is None else parse_qualifications(qualifications)
+        new_phone = doctor.phone if phone is None else med_validate_phone(phone)
+        new_email = doctor.email if email is None else med_validate_email(email)
+        new_qualifications = doctor.qualifications if qualifications is None else med_parse_qualifications(qualifications)
         doctor.first_name = new_first_name
         doctor.last_name = new_last_name
         doctor.phone = new_phone
@@ -651,7 +677,7 @@ class Project:
         if doctor is None:
             raise ValueError("Lékař s číslem %s neexistuje." % doctor_id)
         if date_to < date_from:
-            raise ValueError("Konec volna (%s) je před začátkem (%s)." % (format_date(date_to), format_date(date_from)))
+            raise ValueError("Konec volna (%s) je před začátkem (%s)." % (med_format_date(date_to), med_format_date(date_from)))
         if shift is not None and shift not in (DAY, NIGHT):
             raise ValueError("Neplatný typ směny.")
         doctor.days_off.append({"od": date_from, "do": date_to, "smena": shift})
@@ -693,7 +719,7 @@ class Project:
         if number_of_days < 1 or number_of_days > 366:
             raise ValueError("Počet dní musí být 1 až 366.")
         selected = self.selected_doctors(selected_ids)
-        description = "Projekt: %s | %s" % (self.name, format_period(start, number_of_days))
+        description = "Projekt: %s | %s" % (self.name, med_format_period(start, number_of_days))
         k = Configuration(description, start, number_of_days)
         k.doctor_list = [d.name for d in selected]
         k.doctor_index = {d.name: i for i, d in enumerate(selected)}
@@ -755,7 +781,7 @@ class Project:
             if rule["druh"] == "nesmi_spolu":
                 rules.append(Rule("nesmi_spolu", "dvojice nesmí spolu", 0, doctor1=i1, doctor2=i2))
             else:
-                days = range_to_days(k, rule.get("dny", "vse"))
+                days = med_range_to_days(k, rule.get("dny", "vse"))
                 rules.append(Rule(
                     "spolu_jen", "dvojice spolu jen (%s)" % RANGE_NAMES.get(rule.get("dny", "vse")), 0,
                     doctor1=i1, doctor2=i2, days=days,
@@ -770,7 +796,7 @@ class Project:
             ))
         for rule in self.requirements:
             shift = DAY if rule["smena"] == "DENNI" else NIGHT
-            days = range_to_days(k, rule.get("dny", "vse"))
+            days = med_range_to_days(k, rule.get("dny", "vse"))
             k.requirements.append({
                 "smena": shift, "dny": days, "kvalifikace": rule["kvalifikace"],
                 "minimum": int(rule["minimum"]), "radek": 0,
@@ -783,7 +809,7 @@ class Project:
             if rule["doktor"] not in index_by_id:
                 continue
             shift = DAY if rule["smena"] == "DENNI" else NIGHT
-            days = range_to_days(k, rule.get("dny", "vse"))
+            days = med_range_to_days(k, rule.get("dny", "vse"))
             rules.append(Rule(
                 "preference", "preference (%s)" % self.find_doctor(rule["doktor"]).name, 0,
                 doctor=index_by_id[rule["doktor"]], shift=shift, days=days,
@@ -826,7 +852,7 @@ class Project:
         )
         self.next_schedule_id += 1
         self.schedules.append(schedule)
-        self.validate_schedule(schedule)
+        self.med_validate_schedule(schedule)
         return schedule
 
     def add_schedule_from_result(self, start, number_of_days, selected_ids, team_indexes, score=0, source="vygenerováno"):
@@ -839,7 +865,7 @@ class Project:
             raise ValueError("Rozpis s číslem %s neexistuje." % schedule_id)
         self.schedules.remove(schedule)
 
-    def validate_schedule(self, schedule):
+    def med_validate_schedule(self, schedule):
         """Aktualizuje rozpis.problemy a rozpis.skore podle aktuálních pravidel."""
         try:
             k = self.build_configuration(schedule.start, schedule.number_of_days, schedule.selected_ids)
@@ -850,9 +876,9 @@ class Project:
         problems = []
         if missing:
             problems.append("Rozpis obsahuje neexistujícího lékaře (ID %s)." % ", ".join(map(str, sorted(missing))))
-        problems.extend(validate_teams(k, team_indexes))
+        problems.extend(med_validate_teams(k, team_indexes))
         schedule.problems = problems
-        schedule.score = score_schedule(k, team_indexes)
+        schedule.score = med_score_schedule(k, team_indexes)
         return problems
 
     # ------------------------------------------------------------------
@@ -911,7 +937,7 @@ class Project:
         for requirement in data.get("pozadavky", []):
             requirement = dict(requirement)
             try:
-                requirement["kvalifikace"] = normalize_qualification(requirement.get("kvalifikace", ""))
+                requirement["kvalifikace"] = med_normalize_qualification(requirement.get("kvalifikace", ""))
             except ValueError:
                 continue
             project.requirements.append(requirement)
@@ -921,13 +947,10 @@ class Project:
 
     def save_action(self, path_value):
         folder = os.path.dirname(os.path.abspath(path_value))
-        if folder:
-            os.makedirs(folder, exist_ok=True)
-        temporary = path_value + ".tmp"
-        with open(temporary, "w", encoding="utf-8") as file_name:
+        med_ensure_directory(folder)
+        with open(path_value, "w", encoding="utf-8") as file_name:
             json.dump(self.to_dict(), file_name, ensure_ascii=False, indent=2)
             file_name.write("\n")
-        os.replace(temporary, path_value)
 
     @classmethod
     def load_action(cls, path_value):
@@ -944,7 +967,7 @@ class Project:
             raise ValueError("Soubor projektu '%s' je poškozený: %s" % (path_value, error))
 
 
-def list_projects(folder):
+def med_list_projects(folder):
     """Vrátí seřazené cesty k souborům projektů (.json) ve složce."""
     if not os.path.isdir(folder):
         return []

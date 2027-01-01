@@ -11,6 +11,7 @@ venv/
 # Výstupy běhu aplikace (vytvářejí se až za běhu)
 logs/
 outputs/
+test/_tmp/
 *.log
 
 # Uživatelská data projektu (vznikají až při práci v aplikaci)

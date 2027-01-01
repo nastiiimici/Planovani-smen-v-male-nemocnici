@@ -9,31 +9,41 @@ Autor: Anastasiia Liashenko
 """
 
 import csv
-import html
 import os
-from datetime import datetime, time, timedelta, timezone
+from datetime import datetime, timedelta
 
-from .configuration import DAY_NAMES, SHIFTS, DAY, NIGHT
+from .configuration import DAY_NAMES, SHIFTS, DAY, NIGHT, med_ensure_directory
 
 
-def format_time(seconds):
+def med_escape_html(value):
+    """Jednoduché ošetření textu pro HTML pomocí metod řetězce."""
+    text = str(value)
+    text = text.replace("&", "&amp;")
+    text = text.replace("<", "&lt;")
+    text = text.replace(">", "&gt;")
+    text = text.replace('"', "&quot;")
+    text = text.replace("'", "&#x27;")
+    return text
+
+
+def med_format_time(seconds):
     """Převede počet sekund na text s tisícinami."""
     return ("%.3f s" % seconds).replace(".", ",")
 
 
-def day_date(configuration, day):
+def med_day_date(configuration, day):
     """Vrátí datum (objekt date) pro index dne 0..N-1."""
     return configuration.start + timedelta(days=day)
 
 
-def team_text(configuration, team):
+def med_team_text(configuration, team):
     """Vrátí jména lékařů v sestavě oddělená čárkou."""
     if not team:
         return "-"
     return ", ".join(configuration.doctor_list[doctor] for doctor in team)
 
 
-def format_table(configuration, schedule, number=None, score=None):
+def med_format_table(configuration, schedule, number=None, score=None):
     """Vytvoří přehlednou textovou tabulku rozpisu (po dnech)."""
     lines = []
     if number is not None:
@@ -44,13 +54,13 @@ def format_table(configuration, schedule, number=None, score=None):
     header = ["Den", "Datum", "Den v týdnu", "Denní služba", "Noční služba"]
     data = []
     for day in range(configuration.number_of_days):
-        date_value = day_date(configuration, day)
+        date_value = med_day_date(configuration, day)
         data.append([
             str(day + 1),
             date_value.strftime("%d.%m.%Y"),
             DAY_NAMES[date_value.weekday()],
-            team_text(configuration, schedule[2 * day]),
-            team_text(configuration, schedule[2 * day + 1]),
+            med_team_text(configuration, schedule[2 * day]),
+            med_team_text(configuration, schedule[2 * day + 1]),
         ])
     widths = [len(header[i]) for i in range(5)]
     for line in data:
@@ -67,7 +77,7 @@ def format_table(configuration, schedule, number=None, score=None):
 
 def _html_page(configuration, run_info, stored, export_time):
     """Vytvoří obsah HTML přehledu."""
-    esc = html.escape
+    esc = med_escape_html
     parts = []
     parts.append("<!DOCTYPE html>")
     parts.append('<html lang="cs">')
@@ -100,7 +110,7 @@ def _html_page(configuration, run_info, stored, export_time):
     parts.append("<p><strong>Stav výpočtu:</strong> %s</p>" % esc(str(run_info.get("duvod_text", ""))))
     parts.append("<p><strong>Nalezeno celkem:</strong> %d, <strong>uloženo v tomto přehledu:</strong> %d</p>"
                  % (int(run_info.get("nalezeno_celkem", 0)), len(stored)))
-    parts.append("<p><strong>Doba výpočtu:</strong> %s</p>" % esc(format_time(run_info.get("cas", 0.0))))
+    parts.append("<p><strong>Doba výpočtu:</strong> %s</p>" % esc(med_format_time(run_info.get("cas", 0.0))))
     if run_info.get("poznamka"):
         parts.append("<p><strong>Poznámka:</strong> %s</p>" % esc(str(run_info.get("poznamka"))))
     parts.append("</div>")
@@ -114,12 +124,12 @@ def _html_page(configuration, run_info, stored, export_time):
                      "<th>Denní služba</th><th>Noční služba</th></tr></thead>")
         parts.append("<tbody>")
         for day in range(configuration.number_of_days):
-            date_value = day_date(configuration, day)
+            date_value = med_day_date(configuration, day)
             parts.append(
                 "<tr><td>%d</td><td>%s</td><td>%s</td><td class=\"denni\">%s</td><td class=\"nocni\">%s</td></tr>"
                 % (day + 1, date_value.strftime("%d.%m.%Y"), esc(DAY_NAMES[date_value.weekday()]),
-                   esc(team_text(configuration, schedule[2 * day])),
-                   esc(team_text(configuration, schedule[2 * day + 1])))
+                   esc(med_team_text(configuration, schedule[2 * day])),
+                   esc(med_team_text(configuration, schedule[2 * day + 1])))
             )
         parts.append("</tbody></table>")
     parts.append('<p class="paticka">Vygenerováno: %s. Školní projekt – plánování služeb lékařů.</p>'
@@ -128,7 +138,7 @@ def _html_page(configuration, run_info, stored, export_time):
     return "\n".join(parts)
 
 
-def write_html(path_value, configuration, run_info, stored):
+def med_write_html(path_value, configuration, run_info, stored):
     """Uloží HTML přehled všech uložených rozpisů."""
     export_time = datetime.now()
     content = _html_page(configuration, run_info, stored, export_time)
@@ -137,14 +147,14 @@ def write_html(path_value, configuration, run_info, stored):
     return path_value
 
 
-def write_csv(path_value, configuration, stored):
+def med_write_csv(path_value, configuration, stored):
     """Uloží všechny uložené rozpisy do CSV (dlouhý formát, vhodný pro Excel)."""
     with open(path_value, "w", encoding="utf-8-sig", newline="") as file_name:
         writer = csv.writer(file_name, delimiter=";")
         writer.writerow(["cislo_rozpisu", "skore", "den", "datum", "den_v_tydnu", "smena", "lekari"])
         for order, (schedule, score) in enumerate(stored, start=1):
             for day in range(configuration.number_of_days):
-                date_value = day_date(configuration, day)
+                date_value = med_day_date(configuration, day)
                 for shift in (DAY, NIGHT):
                     writer.writerow([
                         order,
@@ -153,7 +163,7 @@ def write_csv(path_value, configuration, stored):
                         date_value.strftime("%Y-%m-%d"),
                         DAY_NAMES[date_value.weekday()],
                         SHIFTS[shift],
-                        team_text(configuration, schedule[2 * day + shift]),
+                        med_team_text(configuration, schedule[2 * day + shift]),
                     ])
     return path_value
 
@@ -182,14 +192,14 @@ def _ics_event(configuration, shift_index, doctor, first_name, number, run_id, d
     """Vytvoří řádky jedné události kalendáře pro lékaře na dané směně."""
     day = shift_index // 2
     shift = shift_index % 2
-    date_value = day_date(configuration, day)
+    date_value = med_day_date(configuration, day)
     if shift == DAY:
-        start = datetime.combine(date_value, time(7, 0))
-        end = datetime.combine(date_value, time(19, 0))
+        start = datetime(date_value.year, date_value.month, date_value.day, 7, 0)
+        end = datetime(date_value.year, date_value.month, date_value.day, 19, 0)
         name = "Denní služba"
     else:
-        start = datetime.combine(date_value, time(19, 0))
-        end = datetime.combine(date_value + timedelta(days=1), time(7, 0))
+        start = datetime(date_value.year, date_value.month, date_value.day, 19, 0)
+        end = start + timedelta(hours=12)
         name = "Noční služba"
     description = "Rozpis č. %d, 12hodinová směna" % number
     uid = "schedule-%s-%d-%d-%d@shift-planner" % (run_id or "0", doctor, day, shift)
@@ -206,10 +216,10 @@ def _ics_event(configuration, shift_index, doctor, first_name, number, run_id, d
     ]
 
 
-def save_calendar(configuration, schedule, directory, number=1, run_id=""):
+def med_save_calendar(configuration, schedule, directory, number=1, run_id=""):
     """Uloží pro každého lékaře soubor .ics s jeho službami z daného rozpisu."""
-    os.makedirs(directory, exist_ok=True)
-    dtstamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    med_ensure_directory(directory)
+    dtstamp = datetime.now().strftime("%Y%m%dT%H%M%SZ")
     created = []
     for doctor, first_name in enumerate(configuration.doctor_list):
         lines = [
@@ -231,20 +241,20 @@ def save_calendar(configuration, schedule, directory, number=1, run_id=""):
     return created
 
 
-def save_outputs(configuration, run_info, stored, directory):
+def med_save_outputs(configuration, run_info, stored, directory):
     """Uloží HTML přehled, CSV a kalendáře .ics pro první rozpis.
 
     Vrací slovníček s cestami k vytvořeným souborům.
     """
-    os.makedirs(directory, exist_ok=True)
+    med_ensure_directory(directory)
     html_path = os.path.join(directory, "overview.html")
     csv_path = os.path.join(directory, "schedule.csv")
-    write_html(html_path, configuration, run_info, stored)
-    write_csv(csv_path, configuration, stored)
+    med_write_html(html_path, configuration, run_info, stored)
+    med_write_csv(csv_path, configuration, stored)
     calendars = []
     if stored:
         calendar_directory = os.path.join(directory, "calendar")
-        calendars = save_calendar(
+        calendars = med_save_calendar(
             configuration, stored[0][0], calendar_directory, number=1, run_id=run_info.get("run_id", "")
         )
     return {

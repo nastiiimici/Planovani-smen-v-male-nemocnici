@@ -9,15 +9,12 @@ Autor: Anastasiia Liashenko
 """
 
 import csv
-import html
 import os
 import shutil
-import webbrowser
 from datetime import datetime, timedelta
-from pathlib import Path
 
-from .configuration import Configuration, DAY_NAMES, DAY, NIGHT, SHIFTS
-from .output import save_calendar
+from .configuration import Configuration, DAY_NAMES, DAY, NIGHT, SHIFTS, med_ensure_directory
+from .output import med_save_calendar, med_escape_html
 
 
 def _export_doctor(project, doctor_id):
@@ -49,7 +46,7 @@ def _cell_values(project, schedule, index):
     return name_list, required, missing, text
 
 
-def format_table(project, schedule):
+def med_format_table(project, schedule):
     """Textová tabulka rozpisu po dnech (i s vyznačením chybějících lékařů)."""
     lines = []
     state = "v pořádku" if schedule.is_valid else "s upozorněními (%d)" % len(schedule.problems)
@@ -78,7 +75,7 @@ def format_table(project, schedule):
 
 
 def _html_page(project, schedule, export_time):
-    esc = html.escape
+    esc = med_escape_html
     state_text_value = "V pořádku – všechna pravidla jsou splněna." if schedule.is_valid else \
         "Nutná kontrola – rozpis má %d upozornění (viz níže)." % len(schedule.problems)
     parts = []
@@ -204,13 +201,13 @@ def _html_page(project, schedule, export_time):
     return "\n".join(parts)
 
 
-def write_html(path_value, project, schedule):
+def med_write_html(path_value, project, schedule):
     with open(path_value, "w", encoding="utf-8", newline="\n") as file_name:
         file_name.write(_html_page(project, schedule, datetime.now()))
     return path_value
 
 
-def write_csv(path_value, project, schedule):
+def med_write_csv(path_value, project, schedule):
     with open(path_value, "w", encoding="utf-8-sig", newline="") as file_name:
         writer = csv.writer(file_name, delimiter=";")
         writer.writerow([
@@ -232,7 +229,7 @@ def write_csv(path_value, project, schedule):
                 required = project.required_count_for(date_value, shift)
                 missing = max(0, required - len(ids))
                 writer.writerow([
-                    schedule.id, schedule.name, day + 1, date_value.isoformat(), DAY_NAMES[date_value.weekday()],
+                    schedule.id, schedule.name, day + 1, date_value.strftime("%Y-%m-%d"), DAY_NAMES[date_value.weekday()],
                     SHIFTS[shift], required, len(ids), missing, ", ".join(name_list),
                     ", ".join(phones), ", ".join(emails),
                 ])
@@ -250,21 +247,22 @@ def _configuration_for_calendar(project, schedule):
     return k, tuple(teams)
 
 
-def export_schedule(project, schedule, outputs_dir):
+def med_export_schedule(project, schedule, outputs_dir):
     """Vytvoří složku outputs/schedule-<id>/ s HTML, CSV a kalendáři .ics."""
+    med_ensure_directory(outputs_dir)
     directory = os.path.join(outputs_dir, "schedule-%d" % schedule.id)
     if os.path.isdir(directory):
         shutil.rmtree(directory)
-    os.makedirs(directory, exist_ok=True)
+    med_ensure_directory(directory)
     html_path = os.path.join(directory, "overview.html")
     csv_path = os.path.join(directory, "schedule.csv")
-    write_html(html_path, project, schedule)
-    write_csv(csv_path, project, schedule)
+    med_write_html(html_path, project, schedule)
+    med_write_csv(csv_path, project, schedule)
     calendar_directory = os.path.join(directory, "calendar")
     k, teams = _configuration_for_calendar(project, schedule)
     calendars = []
     if project.doctors:
-        calendars = save_calendar(
+        calendars = med_save_calendar(
             k, teams, calendar_directory, number=schedule.id, run_id="project-schedule-%d" % schedule.id
         )
     return {
@@ -273,12 +271,3 @@ def export_schedule(project, schedule, outputs_dir):
         "csv": csv_path,
         "calendars": calendars,
     }
-
-
-def open_in_browser(path_value):
-    """Otevře HTML přehled v systémovém prohlížeči (pokud je k dispozici)."""
-    try:
-        webbrowser.open(Path(path_value).resolve().as_uri())
-        return True
-    except Exception:
-        return False

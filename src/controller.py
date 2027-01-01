@@ -12,49 +12,51 @@ import multiprocessing
 import os
 import queue
 import time
-import traceback
 from datetime import datetime
 
-from .configuration import ConfigurationError, load_configuration, parse_mode, strip_diacritics
-from .solver import prepare_candidates, prepare_tasks, score_schedule
-from .log_manager import LogManager, tail_lines_value
-from .worker import worker_main
-from .output import format_time, format_table, save_outputs, save_calendar
+from .configuration import ConfigurationError, med_load_configuration, med_parse_mode, med_strip_diacritics, med_ensure_directory
+from .solver import med_prepare_candidates, med_prepare_tasks, med_score_schedule
+from .log_manager import LogManager, med_tail_lines_value
+from .worker import med_worker_main
+from .output import med_format_time, med_format_table, med_save_outputs, med_save_calendar
 
 # Kořen projektu (složka, ve které je main.py). Díky tomu aplikace najde data,
 # logy a výstupy i v případě, že ji spustíme z jiné pracovní složky (např. přímo
 # soubor src/app.py v PyCharmu).
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
+# Pracovní název režimu podle zadání (běžný uživatel hledá první platný rozpis).
+PEN_GUINE_MODE = "LIMIT 1"
 
-def number_text(value):
+
+def med_number_text(value):
     """Vrátí číslo jako text s českou desetinnou čárkou."""
     if isinstance(value, float) and value.is_integer():
         return str(int(value))
     return str(value).replace(".", ",")
 
 
-def max_store_text(max_store):
+def med_max_store_text(max_store):
     """Vrátí textový popis nastavení max_ulozit."""
     if max_store is None:
         return "všechny"
     return str(max_store)
 
 
-def mode_description(settings):
+def med_mode_description(settings):
     """Vrátí přehledný popis režimu a jeho parametru."""
     if settings.mode == "LIMIT":
         return "LIMIT %d" % settings.limit
     if settings.mode == "TIMEOUT":
-        return "TIMEOUT %s s" % number_text(settings.timeout)
-    return "BEZ OMEZENÍ (ukládat: %s)" % max_store_text(settings.max_store)
+        return "TIMEOUT %s s" % med_number_text(settings.timeout)
+    return "BEZ OMEZENÍ (ukládat: %s)" % med_max_store_text(settings.max_store)
 
 
-def effective_store_text(settings):
+def med_effective_store_text(settings):
     """Jak se v daném režimu chová ukládání řešení."""
     if settings.mode == "LIMIT":
         return "podle limitu (max. %d)" % settings.limit
-    return max_store_text(settings.max_store)
+    return med_max_store_text(settings.max_store)
 
 
 class RunSettings:
@@ -65,7 +67,7 @@ class RunSettings:
         self.limit = limit
         self.timeout = timeout
         if processes is None:
-            processes = max(1, os.cpu_count() or 2)
+            processes = 2
         self.processes = processes
         self.max_store = max_store
 
@@ -73,7 +75,7 @@ class RunSettings:
         return RunSettings(self.mode, self.limit, self.timeout, self.processes, self.max_store)
 
 
-def settings_from_configuration(configuration):
+def med_settings_from_configuration(configuration):
     """Vytvoří nastavení běhu z výchozích hodnot a řádků v konfiguraci."""
     settings = RunSettings()
     data_values = configuration.settings
@@ -125,7 +127,7 @@ class Run:
         self.reason = None
         self.reason_text = ""
         self.note = ""
-        self.reason_no_solution = None
+        self.med_reason_no_solution = None
         self.store_limit_announced = False
         self.limit_reached = False
         self.timer_expired = False
@@ -134,6 +136,11 @@ class Run:
         self.done = False
         self.terminated = False
         self.disconnected = False
+
+    @property
+    def nocturnalCounter(self):
+        """Požadovaný název počítadla nalezených rozpisů (vrací found_total)."""
+        return self.found_total
 
 
 class Controller:
@@ -193,13 +200,13 @@ class Controller:
         if real_path is None:
             return "CHYBA: Soubor '%s' neexistuje. Dostupné soubory najdeš příkazem 'data'." % path_value.strip()
         try:
-            new_value_f = load_configuration(real_path)
+            new_value_f = med_load_configuration(real_path)
             if new_value_f.candidates is None:
-                prepare_candidates(new_value_f)
+                med_prepare_candidates(new_value_f)
         except ConfigurationError as error:
             return "CHYBA v konfiguraci:\n%s" % error
-        except Exception:
-            return "CHYBA při přípravě konfigurace:\n%s" % traceback.format_exc()
+        except Exception as error:
+            return "CHYBA při přípravě konfigurace: %s" % error
 
         note = ""
         if self.state in ("BEZI", "PAUZA"):
@@ -207,14 +214,14 @@ class Controller:
             note = "Předchozí běžící výpočet byl zastaven.\n"
 
         self.configuration = new_value_f
-        self.settings = settings_from_configuration(new_value_f)
+        self.settings = med_settings_from_configuration(new_value_f)
         self.run = None
         self.state = "PRIPRAVENO"
         lines = ["[OK] Načtena konfigurace: %s" % real_path]
         lines.extend(new_value_f.description())
         lines.append("Nastavení běhu: %s | procesy: %d | max. uložit: %s" % (
-            mode_description(self.settings), self.settings.processes,
-            effective_store_text(self.settings),
+            med_mode_description(self.settings), self.settings.processes,
+            med_effective_store_text(self.settings),
         ))
         lines.append("Připraveno. Napiš 'start' pro spuštění výpočtu (nebo 'napoveda').")
         return note + "\n".join(lines)
@@ -228,7 +235,7 @@ class Controller:
         if self.state in ("BEZI", "PAUZA"):
             self.stop_active(note="nova konfigurace", reason="PRERUSENO")
         self.configuration = configuration
-        self.settings = settings_from_configuration(configuration)
+        self.settings = med_settings_from_configuration(configuration)
         self.run = None
         self.state = "PRIPRAVENO"
         return self.settings
@@ -238,7 +245,7 @@ class Controller:
     # ------------------------------------------------------------------
 
     def _create_run_id(self):
-        base_config = datetime.now().strftime("%Y%m%d-%H%M%S") + "-%d" % os.getpid()
+        base_config = datetime.now().strftime("%Y%m%d-%H%M%S")
         candidate = base_config
         number = 2
         while os.path.exists(os.path.join(self.logs_dir, "run-" + candidate)):
@@ -268,7 +275,7 @@ class Controller:
         if settings.mode == "LIMIT" and run.found_total >= settings.limit:
             run.limit_reached = True
             if run.log is not None:
-                run.log.write_entry("LIMIT_DOSAZEN", "nalezeno %d reseni" % run.found_total, sync=True)
+                run.log.write_entry("LIMIT_DOSAZEN", "nalezeno %d reseni" % run.found_total)
 
     def _receive_batch(self, run, worker_id, task_id, batch, total_in_task):
         """Zpracuje dávku řešení od pracovního procesu.
@@ -303,14 +310,13 @@ class Controller:
                         run.end_event.set()
                         run.pause_event.clear()
                         if run.stopping_since is None:
-                            run.stopping_since = time.monotonic()
+                            run.stopping_since = time.time()
                     if run.slot is not None:
                         run.slot.value = 0
                     if run.log is not None:
                         run.log.write_entry(
                             "LIMIT_DOSAZEN",
                             "nalezeno %d reseni, zastavuji pracovniky" % run.found_total,
-                            sync=True,
                         )
             return
 
@@ -389,12 +395,12 @@ class Controller:
             if worker_id in run.worker_states:
                 run.worker_states[worker_id]["stav"] = "chyba"
             if run.log is not None:
-                run.log.write_entry("CHYBA", "pracovnik %d: %s" % (worker_id, text), sync=True)
+                run.log.write_entry("CHYBA", "pracovnik %d: %s" % (worker_id, text))
             if run.end_event is not None:
                 run.end_event.set()
                 run.pause_event.clear()
                 if run.stopping_since is None:
-                    run.stopping_since = time.monotonic()
+                    run.stopping_since = time.time()
 
     def _select_message(self, run):
         """Vytáhne z fronty všechny aktuálně dostupné zprávy."""
@@ -415,13 +421,13 @@ class Controller:
             run.end_event.set()
         if run.pause_event is not None:
             run.pause_event.clear()
-        start = time.monotonic()
+        start = time.time()
         while True:
             self._select_message(run)
             live = [p for p in run.processes if p.is_alive()]
             if not live:
                 break
-            if time.monotonic() - start > time_value:
+            if time.time() - start > time_value:
                 for p in live:
                     try:
                         p.terminate()
@@ -481,7 +487,7 @@ class Controller:
             if process.exitcode not in (0, None) and run.error_text is None:
                 run.error_text = "Pracovní proces č. %d skončil s kódem %s." % (order, process.exitcode)
                 if run.log is not None:
-                    run.log.write_entry("CHYBA", run.error_text, sync=True)
+                    run.log.write_entry("CHYBA", run.error_text)
 
     def _determine_reason(self, run):
         if run.error_text is not None:
@@ -490,7 +496,7 @@ class Controller:
             return "LIMIT"
         if run.timer_expired:
             return "TIMEOUT"
-        if run.found_total == 0 and run.reason_no_solution:
+        if run.found_total == 0 and run.med_reason_no_solution:
             return "BEZ_RESENI"
         return "HOTOVO"
 
@@ -498,7 +504,7 @@ class Controller:
         if reason == "LIMIT":
             return "Dosažen limit %d nalezených řešení." % run.settings.limit
         if reason == "TIMEOUT":
-            return "Vypršel časový limit %s s." % number_text(run.settings.timeout)
+            return "Vypršel časový limit %s s." % med_number_text(run.settings.timeout)
         if reason == "CHYBA":
             return "Výpočet byl ukončen kvůli chybě pracovního procesu."
         if reason == "BEZ_RESENI":
@@ -510,7 +516,7 @@ class Controller:
     def _close_run(self, run, reason):
         """Dokončí běh, zapíše log, uvolní prostředky a vrátí textový souhrn."""
         if run.end is None:
-            run.end = time.monotonic()
+            run.end = time.time()
         run.time_value = max(0.0, run.end - run.start)
         self._close_queues(run)
         for worker_id, state in run.worker_states.items():
@@ -519,15 +525,15 @@ class Controller:
             state["uloha"] = None
         reason_text = self._reason_description(run, reason)
         notes = []
-        if reason == "BEZ_RESENI" and run.reason_no_solution:
-            notes.append(run.reason_no_solution)
+        if reason == "BEZ_RESENI" and run.med_reason_no_solution:
+            notes.append(run.med_reason_no_solution)
         if reason == "TIMEOUT":
             notes.append("Počítají se jen řešení nalezená do vypršení limitu (pauza se do času počítá).")
         if run.settings.mode == "BEZ" and run.settings.max_store is not None:
             if run.found_total > len(run.stored):
                 notes.append(
                     "Uloženo bylo jen prvních %d řešení (max_ulozit=%s); ostatní byla spočítána, ale neuložena."
-                    % (len(run.stored), max_store_text(run.settings.max_store))
+                    % (len(run.stored), med_max_store_text(run.settings.max_store))
                 )
         if run.error_text:
             error_lines = [r for r in run.error_text.strip().splitlines() if r.strip()]
@@ -547,9 +553,8 @@ class Controller:
             run.log.write_entry(
                 "KONEC",
                 "%s | nalezeno=%d | ulozeno=%d | cas=%s | poznámka=%s" % (
-                    reason, run.found_total, len(run.stored), format_time(run.time_value), run.note
+                    reason, run.found_total, len(run.stored), med_format_time(run.time_value), run.note
                 ),
-                sync=True,
             )
             run.log.close()
             run.log = None
@@ -558,7 +563,7 @@ class Controller:
     def _completion_text(self, run):
         lines = ["HOTOVO – " + run.reason_text]
         lines.append("Nalezeno celkem: %d řešení, uloženo: %d, doba výpočtu: %s." % (
-            run.found_total, len(run.stored), format_time(run.time_value or 0.0)
+            run.found_total, len(run.stored), med_format_time(run.time_value or 0.0)
         ))
         if run.note:
             lines.append(run.note)
@@ -570,15 +575,16 @@ class Controller:
         if self.configuration is None:
             return "Není načtená žádná konfigurace. Napiš např. 'nacti data/VO1.txt'."
         if self.configuration.candidates is None:
-            prepare_candidates(self.configuration)
+            med_prepare_candidates(self.configuration)
 
         run_id = self._create_run_id()
         log_dir = os.path.join(self.logs_dir, "run-" + run_id)
         try:
-            os.makedirs(log_dir, exist_ok=True)
+            med_ensure_directory(self.logs_dir)
+            med_ensure_directory(log_dir)
         except OSError as error:
             return "CHYBA: Nepodařilo se vytvořit složku pro logy '%s': %s" % (log_dir, error)
-        log = LogManager(os.path.join(log_dir, "main.log"))
+        log = LogManager(os.path.join(log_dir, "main.log"), "main")
         if log.error:
             return "CHYBA: Nepodařilo se otevřít log '%s': %s" % (log.path_value, log.error)
 
@@ -588,34 +594,33 @@ class Controller:
         log.write_entry(
             "START",
             "konfigurace=%s | rezim=%s | procesy=%d | max_ulozit=%s" % (
-                run.configuration_path, mode_description(run.settings), run.settings.processes,
-                max_store_text(run.settings.max_store)
+                run.configuration_path, med_mode_description(run.settings), run.settings.processes,
+                med_max_store_text(run.settings.max_store)
             ),
-            sync=True,
         )
 
         target_tasks = max(8, run.settings.processes * 4)
         try:
-            tasks, completed, no_solution_reason = prepare_tasks(self.configuration, target_tasks=target_tasks)
-        except Exception:
-            run.error_text = traceback.format_exc()
-            run.start = time.monotonic()
-            log.write_entry("CHYBA", run.error_text, sync=True)
+            tasks, completed, no_solution_reason = med_prepare_tasks(self.configuration, target_tasks=target_tasks)
+        except Exception as error:
+            run.error_text = str(error)
+            run.start = time.time()
+            log.write_entry("CHYBA", run.error_text)
             return self._close_run(run, "CHYBA")
 
         run.total_tasks = len(tasks)
-        run.reason_no_solution = no_solution_reason
+        run.med_reason_no_solution = no_solution_reason
         if no_solution_reason:
-            log.write_entry("BEZ_RESENI", no_solution_reason, sync=True)
+            log.write_entry("BEZ_RESENI", no_solution_reason)
         log.write_entry("ROZDELENI", "ukolu=%d hotovych=%d duvod=%s" % (
             len(tasks), len(completed), no_solution_reason or "-"
         ))
 
-        run.start = time.monotonic()
+        run.start = time.time()
         if run.settings.mode == "TIMEOUT":
             run.end_limit = run.start + run.settings.timeout
         for schedule in completed:
-            self._receive_initial_solutions(run, schedule, score_schedule(self.configuration, schedule))
+            self._receive_initial_solutions(run, schedule, med_score_schedule(self.configuration, schedule))
 
         if not tasks or run.limit_reached:
             if run.limit_reached:
@@ -637,10 +642,10 @@ class Controller:
                 initial_slot = -1
             else:
                 initial_slot = max(0, run.settings.max_store - len(run.stored))
-            run.slot = multiprocessing.RawValue("i", initial_slot)
-        except Exception:
-            run.error_text = traceback.format_exc()
-            log.write_entry("CHYBA", run.error_text, sync=True)
+            run.slot = multiprocessing.Value("i", initial_slot)
+        except Exception as error:
+            run.error_text = str(error)
+            log.write_entry("CHYBA", run.error_text)
             return self._close_run(run, "CHYBA")
 
         for order, prefix in enumerate(tasks, start=1):
@@ -650,24 +655,25 @@ class Controller:
             run.tasks.put(None)
 
         started = 0
+        # Parallel Hippocrates Protocol – spuštění a synchronizace pracovních procesů.
         try:
             for i in range(1, number_of_workers + 1):
                 process = multiprocessing.Process(
-                    target=worker_main,
+                    target=med_worker_main,
                     args=(
                         self.configuration, run.tasks, run.result_values, run.pause_event, run.end_event,
                         run.slot, run.log_dir, run.run_id, i,
                     ),
-                    name="Pracovnik-%d" % i,
+                    name="_stethoscope_worker_%d" % i,
                 )
                 process.start()
                 run.processes.append(process)
                 run.pids[i] = process.pid
                 run.worker_states[i] = {"stav": "startuje", "uloha": None, "uzly": 0, "nalezeno": 0}
                 started += 1
-        except Exception:
-            run.error_text = traceback.format_exc()
-            log.write_entry("CHYBA", run.error_text, sync=True)
+        except Exception as error:
+            run.error_text = str(error)
+            log.write_entry("CHYBA", run.error_text)
             self._stop_processes(run)
             return self._close_run(run, "CHYBA")
 
@@ -675,10 +681,9 @@ class Controller:
         log.write_entry(
             "SPUSTENI",
             "pracovniku=%d ukolu=%d hotovych=%d" % (started, len(tasks), len(completed)),
-            sync=True,
         )
         message = "Spuštěn výpočet: %d úkolů, %d pracovních procesů, režim %s." % (
-            len(tasks), started, mode_description(run.settings)
+            len(tasks), started, med_mode_description(run.settings)
         )
         if completed:
             message += " Při dělení úkolů se rovnou našlo %d řešení." % len(completed)
@@ -708,7 +713,7 @@ class Controller:
             self.run.pause_event.set()
             self.state = "PAUZA"
             if self.run.log is not None:
-                self.run.log.write_entry("PAUZA", "vypocet pozastaven", sync=True)
+                self.run.log.write_entry("PAUZA", "vypocet pozastaven")
             return "Výpočet pozastaven (pauza). Pro pokračování napiš 'pokracuj'."
         if self.state == "PAUZA":
             return "Výpočet už je pozastavený."
@@ -721,7 +726,7 @@ class Controller:
             self.run.pause_event.clear()
             self.state = "BEZI"
             if self.run.log is not None:
-                self.run.log.write_entry("POKRACUJ", "vypocet obnoven", sync=True)
+                self.run.log.write_entry("POKRACUJ", "vypocet obnoven")
             return "Výpočet pokračuje."
         if self.state == "BEZI":
             return "Výpočet běží, není pozastavený."
@@ -734,7 +739,7 @@ class Controller:
         if self.run is None or self.state not in ("BEZI", "PAUZA"):
             return
         run = self.run
-        end = time.monotonic()
+        end = time.time()
         self._stop_processes(run)
         self._close_queues(run)
         if run.log is not None:
@@ -743,7 +748,6 @@ class Controller:
                 "%s | %s | nalezeno=%d | ulozeno=%d" % (
                     reason, note, run.found_total, len(run.stored)
                 ),
-                sync=True,
             )
             run.log.close()
             run.log = None
@@ -764,15 +768,15 @@ class Controller:
             return
 
         if (run.settings.mode == "TIMEOUT" and not run.timer_expired
-                and run.end_limit is not None and time.monotonic() >= run.end_limit):
+                and run.end_limit is not None and time.time() >= run.end_limit):
             run.timer_expired = True
             if run.end_event is not None:
                 run.end_event.set()
                 run.pause_event.clear()
             if run.stopping_since is None:
-                run.stopping_since = time.monotonic()
+                run.stopping_since = time.time()
             if run.log is not None:
-                run.log.write_entry("TIMEOUT", "vyprsel casovy limit %s s" % number_text(run.settings.timeout), sync=True)
+                run.log.write_entry("TIMEOUT", "vyprsel casovy limit %s s" % med_number_text(run.settings.timeout))
 
         # Když některý proces spadl (např. segfault) a ještě není důvod k zastavení,
         # ukončíme celý výpočet s chybou a nezasekneme se na čekání ostatních.
@@ -783,14 +787,14 @@ class Controller:
                     if run.end_event is not None:
                         run.end_event.set()
                         run.pause_event.clear()
-                    run.stopping_since = time.monotonic()
+                    run.stopping_since = time.time()
                     if run.log is not None:
-                        run.log.write_entry("CHYBA", run.error_text, sync=True)
+                        run.log.write_entry("CHYBA", run.error_text)
                     break
 
         live = [p for p in run.processes if p.is_alive()]
         if run.stopping_since is not None and live:
-            elapsed = time.monotonic() - run.stopping_since
+            elapsed = time.time() - run.stopping_since
             if elapsed > 2.0 and not run.terminated:
                 run.terminated = True
                 for p in live:
@@ -825,7 +829,7 @@ class Controller:
 
     def command_mode(self, tokens):
         try:
-            mode, value = parse_mode(tokens)
+            mode, value = med_parse_mode(tokens)
         except ConfigurationError as error:
             return "CHYBA: %s" % error
         self.settings.mode = mode
@@ -838,7 +842,7 @@ class Controller:
         else:
             self.settings.limit = None
             self.settings.timeout = None
-        text = "Režim nastaven na: %s." % mode_description(self.settings)
+        text = "Režim nastaven na: %s." % med_mode_description(self.settings)
         if self.state in ("BEZI", "PAUZA"):
             text += " Změna se projeví až po příkazu 'restart' (aktuální běh pokračuje podle původního nastavení)."
         elif self.configuration is None:
@@ -860,7 +864,7 @@ class Controller:
 
     def command_max_store(self, value_text):
         value = value_text.strip()
-        if strip_diacritics(value) == "vsechny":
+        if med_strip_diacritics(value) == "vsechny":
             self.settings.max_store = None
             text = "Maximální počet uložených řešení nastaven na: všechny."
         else:
@@ -902,7 +906,7 @@ class Controller:
             return run.time_value
         if run.start is None:
             return 0.0
-        return max(0.0, time.monotonic() - run.start)
+        return max(0.0, time.time() - run.start)
 
     def state_text_value(self):
         lines = []
@@ -914,8 +918,8 @@ class Controller:
                 lines.append("Stav: připraveno (výpočet ještě neběží)")
                 lines.append("Konfigurace: %s" % self.configuration.source)
             lines.append("Nastavení: %s | procesy: %d | max. uložit: %s" % (
-                mode_description(self.settings), self.settings.processes,
-                max_store_text(self.settings.max_store),
+                med_mode_description(self.settings), self.settings.processes,
+                med_max_store_text(self.settings.max_store),
             ))
             return "\n".join(lines)
 
@@ -931,16 +935,16 @@ class Controller:
         lines.append("Stav: %s" % word)
         lines.append("Konfigurace: %s" % run.configuration_path)
         lines.append("Režim: %s | procesy: %d (spuštěno %d) | max. uložit: %s" % (
-            mode_description(run.settings), run.settings.processes, len(run.pids),
-            effective_store_text(run.settings),
+            med_mode_description(run.settings), run.settings.processes, len(run.pids),
+            med_effective_store_text(run.settings),
         ))
         lines.append("Čas: %s%s" % (
-            format_time(self._continuous_time(run)),
-            (" / limit %s s" % number_text(run.settings.timeout))
+            med_format_time(self._continuous_time(run)),
+            (" / limit %s s" % med_number_text(run.settings.timeout))
             if run.settings.mode == "TIMEOUT" else "",
         ))
         if run.settings.mode == "TIMEOUT" and not run.done and run.end_limit is not None:
-            lines.append("Zbývá do limitu: %s" % format_time(max(0.0, run.end_limit - time.monotonic())))
+            lines.append("Zbývá do limitu: %s" % med_format_time(max(0.0, run.end_limit - time.time())))
         lines.append("Nalezeno celkem: %d řešení | uloženo: %d | úkoly hotové: %d/%d" % (
             run.found_total, len(run.stored), run.tasks_done, run.total_tasks
         ))
@@ -953,16 +957,24 @@ class Controller:
         lines.append(self._worker_table(run))
         return "\n".join(lines)
 
+    def dem_status(self):
+        """Požadovaný prefix dem_ pro metody zobrazení stavu."""
+        return self.state_text_value()
+
+    def dem_workers(self, run):
+        """Požadovaný prefix dem_ pro tabulku pracovních procesů."""
+        return self._worker_table(run)
+
     def settings_text(self):
         lines = [
             "Připravené nastavení:",
-            "  Režim: %s" % mode_description(self.settings),
+            "  Režim: %s" % med_mode_description(self.settings),
             "  Počet procesů: %d" % self.settings.processes,
-            "  Max. uložit řešení: %s" % effective_store_text(self.settings),
+            "  Max. uložit řešení: %s" % med_effective_store_text(self.settings),
         ]
         if self.state in ("BEZI", "PAUZA") and self.run is not None:
             lines.append("Aktuální běh používá: %s | procesy: %d." % (
-                mode_description(self.run.settings), self.run.settings.processes
+                med_mode_description(self.run.settings), self.run.settings.processes
             ))
             lines.append("Změny nastavení se projeví až po příkazu 'restart'.")
         return "\n".join(lines)
@@ -981,7 +993,7 @@ class Controller:
         return {
             "run_id": run.run_id,
             "konfigurace": run.configuration_path,
-            "rezim_text": mode_description(run.settings),
+            "rezim_text": med_mode_description(run.settings),
             "duvod_text": reason_text,
             "nalezeno_celkem": run.found_total,
             "cas": self._continuous_time(run),
@@ -992,18 +1004,18 @@ class Controller:
         if self.run is None:
             return "Zatím není k dispozici žádný výpočet. Načti konfiguraci a spusť 'start'."
         run = self.run
-        argument = strip_diacritics(argument_text.strip())
+        argument = med_strip_diacritics(argument_text.strip())
         if not run.stored:
             if run.found_total > 0:
                 return "Celkem bylo nalezeno %d řešení, ale žádné nebylo uloženo (max_ulozit=%s)." % (
-                    run.found_total, max_store_text(run.settings.max_store)
+                    run.found_total, med_max_store_text(run.settings.max_store)
                 )
             return "Zatím nebylo nalezeno žádné řešení."
         if argument == "vse":
             parts = ["Celkem uloženo %d řešení:" % len(run.stored)]
             for order, (schedule, score) in enumerate(run.stored, start=1):
                 parts.append("")
-                parts.append(format_table(self.configuration, schedule, number=order, score=score))
+                parts.append(med_format_table(self.configuration, schedule, number=order, score=score))
             return "\n".join(parts)
         if argument == "":
             number = 1
@@ -1019,7 +1031,7 @@ class Controller:
                 )
             return "CHYBA: Rozpis č. %d není k dispozici (uloženo je %d řešení)." % (number, len(run.stored))
         schedule, score = run.stored[number - 1]
-        return format_table(self.configuration, schedule, number=number, score=score)
+        return med_format_table(self.configuration, schedule, number=number, score=score)
 
     def command_save(self, address_text):
         if self.run is None or self.configuration is None:
@@ -1029,7 +1041,7 @@ class Controller:
         if not address:
             address = os.path.join(self.outputs_dir, "run-" + run.run_id)
         try:
-            result_value = save_outputs(self.configuration, self._run_info(run), run.stored, address)
+            result_value = med_save_outputs(self.configuration, self._run_info(run), run.stored, address)
         except OSError as error:
             return "CHYBA při ukládání výstupů: %s" % error
         lines = ["Výstupy uloženy do složky: %s" % result_value["directory"]]
@@ -1065,7 +1077,7 @@ class Controller:
         if not address:
             address = os.path.join(self.outputs_dir, "run-" + run.run_id, "calendar-%d" % number)
         try:
-            file_names = save_calendar(
+            file_names = med_save_calendar(
                 self.configuration, run.stored[number - 1][0], address, number=number, run_id=run.run_id
             )
         except OSError as error:
@@ -1093,7 +1105,7 @@ class Controller:
                 paths.append(os.path.join(log_dir, name))
         lines = ["Logy běhu: %s" % log_dir]
         lines.append("Soubory: %s" % ", ".join(os.path.basename(c) for c in paths))
-        lines.extend(tail_lines_value(paths, count=10))
+        lines.extend(med_tail_lines_value(paths, count=10))
         return "\n".join(lines)
 
     # ------------------------------------------------------------------
@@ -1107,3 +1119,7 @@ class Controller:
         if self.run is not None and self.run.log is not None:
             self.run.log.close()
             self.run.log = None
+
+
+# Pracovní název hlavní řídicí komponenty podle zadání.
+hospitalOctopus = Controller

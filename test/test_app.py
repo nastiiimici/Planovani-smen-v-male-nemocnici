@@ -1,40 +1,36 @@
 """Testy interaktivního rozhraní: pomocné funkce, prázdný start a živý běh aplikace."""
 
-import contextlib
-import io
 import json
 import os
 import queue
-import subprocess
-import sys
-import tempfile
-import threading
 import time
 import unittest
 from datetime import date, timedelta
 
-from test.helpers import PROJECT_DIR
+from test.helpers import create_temp_dir, remove_temp_dir
+from src import app as app_module
 from src.app import Application, ExitApplication, _normalize_key
 
 
 class TestApplicationHelpers(unittest.TestCase):
 
     def setUp(self):
-        self._output_value = contextlib.redirect_stdout(io.StringIO())
-        self._output_value.__enter__()
-        self.tmp = tempfile.TemporaryDirectory()
+        self.output_lines = []
+        self._old_print = app_module._print
+        app_module._print = self.output_lines.append
+        self.tmp_path = create_temp_dir()
+        self.addCleanup(remove_temp_dir, self.tmp_path)
         self.message_queue = queue.Queue()
         self.application = Application(
-            os.path.join(self.tmp.name, "data"),
-            os.path.join(self.tmp.name, "logs"),
-            os.path.join(self.tmp.name, "outputs"),
+            os.path.join(self.tmp_path, "data"),
+            os.path.join(self.tmp_path, "logs"),
+            os.path.join(self.tmp_path, "outputs"),
             self.message_queue,
         )
 
     def tearDown(self):
         self.application.controller.shutdown()
-        self.tmp.cleanup()
-        self._output_value.__exit__(None, None, None)
+        app_module._print = self._old_print
 
     def test_empty_start_without_prefilled_data(self):
         self.assertEqual(self.application.project.doctors, [])
@@ -81,9 +77,9 @@ class TestApplicationHelpers(unittest.TestCase):
         self.assertTrue(self.application.save_action())
         self.assertTrue(os.path.isfile(self.application.project_path))
         other_item = Application(
-            os.path.join(self.tmp.name, "data"),
-            os.path.join(self.tmp.name, "logs"),
-            os.path.join(self.tmp.name, "outputs"),
+            os.path.join(self.tmp_path, "data"),
+            os.path.join(self.tmp_path, "logs"),
+            os.path.join(self.tmp_path, "outputs"),
             queue.Queue(),
         )
         try:
@@ -138,7 +134,7 @@ class TestApplicationHelpers(unittest.TestCase):
         self.assertTrue(any("chybí 1 lékař" in x for x in schedule.problems))
         # Výměna: místo Adama na denní směně dáme Cyrila; nejdřív ho ale vrátíme.
         schedule.teams[0] = [a.id]
-        p.validate_schedule(schedule)
+        p.med_validate_schedule(schedule)
         self.message_queue.put("1")
         self.message_queue.put("d")
         self.message_queue.put("1")  # koho vyměnit: Adam
@@ -214,129 +210,71 @@ class TestApplicationHelpers(unittest.TestCase):
         self.assertEqual(self.application.choose_qualification(), "intenzivní medicína")
 
 
-class TestAppSubprocess(unittest.TestCase):
+class TestApplicationFlow(unittest.TestCase):
 
-    def test_live_app_from_setup_to_export(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            data_dir = os.path.join(tmp, "data")
-            logs_dir = os.path.join(tmp, "logs")
-            outputs_dir = os.path.join(tmp, "outputs")
-            env = os.environ.copy()
-            env["PYTHONIOENCODING"] = "utf-8"
-            env["PYTHONUTF8"] = "1"
-            env["SCHEDULER_DATA_DIR"] = data_dir
-            env["SCHEDULER_LOGS_DIR"] = logs_dir
-            env["SCHEDULER_OUTPUTS_DIR"] = outputs_dir
-            process = subprocess.Popen(
-                [sys.executable, os.path.join(PROJECT_DIR, "main.py")],
-                cwd=PROJECT_DIR, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT, text=True, encoding="utf-8", bufsize=1, env=env,
-            )
-            lines = []
-            condition_value = threading.Condition()
+    def test_application_from_setup_to_export(self):
+        tmp = create_temp_dir()
+        self.addCleanup(remove_temp_dir, tmp)
+        data_dir = os.path.join(tmp, "data")
+        logs_dir = os.path.join(tmp, "logs")
+        outputs_dir = os.path.join(tmp, "outputs")
+        message_queue = queue.Queue()
+        output_lines = []
+        old_print = app_module._print
+        app_module._print = output_lines.append
+        application = Application(data_dir, logs_dir, outputs_dir, message_queue)
+        try:
+            # Přidání dvou lékařů (telefon a e-mail zvlášť, kvalifikace číslem z katalogu).
+            for value in ("Adam", "Novák", "777 123 456", "adam@email.cz", "1", "n"):
+                message_queue.put(value)
+            application.prompt_add_doctor()
+            for value in ("Barbora", "Svobodová", "777 654 321", "barbora@email.cz", "", "n"):
+                message_queue.put(value)
+            application.prompt_add_doctor()
 
-            def read_stream():
-                for line in process.stdout:
-                    with condition_value:
-                        lines.append(line.rstrip("\n"))
-                        condition_value.notify_all()
-                with condition_value:
-                    lines.append(None)
-                    condition_value.notify_all()
+            self.assertTrue(os.path.isfile(os.path.join(data_dir, "project.json")))
+            self.assertEqual(os.listdir(os.path.join(data_dir)), ["project.json"])
+            with open(os.path.join(data_dir, "project.json"), encoding="utf-8") as file_name:
+                data = json.load(file_name)
+            self.assertEqual(data["doktori"][0]["telefon"], "777 123 456")
+            self.assertEqual(data["doktori"][0]["email"], "adam@email.cz")
+            self.assertEqual(data["doktori"][0]["kvalifikace"], ["chirurgie"])
+            self.assertNotIn("kontakt", data["doktori"][0])
 
-            thread = threading.Thread(target=read_stream, daemon=True)
-            thread.start()
+            # Nový rozpis: vlastní období 5. 1. 2026, 2 dny, všichni, potvrdit.
+            for value in ("4", "2026-01-05", "2", "", ""):
+                message_queue.put(value)
+            application.new_schedule()
+            text = "\n".join(output_lines)
+            self.assertIn("Uložen jako rozpis č. 1", text)
+            self.assertIn("Stav: v pořádku", text)
+            self.assertNotIn("Způsob hledání", text)
+            self.assertNotIn("Kolik různých rozpisů", text)
 
-            def send_lines(*texts, pause_event=0.05):
-                for text in texts:
-                    process.stdin.write(str(text) + "\n")
-                    process.stdin.flush()
-                    time.sleep(pause_event)
+            # Zobrazení
+            message_queue.put("1")
+            application.show_schedule()
+            self.assertIn("Stav: v pořádku – všechna pravidla jsou splněna.", "\n".join(output_lines))
 
-            def wait_for(text, date_from=0, timeout=20):
-                end = time.monotonic() + timeout
-                with condition_value:
-                    while time.monotonic() < end:
-                        for i in range(date_from, len(lines)):
-                            if lines[i] is None:
-                                return None
-                            if text in lines[i]:
-                                return i
-                        condition_value.wait(0.1)
-                return None
-
-            try:
-                self.assertIsNotNone(wait_for("HLAVNÍ MENU", timeout=10))
-                self.assertEqual(os.listdir(data_dir), [])  # žádná předvyplněná data
-
-                # Přidání dvou lékařů (telefon a e-mail zvlášť, kvalifikace číslem z katalogu).
-                date_from = len(lines)
-                send_lines("L", "P", "Adam", "Novák", "777 123 456", "adam@email.cz", "1", "n")
-                send_lines("P", "Barbora", "Svobodová", "777 654 321", "barbora@email.cz", "", "n")
-                send_lines("Z")
-                self.assertIsNotNone(wait_for("HLAVNÍ MENU", date_from=date_from, timeout=10))
-                self.assertTrue(os.path.isfile(os.path.join(data_dir, "project.json")))
-                with open(os.path.join(data_dir, "project.json"), encoding="utf-8") as f:
-                    data = json.load(f)
-                self.assertEqual(data["doktori"][0]["telefon"], "777 123 456")
-                self.assertEqual(data["doktori"][0]["email"], "adam@email.cz")
-                self.assertEqual(data["doktori"][0]["kvalifikace"], ["chirurgie"])
-                self.assertNotIn("kontakt", data["doktori"][0])
-
-                # Nový rozpis: vlastní období 5. 1. 2026, 2 dny, všichni, potvrdit (bez výběru technologie).
-                date_from = len(lines)
-                send_lines("R", "N", "4", "2026-01-05", "2", "", "")
-                i = wait_for("Uložen jako rozpis č. 1", date_from=date_from, timeout=40)
-                self.assertIsNotNone(i, "Rozpis se nevygeneroval")
-                generation_output = "\n".join(lines[date_from:i + 5])
-                self.assertNotIn("Způsob hledání", generation_output)
-                self.assertNotIn("Kolik různých rozpisů", generation_output)
-                self.assertIn("Stav: v pořádku", generation_output)
-                self.assertIsNotNone(wait_for("ROZPISY", date_from=date_from, timeout=10))
-
-                # Zobrazení
-                date_from = len(lines)
-                send_lines("V", "1")
-                self.assertIsNotNone(wait_for("Stav: v pořádku – všechna pravidla jsou splněna.", date_from=date_from, timeout=10))
-                self.assertIsNotNone(wait_for("ROZPISY", date_from=date_from, timeout=10))
-
-                # Export (neotvírat prohlížeč)
-                date_from = len(lines)
-                send_lines("E", "1", "n")
-                self.assertIsNotNone(wait_for("Export rozpisu č. 1 uložen do složky", date_from=date_from, timeout=15))
-                export_dir = os.path.join(outputs_dir, "schedule-1")
-                self.assertTrue(os.path.isfile(os.path.join(export_dir, "overview.html")))
-                self.assertTrue(os.path.isfile(os.path.join(export_dir, "schedule.csv")))
-                self.assertEqual(len(os.listdir(os.path.join(export_dir, "calendar"))), 2)
-                with open(os.path.join(export_dir, "overview.html"), encoding="utf-8") as f:
-                    html_text_value = f.read()
-                self.assertIn("Vytisknout / uložit jako PDF", html_text_value)
-                self.assertIn("777 123 456", html_text_value)
-                self.assertIn("adam@email.cz", html_text_value)
-                self.assertIsNotNone(wait_for("ROZPISY", date_from=date_from, timeout=10))
-
-                # Konec
-                date_from = len(lines)
-                send_lines("Z", "K")
-                process.wait(timeout=10)
-                self.assertEqual(process.returncode, 0)
-                self.assertIsNotNone(wait_for("Aplikace ukončena", date_from=date_from, timeout=5))
-                # Výstup nesmí obsahovat neodchycenou chybu.
-                output = "\n".join(r for r in lines if r is not None)
-                self.assertNotIn("Traceback", output)
-                self.assertNotIn("CHYBA", output)
-            finally:
-                if process.poll() is None:
-                    process.kill()
-                try:
-                    process.stdin.close()
-                except OSError:
-                    pass
-                thread.join(timeout=2)
-                try:
-                    process.stdout.close()
-                except OSError:
-                    pass
+            # Export
+            message_queue.put("1")
+            application.prompt_export_schedule()
+            self.assertIn("Export rozpisu č. 1 uložen do složky", "\n".join(output_lines))
+            export_dir = os.path.join(outputs_dir, "schedule-1")
+            self.assertTrue(os.path.isfile(os.path.join(export_dir, "overview.html")))
+            self.assertTrue(os.path.isfile(os.path.join(export_dir, "schedule.csv")))
+            self.assertEqual(len(os.listdir(os.path.join(export_dir, "calendar"))), 2)
+            with open(os.path.join(export_dir, "overview.html"), encoding="utf-8") as file_name:
+                html_text_value = file_name.read()
+            self.assertIn("Vytisknout / uložit jako PDF", html_text_value)
+            self.assertIn("777 123 456", html_text_value)
+            self.assertIn("adam@email.cz", html_text_value)
+            complete_output = "\n".join(output_lines)
+            self.assertNotIn("Traceback", complete_output)
+            self.assertNotIn("CHYBA", complete_output)
+        finally:
+            application.controller.shutdown()
+            app_module._print = old_print
 
 
 if __name__ == "__main__":

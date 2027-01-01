@@ -7,7 +7,7 @@ import unittest
 
 from test.helpers import load_fixture, load_from_text, fixture_path
 from src.configuration import (
-    ConfigurationError, load_configuration, load_day_expression, parse_mode, strip_diacritics
+    ConfigurationError, med_load_configuration, med_load_day_expression, med_parse_mode, med_strip_diacritics
 )
 
 BASE_CONFIGURATION = """obdobi 2026-01-05 2
@@ -45,14 +45,14 @@ class TestConfiguration(unittest.TestCase):
 
     def test_error_sample_reports_line(self):
         with self.assertRaises(ConfigurationError) as context:
-            load_configuration(fixture_path("error_sample.txt"))
+            med_load_configuration(fixture_path("error_sample.txt"))
         text = str(context.exception)
         self.assertIn("řádek 13", text)
         self.assertIn("Petr", text)
 
     def test_unknown_file(self):
         with self.assertRaises(ConfigurationError):
-            load_configuration("data/neexistuje.txt")
+            med_load_configuration("data/neexistuje.txt")
 
     def test_comments_and_blank_lines(self):
         k = load_from_text("# komentar\n\n" + BASE_CONFIGURATION + "\n   # dalsi komentar\n")
@@ -203,32 +203,32 @@ pokryti NOCNI vse 1
                     load_from_text(BASE_CONFIGURATION + line + "\n")
 
     def test_parse_mode(self):
-        self.assertEqual(parse_mode(["rezim", "BEZ"]), ("BEZ", None))
-        self.assertEqual(parse_mode(["rezim", "limit", "5"]), ("LIMIT", 5))
-        self.assertEqual(parse_mode(["rezim", "TIMEOUT", "1,5"]), ("TIMEOUT", 1.5))
+        self.assertEqual(med_parse_mode(["rezim", "BEZ"]), ("BEZ", None))
+        self.assertEqual(med_parse_mode(["rezim", "limit", "5"]), ("LIMIT", 5))
+        self.assertEqual(med_parse_mode(["rezim", "TIMEOUT", "1,5"]), ("TIMEOUT", 1.5))
         with self.assertRaises(ConfigurationError):
-            parse_mode(["rezim", "TIMEOUT", "0"])
+            med_parse_mode(["rezim", "TIMEOUT", "0"])
 
     def test_day_expressions(self):
         from datetime import date
         start = date(2026, 1, 5)  # pondělí
         d = 28
-        weekend = load_day_expression(["vikend"], start, d)
+        weekend = med_load_day_expression(["vikend"], start, d)
         self.assertEqual(weekend, {5, 6, 12, 13, 19, 20, 26, 27})
-        weekday_only = load_day_expression(["vsedni"], start, d)
+        weekday_only = med_load_day_expression(["vsedni"], start, d)
         self.assertEqual(len(weekday_only), 20)
-        self.assertEqual(load_day_expression(["pondeli"], start, d), {0, 7, 14, 21})
-        self.assertEqual(load_day_expression(["pondeli", "krome", "posledni_pondeli_mesice"], start, d), {0, 7, 14})
-        self.assertEqual(load_day_expression(["posledni_pondeli_mesice"], start, d), {21})
-        self.assertEqual(load_day_expression(["posledni_patek_mesice"], start, d), {25})
-        self.assertEqual(load_day_expression(["dny:8-14"], start, d), set(range(7, 14)))
-        self.assertEqual(load_day_expression(["tyden:2"], start, d), set(range(7, 14)))
-        self.assertEqual(load_day_expression(["den:1"], start, d), {0})
-        self.assertEqual(load_day_expression(["vse"], start, 3), {0, 1, 2})
+        self.assertEqual(med_load_day_expression(["pondeli"], start, d), {0, 7, 14, 21})
+        self.assertEqual(med_load_day_expression(["pondeli", "krome", "posledni_pondeli_mesice"], start, d), {0, 7, 14})
+        self.assertEqual(med_load_day_expression(["posledni_pondeli_mesice"], start, d), {21})
+        self.assertEqual(med_load_day_expression(["posledni_patek_mesice"], start, d), {25})
+        self.assertEqual(med_load_day_expression(["dny:8-14"], start, d), set(range(7, 14)))
+        self.assertEqual(med_load_day_expression(["tyden:2"], start, d), set(range(7, 14)))
+        self.assertEqual(med_load_day_expression(["den:1"], start, d), {0})
+        self.assertEqual(med_load_day_expression(["vse"], start, 3), {0, 1, 2})
         # Diakritika v názvech dnů a slovesech je povolená.
-        self.assertEqual(load_day_expression(["pondělí"], start, 7), {0})
-        self.assertEqual(load_day_expression(["víkend"], start, 7), {5, 6})
-        self.assertEqual(load_day_expression(["vše", "kromě", "víkend"], start, 7), {0, 1, 2, 3, 4})
+        self.assertEqual(med_load_day_expression(["pondělí"], start, 7), {0})
+        self.assertEqual(med_load_day_expression(["víkend"], start, 7), {5, 6})
+        self.assertEqual(med_load_day_expression(["vše", "kromě", "víkend"], start, 7), {0, 1, 2, 3, 4})
 
     def test_invalid_day_expressions(self):
         from datetime import date
@@ -240,11 +240,11 @@ pokryti NOCNI vse 1
         ]:
             with self.subTest(tokens=tokens):
                 with self.assertRaises(ConfigurationError):
-                    load_day_expression(tokens, start, 14)
+                    med_load_day_expression(tokens, start, 14)
 
     def test_strip_diacritics(self):
-        self.assertEqual(strip_diacritics("Pondělí"), "pondeli")
-        self.assertEqual(strip_diacritics("VŠECHNY"), "vsechny")
+        self.assertEqual(med_strip_diacritics("Pondělí"), "pondeli")
+        self.assertEqual(med_strip_diacritics("VŠECHNY"), "vsechny")
 
     def test_description_contains_doctors_and_rules(self):
         k = load_fixture("VT2.txt")

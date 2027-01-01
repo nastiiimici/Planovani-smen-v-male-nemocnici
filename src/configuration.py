@@ -8,7 +8,7 @@ Autor: Anastasiia Liashenko
 Školní projekt, 2026
 """
 
-import unicodedata
+import os
 from datetime import date, timedelta
 
 # Typy směn mají v programu pevné pořadí: 0 = denní, 1 = noční.
@@ -78,8 +78,13 @@ class Configuration:
         self.settings = {}
         self.coverage_descriptions = []
         self.requirement_descriptions = []
-        # Naplní funkce prepare_candidates() v modulu solver.py.
+        # Pomocné hodnoty, které naplní solver během přípravy výpočtu.
         self.candidates = None
+        self._rule_groups = None
+        self._max_per_day_value = None
+        self._remaining_total = None
+        self._remaining_week = None
+        self._static_reason_cache = False
 
     def description(self):
         """Vrátí přehledné řádky s obsahem načtené konfigurace."""
@@ -123,13 +128,32 @@ class Configuration:
         return lines
 
 
-def strip_diacritics(text):
-    """Vrátí text malými písmeny a bez diakritiky (pro klíčová slova)."""
-    expanded = unicodedata.normalize("NFD", str(text))
-    return "".join(character for character in expanded if unicodedata.category(character) != "Mn").lower()
+DIACRITICS = {
+    "á": "a", "č": "c", "ď": "d", "é": "e", "ě": "e", "í": "i",
+    "ň": "n", "ó": "o", "ř": "r", "š": "s", "ť": "t", "ú": "u",
+    "ů": "u", "ý": "y", "ž": "z", "ä": "a", "ö": "o", "ü": "u",
+}
 
 
-def doctors_text(count):
+def med_strip_diacritics(text):
+    """Vrátí text malými písmeny a bez české diakritiky (pro klíčová slova)."""
+    result = []
+    for character in str(text).lower():
+        result.append(DIACRITICS.get(character, character))
+    return "".join(result)
+
+
+def med_ensure_directory(path_value):
+    """Vytvoří složku (i chybějící rodiče), pokud ještě neexistuje."""
+    if not path_value or os.path.isdir(path_value):
+        return
+    parent = os.path.dirname(path_value)
+    if parent and not os.path.isdir(parent):
+        med_ensure_directory(parent)
+    os.mkdir(path_value)
+
+
+def med_doctors_text(count):
     """Správný český tvar: 1 lékař, 2 lékaři, 5 lékařů."""
     count = int(count)
     if count == 1:
@@ -150,7 +174,7 @@ def _doctor_index(configuration, first_name, line_number, line_text):
 
 
 def _shift_index(token, line_number, file_name):
-    key_value = strip_diacritics(token)
+    key_value = med_strip_diacritics(token)
     if key_value == "denni":
         return DAY
     if key_value == "nocni":
@@ -166,7 +190,7 @@ def _days_from_list(tokens, start, number_of_days, line_number, file_name):
     """Převede seznam tokenů (bez 'krome') na množinu indexů dní 0..N-1."""
     result_value = set()
     for original in tokens:
-        token = strip_diacritics(original)
+        token = med_strip_diacritics(original)
         if token == "vse":
             result_value.update(range(number_of_days))
         elif token in DAYS_IN_WEEK:
@@ -250,11 +274,11 @@ def _days_from_list(tokens, start, number_of_days, line_number, file_name):
     return result_value
 
 
-def load_day_expression(tokens, start, number_of_days, line_number=None, file_name=None):
+def med_load_day_expression(tokens, start, number_of_days, line_number=None, file_name=None):
     """Převede výraz dne (i s částí 'krome') na množinu indexů dní."""
     if not tokens:
         raise ConfigurationError("Chybí výraz dne.", line_number, file_name)
-    small_value = [strip_diacritics(t) for t in tokens]
+    small_value = [med_strip_diacritics(t) for t in tokens]
     if "krome" in small_value:
         if small_value.count("krome") > 1:
             raise ConfigurationError("Slovo 'krome' může být ve výrazu dne jen jednou.", line_number, file_name)
@@ -268,11 +292,11 @@ def load_day_expression(tokens, start, number_of_days, line_number=None, file_na
     return _days_from_list(tokens, start, number_of_days, line_number, file_name)
 
 
-def parse_mode(tokens, line_number=None, file_name=None):
+def med_parse_mode(tokens, line_number=None, file_name=None):
     """Převede tokeny 'rezim ...' na dvojici (rezim, hodnota)."""
     if len(tokens) < 2:
         raise ConfigurationError("Režim musí být: rezim BEZ | rezim LIMIT N | rezim TIMEOUT X.", line_number, file_name)
-    kind = strip_diacritics(tokens[1])
+    kind = med_strip_diacritics(tokens[1])
     if kind == "bez":
         if len(tokens) != 2:
             raise ConfigurationError("Režim BEZ nemá žádný další parametr.", line_number, file_name)
@@ -300,7 +324,7 @@ def parse_mode(tokens, line_number=None, file_name=None):
     raise ConfigurationError("Neznámý režim '%s' (povolené: BEZ, LIMIT, TIMEOUT)." % tokens[1], line_number, file_name)
 
 
-def load_configuration(path_value):
+def med_load_configuration(path_value):
     """Načte a zkontroluje konfigurační soubor. Vrátí objekt Configuration."""
     try:
         with open(path_value, "r", encoding="utf-8") as file_name:
@@ -311,10 +335,10 @@ def load_configuration(path_value):
         raise ConfigurationError("Soubor '%s' není uložen v kódování UTF-8." % path_value)
     except OSError as error:
         raise ConfigurationError("Soubor '%s' se nepodařilo přečíst: %s" % (path_value, error))
-    return load_configuration_from_text(lines, path_value)
+    return med_load_configuration_from_text(lines, path_value)
 
 
-def load_configuration_from_text(lines, path_value="<text>"):
+def med_load_configuration_from_text(lines, path_value="<text>"):
     """Stejné jako load_configuration, ale vstupem je seznam řádků."""
     # Převedeme na dvojice (číslo řádku, text bez komentáře a okrajových mezer).
     content = []
@@ -332,14 +356,17 @@ def load_configuration_from_text(lines, path_value="<text>"):
     # První průchod: období, lékaři a výchozí nastavení běhu.
     for number, text in content:
         tokens = text.split()
-        key_value = strip_diacritics(tokens[0])
+        key_value = med_strip_diacritics(tokens[0])
         if key_value == "obdobi":
             if start is not None:
                 raise ConfigurationError("Řádek 'obdobi' může být v souboru jen jednou.", number, path_value)
             if len(tokens) != 3:
                 raise ConfigurationError("Období musí být: obdobi RRRR-MM-DD N (např. obdobi 2026-01-05 7).", number, path_value)
             try:
-                start = date.fromisoformat(tokens[1])
+                parts = tokens[1].split("-")
+                if len(parts) != 3:
+                    raise ValueError
+                start = date(int(parts[0]), int(parts[1]), int(parts[2]))
             except ValueError:
                 raise ConfigurationError("Neplatné datum '%s' (správně např. 2026-01-05)." % tokens[1], number, path_value)
             try:
@@ -359,7 +386,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
         elif key_value == "rezim":
             if "rezim" in settings:
                 raise ConfigurationError("Řádek 'rezim' může být v souboru jen jednou.", number, path_value)
-            settings["rezim"] = parse_mode(tokens, number, path_value)
+            settings["rezim"] = med_parse_mode(tokens, number, path_value)
         elif key_value == "procesy":
             if "procesy" in settings:
                 raise ConfigurationError("Řádek 'procesy' může být v souboru jen jednou.", number, path_value)
@@ -377,7 +404,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                 raise ConfigurationError("Řádek 'max_ulozit' může být v souboru jen jednou.", number, path_value)
             if len(tokens) != 2:
                 raise ConfigurationError("Maximální počet uložených řešení musí být: max_ulozit vsechny | N.", number, path_value)
-            if strip_diacritics(tokens[1]) == "vsechny":
+            if med_strip_diacritics(tokens[1]) == "vsechny":
                 settings["max_ulozit"] = None
             else:
                 try:
@@ -407,7 +434,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
     # Nejprve načteme všechny kvalifikace, aby na jejich pořadí v souboru nezáleželo.
     for number, text in content:
         tokens = text.split()
-        if strip_diacritics(tokens[0]) != "kvalifikace":
+        if med_strip_diacritics(tokens[0]) != "kvalifikace":
             continue
         if len(tokens) < 3:
             raise ConfigurationError("Kvalifikace musí být: kvalifikace Jmeno Kval1 [Kval2 ...].", number, path_value)
@@ -418,7 +445,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
     # Druhý průchod: obsazení, pravidla a preference.
     for number, text in content:
         tokens = text.split()
-        key_value = strip_diacritics(tokens[0])
+        key_value = med_strip_diacritics(tokens[0])
         if key_value in ("obdobi", "lekar", "rezim", "procesy", "max_ulozit", "kvalifikace"):
             continue
 
@@ -438,7 +465,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                     "Na směnu je požadováno %d lékařů, ale v nemocnici je jen %d." % (count, len(doctor_list)),
                     number, path_value,
                 )
-            days = load_day_expression(tokens[2:-1], start, number_of_days, number, path_value)
+            days = med_load_day_expression(tokens[2:-1], start, number_of_days, number, path_value)
             if not days:
                 # Prázdný výraz (např. vše kromě všeho) není užitečný, ale není to chyba.
                 pass
@@ -454,7 +481,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                     "Požadavek musí být: pozadavek DENNI|NOCNI dny... KVALIFIKACE min N.", number, path_value
                 )
             shift = _shift_index(tokens[1], number, path_value)
-            if strip_diacritics(tokens[-2]) != "min":
+            if med_strip_diacritics(tokens[-2]) != "min":
                 raise ConfigurationError("Požadavek musí končit slovy 'min N'.", number, path_value)
             qualifications = tokens[-3]
             try:
@@ -468,7 +495,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                     "Kvalifikaci '%s' nemá žádný lékař (zkontroluj řádky 'kvalifikace')." % qualifications,
                     number, path_value,
                 )
-            days = load_day_expression(tokens[2:-3], start, number_of_days, number, path_value)
+            days = med_load_day_expression(tokens[2:-3], start, number_of_days, number, path_value)
             configuration.requirements.append({
                 "smena": shift, "dny": days, "kvalifikace": qualifications,
                 "minimum": minimum, "radek": number, "popis": text,
@@ -478,7 +505,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
         elif key_value == "pravidlo":
             if len(tokens) < 2:
                 raise ConfigurationError("Pravidlo musí mít název (např. pravidlo max_denne 1).", number, path_value)
-            subtype = strip_diacritics(tokens[1])
+            subtype = med_strip_diacritics(tokens[1])
             if subtype == "max_denne":
                 if len(tokens) != 3:
                     raise ConfigurationError("Pravidlo musí být: pravidlo max_denne N.", number, path_value)
@@ -497,7 +524,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                 if len(tokens) < 4:
                     raise ConfigurationError("Pravidlo musí být: pravidlo zakaz Jmeno dny....", number, path_value)
                 doctor = _doctor_index(configuration, tokens[2], number, text)
-                days = load_day_expression(tokens[3:], start, number_of_days, number, path_value)
+                days = med_load_day_expression(tokens[3:], start, number_of_days, number, path_value)
                 configuration.rules.append(Rule("zakaz", text, number, doctor=doctor, days=days))
             elif subtype == "jen_smena":
                 if len(tokens) != 4:
@@ -510,7 +537,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                     raise ConfigurationError("Pravidlo musí být: pravidlo zakaz_smena Jmeno DENNI|NOCNI dny....", number, path_value)
                 doctor = _doctor_index(configuration, tokens[2], number, text)
                 shift = _shift_index(tokens[3], number, path_value)
-                days = load_day_expression(tokens[4:], start, number_of_days, number, path_value)
+                days = med_load_day_expression(tokens[4:], start, number_of_days, number, path_value)
                 configuration.rules.append(Rule("zakaz_smena", text, number, doctor=doctor, shift=shift, days=days))
             elif subtype == "pocet":
                 if len(tokens) != 7:
@@ -518,7 +545,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                         "Pravidlo musí být: pravidlo pocet Jmeno min|max N celkem|tyden vse|DENNI|NOCNI.", number, path_value
                     )
                 doctor = _doctor_index(configuration, tokens[2], number, text)
-                kind = strip_diacritics(tokens[3])
+                kind = med_strip_diacritics(tokens[3])
                 if kind not in ("min", "max"):
                     raise ConfigurationError("Druh počtu musí být 'min' nebo 'max'.", number, path_value)
                 try:
@@ -527,10 +554,10 @@ def load_configuration_from_text(lines, path_value="<text>"):
                     raise ConfigurationError("Počet služeb musí být celé číslo.", number, path_value)
                 if count_number < 0:
                     raise ConfigurationError("Počet služeb nesmí být záporný.", number, path_value)
-                area = strip_diacritics(tokens[5])
+                area = med_strip_diacritics(tokens[5])
                 if area not in ("celkem", "tyden"):
                     raise ConfigurationError("Oblast počtu musí být 'celkem' nebo 'tyden'.", number, path_value)
-                type_text = strip_diacritics(tokens[6])
+                type_text = med_strip_diacritics(tokens[6])
                 if type_text == "vse":
                     type_value = None
                 elif type_text == "denni":
@@ -546,7 +573,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
                 if len(tokens) != 5:
                     raise ConfigurationError("Pravidlo musí být: pravidlo serie Jmeno max_dni|max_noci N.", number, path_value)
                 doctor = _doctor_index(configuration, tokens[2], number, text)
-                kind = strip_diacritics(tokens[3])
+                kind = med_strip_diacritics(tokens[3])
                 if kind not in ("max_dni", "max_noci"):
                     raise ConfigurationError("Druh série musí být 'max_dni' nebo 'max_noci'.", number, path_value)
                 try:
@@ -566,7 +593,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
             doctor2 = _doctor_index(configuration, tokens[2], number, text)
             if doctor1 == doctor2:
                 raise ConfigurationError("Dvojice musí být dva různí lékaři.", number, path_value)
-            kind = strip_diacritics(tokens[3])
+            kind = med_strip_diacritics(tokens[3])
             if kind == "nesmi_spolu":
                 if len(tokens) != 4:
                     raise ConfigurationError("Dvojice 'nesmi_spolu' nemá další parametry.", number, path_value)
@@ -574,7 +601,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
             elif kind == "spolu_jen":
                 if len(tokens) < 5:
                     raise ConfigurationError("Dvojice 'spolu_jen' musí mít dny (např. spolu_jen vikend).", number, path_value)
-                days = load_day_expression(tokens[4:], start, number_of_days, number, path_value)
+                days = med_load_day_expression(tokens[4:], start, number_of_days, number, path_value)
                 configuration.rules.append(Rule(
                     "spolu_jen", text, number, doctor1=doctor1, doctor2=doctor2, days=days
                 ))
@@ -605,7 +632,7 @@ def load_configuration_from_text(lines, path_value="<text>"):
             if len(tokens) == 3:
                 days = set(range(number_of_days))
             else:
-                days = load_day_expression(tokens[3:], start, number_of_days, number, path_value)
+                days = med_load_day_expression(tokens[3:], start, number_of_days, number, path_value)
             configuration.rules.append(Rule(
                 "preference", text, number, doctor=doctor, shift=shift, days=days
             ))

@@ -11,11 +11,19 @@ Autor: Anastasiia Liashenko
 """
 
 import time
-from collections import deque
 from datetime import timedelta
-from itertools import combinations
 
 from .configuration import DAY, NIGHT, SHIFTS, DAY_NAMES
+
+
+def med_make_combinations(items, size):
+    """Vlastní generátor kombinací (bez hotové knihovny)."""
+    if size == 0:
+        yield ()
+        return
+    for index in range(len(items) - size + 1):
+        for rest in med_make_combinations(items[index + 1:], size - 1):
+            yield (items[index],) + rest
 
 
 class SearchState:
@@ -39,7 +47,7 @@ class SearchState:
 
 def _rule_groups(configuration):
     """Vrátí slovníček pravidel podle typu (vytvoří ho jen jednou)."""
-    groups = getattr(configuration, "_skupiny_pravidel", None)
+    groups = configuration._rule_groups
     if groups is None:
         groups = {}
         for rule in configuration.rules:
@@ -61,7 +69,7 @@ def _type_code(type_value):
 
 def _prepare_remaining(configuration):
     """Předpočítá, kolik směn ještě zbývá po každé pozici (pro minimum počtů)."""
-    if getattr(configuration, "_zbyva_celkem", None) is not None:
+    if configuration._remaining_total is not None:
         return
     number_of_days = configuration.number_of_days
     number_of_shifts = 2 * number_of_days
@@ -85,7 +93,7 @@ def _prepare_remaining(configuration):
     configuration._remaining_week = remaining_week
 
 
-def doctor_can_work_shift(configuration, doctor, day, shift):
+def med_doctor_can_work_shift(configuration, doctor, day, shift):
     """Zkontroluje statické pravidla dostupnosti lékaře na daný den a směnu."""
     groups = _rule_groups(configuration)
     for rule in groups.get("zakaz", []):
@@ -102,7 +110,7 @@ def doctor_can_work_shift(configuration, doctor, day, shift):
     return True
 
 
-def team_is_valid(configuration, index, team):
+def med_team_is_valid(configuration, index, team):
     """Zkontroluje, zda sestava lékařů vyhovuje pravidlům pro jednu směnu.
 
     Kontrolují se jen pravidla, která se dají rozhodnout z jedné směny:
@@ -114,7 +122,7 @@ def team_is_valid(configuration, index, team):
     day = index // 2
     shift = index % 2
     for doctor in team:
-        if not doctor_can_work_shift(configuration, doctor, day, shift):
+        if not med_doctor_can_work_shift(configuration, doctor, day, shift):
             return False
 
     for requirement in configuration.requirements:
@@ -148,7 +156,7 @@ def team_is_valid(configuration, index, team):
     return True
 
 
-def prepare_candidates(configuration):
+def med_prepare_candidates(configuration):
     """Pro každou směnu připraví všechny povolené sestavy lékařů (kombinace).
 
     Kombinace jsou setříděné podle indexů lékařů, takže stejná skupina
@@ -168,12 +176,12 @@ def prepare_candidates(configuration):
             continue
         suitable = [
             doctor for doctor in range(number_of_doctors)
-            if doctor_can_work_shift(configuration, doctor, day, shift)
+            if med_doctor_can_work_shift(configuration, doctor, day, shift)
         ]
         teams = []
         if len(suitable) >= required:
-            for team in combinations(suitable, required):
-                if team_is_valid(configuration, index, team):
+            for team in med_make_combinations(suitable, required):
+                if med_team_is_valid(configuration, index, team):
                     teams.append(team)
         candidates.append(teams)
     configuration.candidates = candidates
@@ -243,7 +251,7 @@ def _violates_after_add(configuration, state, index, team, week):
     return False
 
 
-def add_team(configuration, state, index, team):
+def med_add_team(configuration, state, index, team):
     """Zkusí přidat sestavu na směnu index. Při poruše vrátí False beze změny."""
     day = index // 2
     shift = index % 2
@@ -274,12 +282,12 @@ def add_team(configuration, state, index, team):
     return True
 
 
-def remove_team(configuration, state, index, team):
+def med_remove_team(configuration, state, index, team):
     """Odebere dříve přidanou sestavu (krok zpět při backtrackingu)."""
     _remove_changes(configuration, state, index, team)
 
 
-def validate_schedule(configuration, schedule):
+def med_validate_schedule(configuration, schedule):
     """Úplná nezávislá kontrola hotového rozpisu proti všem pravidlům."""
     number_of_days = configuration.number_of_days
     number_of_shifts = 2 * number_of_days
@@ -294,7 +302,7 @@ def validate_schedule(configuration, schedule):
         shift = index % 2
         if len(team) != configuration.shift_counts[day][shift]:
             return False
-        if not team_is_valid(configuration, index, team):
+        if not med_team_is_valid(configuration, index, team):
             return False
 
     number_of_weeks = (number_of_days + 6) // 7
@@ -371,7 +379,7 @@ def validate_schedule(configuration, schedule):
     return True
 
 
-def score_schedule(configuration, schedule):
+def med_score_schedule(configuration, schedule):
     """Vrátí skóre podle měkkých preferencí (čím více, tím lépe)."""
     groups = _rule_groups(configuration)
     preferences = groups.get("preference", [])
@@ -392,12 +400,12 @@ def _load_state_from_prefix(configuration, prefix):
     if len(prefix) > 2 * configuration.number_of_days:
         return None
     for index, team in enumerate(prefix):
-        if not add_team(configuration, state, index, team):
+        if not med_add_team(configuration, state, index, team):
             return None
     return state
 
 
-def search_prefix(configuration, prefix=(), end=None, pause_event=None,
+def med_search_prefix(configuration, prefix=(), end=None, pause_event=None,
                   state_callback=None, state_interval=2000, check_ends=False):
     """Projde hledací strom od zadaného prefixu a vydává platné rozpisy.
 
@@ -407,7 +415,7 @@ def search_prefix(configuration, prefix=(), end=None, pause_event=None,
     funkcí validate_schedule (pomalejší, ale nezávislé ověření).
     """
     if configuration.candidates is None:
-        prepare_candidates(configuration)
+        med_prepare_candidates(configuration)
     if _static_reason(configuration) is not None:
         return
     number_of_shifts = 2 * configuration.number_of_days
@@ -446,7 +454,7 @@ def search_prefix(configuration, prefix=(), end=None, pause_event=None,
         if index == number_of_shifts:
             schedule = tuple(state.schedule)
             if check_ends:
-                if validate_schedule(configuration, schedule):
+                if med_validate_schedule(configuration, schedule):
                     yield schedule
             else:
                 # Všechna pravidla už byla zkontrolována průběžně při přidávání směn.
@@ -455,11 +463,11 @@ def search_prefix(configuration, prefix=(), end=None, pause_event=None,
         for team in configuration.candidates[index]:
             if not check_controls():
                 return
-            if not add_team(configuration, state, index, team):
+            if not med_add_team(configuration, state, index, team):
                 continue
             for result_value in search_action(index + 1):
                 yield result_value
-            remove_team(configuration, state, index, team)
+            med_remove_team(configuration, state, index, team)
             if check_step[0] == 0 and end is not None and end.is_set():
                 return
 
@@ -469,15 +477,15 @@ def search_prefix(configuration, prefix=(), end=None, pause_event=None,
         state_callback(number_of_shifts, nodes[0])
 
 
-def find_all_solutions(configuration, prefix=(), limit=None, timeout=None):
+def med_find_all_solutions(configuration, prefix=(), limit=None, timeout=None):
     """Pomocná synchronní verze hledání (používá se v testech)."""
     result_values = []
-    start = time.monotonic()
-    for schedule in search_prefix(configuration, prefix=prefix):
+    start = time.time()
+    for schedule in med_search_prefix(configuration, prefix=prefix):
         result_values.append(schedule)
         if limit is not None and len(result_values) >= limit:
             break
-        if timeout is not None and time.monotonic() - start >= timeout:
+        if timeout is not None and time.time() - start >= timeout:
             break
     return result_values
 
@@ -501,7 +509,7 @@ def _day_is_possible(configuration, day):
 
 def _static_reason(configuration):
     """Najde důvod, proč už před hledáním nemůže existovat žádný rozpis."""
-    if getattr(configuration, "_staticky_duvod_cache", False) is not False:
+    if configuration._static_reason_cache is not False:
         return configuration._static_reason_cache
     result_value = None
     for index, teams in enumerate(configuration.candidates):
@@ -529,7 +537,7 @@ def _static_reason(configuration):
     return result_value
 
 
-def reason_no_solution(configuration):
+def med_reason_no_solution(configuration):
     """Vrátí srozumitelné vysvětlení, proč neexistuje žádný přípustný rozpis."""
     reason = _static_reason(configuration)
     if reason is not None:
@@ -537,7 +545,7 @@ def reason_no_solution(configuration):
     return "Žádný rozpis nevyhovuje všem pravidlům (všechny větve hledání byly neúspěšné)."
 
 
-def prepare_tasks(configuration, target_tasks=16, max_expansions=None):
+def med_prepare_tasks(configuration, target_tasks=16, max_expansions=None):
     """Rozdělí hledací strom na nezávislé úkoly (prefixy) pro pracovní procesy.
 
     Vrací trojici (ukoly, hotove_rozpisy, duvod_bez_reseni).
@@ -546,19 +554,19 @@ def prepare_tasks(configuration, target_tasks=16, max_expansions=None):
     při dělení stromu, vrátíme zvlášť v hotove_rozpisy.
     """
     if configuration.candidates is None:
-        prepare_candidates(configuration)
+        med_prepare_candidates(configuration)
     static_reason = _static_reason(configuration)
     if static_reason is not None:
         return [], [], static_reason
     if max_expansions is None:
         max_expansions = max(2, target_tasks // 2)
     number_of_shifts = 2 * configuration.number_of_days
-    message_queue = deque([()])
+    message_queue = [()]
     completed = []
     expansions = 0
 
     while message_queue and len(message_queue) < target_tasks and expansions < max_expansions:
-        prefix = message_queue.popleft()
+        prefix = message_queue.pop(0)
         expansions += 1
         index = len(prefix)
         state = _load_state_from_prefix(configuration, prefix)
@@ -566,20 +574,20 @@ def prepare_tasks(configuration, target_tasks=16, max_expansions=None):
             continue
         children = []
         for team in configuration.candidates[index]:
-            if not add_team(configuration, state, index, team):
+            if not med_add_team(configuration, state, index, team):
                 continue
             new_prefix = prefix + (team,)
             if index + 1 == number_of_shifts:
                 schedule = tuple(state.schedule)
-                if validate_schedule(configuration, schedule):
+                if med_validate_schedule(configuration, schedule):
                     completed.append(schedule)
             else:
                 children.append(new_prefix)
-            remove_team(configuration, state, index, team)
+            med_remove_team(configuration, state, index, team)
         message_queue.extend(children)
 
     tasks = list(message_queue)
     reason = None
     if not tasks and not completed:
-        reason = reason_no_solution(configuration)
+        reason = med_reason_no_solution(configuration)
     return tasks, completed, reason

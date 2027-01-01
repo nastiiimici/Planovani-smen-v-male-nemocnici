@@ -12,27 +12,19 @@ import os
 import queue
 import sys
 import threading
-import traceback
 from datetime import date, timedelta
 
-if not __package__:
-    # Umožní spustit tento soubor přímo (např. tlačítkem Run v PyCharmu).
-    # Stejný kód se spustí i v potomkovi při multiprocessing spawn, proto
-    # podmínka nezávisí na __name__ (potomek má __name__ == "__mp_main__").
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    __package__ = "src"
-
-from .configuration import strip_diacritics, DAY, NIGHT, doctors_text
-from .validation import diagnose_coverage
-from .controller import PROJECT_ROOT, Controller, mode_description
+from .configuration import med_strip_diacritics, DAY, NIGHT, med_doctors_text, med_ensure_directory, med_parse_mode
+from .validation import med_diagnose_coverage
+from .controller import PROJECT_ROOT, Controller, med_mode_description, PEN_GUINE_MODE
 from .project import (
-    Project, parse_date, parse_weekdays, weekday_text, parse_day_range,
-    format_date, format_period, days_text, safe_filename, list_projects,
+    Project, med_parse_date, med_parse_weekdays, med_weekday_text, med_parse_day_range,
+    med_format_date, med_format_period, med_days_text, med_safe_filename, med_list_projects,
     TYPE_NAMES, AREA_NAMES, RANGE_NAMES, DAY_ABBREVIATIONS,
-    QUALIFICATION_CATALOG, qualification_catalog_text, parse_numbers, parse_qualifications,
-    validate_phone, validate_email,
+    QUALIFICATION_CATALOG, med_qualification_catalog_text, med_parse_numbers, med_parse_qualifications,
+    med_validate_phone, med_validate_email,
 )
-from .schedule_export import format_table, export_schedule, open_in_browser
+from .schedule_export import med_format_table, med_export_schedule
 
 
 class ExitApplication(Exception):
@@ -45,7 +37,7 @@ def _print(text=""):
 
 def _normalize_key(text):
     """Normalizace krátkého příkazu: malá písmena, bez diakritiky a mezer."""
-    return strip_diacritics((text or "").strip()).lower()
+    return med_strip_diacritics((text or "").strip()).lower()
 
 
 def _input_thread(message_queue):
@@ -67,16 +59,13 @@ class Application:
         self.logs_dir = logs_dir
         self.outputs_dir = outputs_dir
         self.message_queue = input_queue
-        os.makedirs(self.data_dir, exist_ok=True)
+        med_ensure_directory(self.data_dir)
         self.project_path = os.path.join(self.data_dir, "project.json")
         legacy_path = os.path.join(self.data_dir, "projekt.json")
         if not os.path.isfile(self.project_path) and os.path.isfile(legacy_path):
-            # Migrace staršího názvu souboru projektu.
-            try:
-                os.replace(legacy_path, self.project_path)
-            except OSError:
-                self.project_path = legacy_path
-        self.controller = Controller(logs_dir=self.logs_dir, outputs_dir=self.outputs_dir, printer=_print)
+            self.project_path = legacy_path
+        self.hospitalOctopus = Controller(logs_dir=self.logs_dir, outputs_dir=self.outputs_dir, printer=_print)
+        self.controller = self.hospitalOctopus
         self.project = Project()
         self.project_loaded = False
         if os.path.isfile(self.project_path):
@@ -161,7 +150,7 @@ class Application:
                 _print("Zadej datum.")
                 continue
             try:
-                return parse_date(text)
+                return med_parse_date(text)
             except ValueError as error:
                 _print("CHYBA: %s" % error)
 
@@ -172,7 +161,7 @@ class Application:
             if not text:
                 return None
             try:
-                return parse_weekdays(text)
+                return med_parse_weekdays(text)
             except ValueError as error:
                 _print("CHYBA: %s" % error)
 
@@ -193,13 +182,13 @@ class Application:
             try:
                 if not text:
                     return default_value
-                return parse_day_range(text)
+                return med_parse_day_range(text)
             except ValueError as error:
                 _print("CHYBA: %s" % error)
 
     def parse_selection(self, text, count, default_all=True):
         """Převede '1,3-5' na seznam indexů 0..pocet-1; prázdné = vše (nebo chyba)."""
-        return parse_numbers(text, count, default_all=default_all)
+        return med_parse_numbers(text, count, default_all=default_all)
 
     def save_action(self):
         try:
@@ -271,8 +260,8 @@ class Application:
                 raise
             except (ValueError, OSError) as error:
                 _print("CHYBA: %s" % error)
-            except Exception:
-                _print("Neočekávaná chyba:\n%s" % traceback.format_exc())
+            except Exception as error:
+                _print("Neočekávaná chyba: %s" % error)
 
     def show_help(self):
         _print("""
@@ -375,7 +364,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
 
     def list_catalog(self):
         _print("Katalog kvalifikací (vybírá se jen čísly):")
-        _print(qualification_catalog_text())
+        _print(med_qualification_catalog_text())
 
     def prompt_contact(self, name, validator, prompt, default_value=None, disable_back=False):
         """Načte telefon/e-mail a opakuje dotaz, dokud není hodnota platná."""
@@ -405,7 +394,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             if text.strip() == "-":
                 return []
             try:
-                return parse_qualifications(text)
+                return med_parse_qualifications(text)
             except ValueError as error:
                 _print("CHYBA: %s" % error)
 
@@ -419,13 +408,13 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             _print("Zrušeno.")
             return
         phone = self.prompt_contact(
-            "Telefon", validate_phone,
+            "Telefon", med_validate_phone,
             "Telefon (povinný, např. +420 777 123 456; Z = zrušit): ", disable_back=True)
         if phone is None:
             _print("Zrušeno.")
             return
         email = self.prompt_contact(
-            "E-mail", validate_email,
+            "E-mail", med_validate_email,
             "E-mail (povinný, např. adam@email.cz; Z = zrušit): ", disable_back=True)
         if email is None:
             _print("Zrušeno.")
@@ -456,10 +445,10 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         first_name = self.read_line("Nové jméno (Enter = ponechat):")
         last_name = self.read_line("Nové příjmení (Enter = ponechat):")
         phone = self.prompt_contact(
-            "Telefon", validate_phone,
+            "Telefon", med_validate_phone,
             "Nový telefon (Enter = ponechat): ", default_value=doctor.phone)
         email = self.prompt_contact(
-            "E-mail", validate_email,
+            "E-mail", med_validate_email,
             "Nový e-mail (Enter = ponechat): ", default_value=doctor.email)
         _print("Nynější kvalifikace: %s" % doctor.qualifications_text)
         qualifications = self.prompt_qualifications(
@@ -558,7 +547,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
                    "jinak nepůjde dostupnost uložit.")
                 continue
             try:
-                indexes = parse_numbers(text, 14, default_all=False)
+                indexes = med_parse_numbers(text, 14, default_all=False)
             except ValueError as error:
                 _print("CHYBA: %s" % error)
                 continue
@@ -611,12 +600,12 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
                 shift = "všechny směny"
             else:
                 shift = "denní" if v["smena"] == DAY else "noční"
-            _print("  %d) %s – %s (%s)" % (i, format_date(v["od"]), format_date(v["do"]), shift))
+            _print("  %d) %s – %s (%s)" % (i, med_format_date(v["od"]), med_format_date(v["do"]), shift))
         number = self.prompt_int_or_zero("Číslo volna ke smazání (Enter = zpět): ", len(doctor.days_off))
         if number == 0:
             return
         deleted = self.project.delete_day_off(doctor.id, number)
-        _print("Smazáno volno %s – %s." % (format_date(deleted["od"]), format_date(deleted["do"])))
+        _print("Smazáno volno %s – %s." % (med_format_date(deleted["od"]), med_format_date(deleted["do"])))
         self.save_action()
 
     def availability_overview(self):
@@ -992,7 +981,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
     def requirement_description(self, p):
         shift = "denní" if p["smena"] == "DENNI" else "noční"
         return "Na %s směně (%s) alespoň %s s kvalifikací '%s'" % (
-            shift, RANGE_NAMES.get(p.get("dny", "vse"), "?"), doctors_text(p["minimum"]), p["kvalifikace"])
+            shift, RANGE_NAMES.get(p.get("dny", "vse"), "?"), med_doctors_text(p["minimum"]), p["kvalifikace"])
 
     def menu_qualifications(self):
         while True:
@@ -1158,9 +1147,9 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         number_of_days_in_month = (month_after_next_first - next_month_first).days
 
         _print("\nNa jaké období chceš rozpis vytvořit?")
-        _print("  [1] Příští týden (pondělí–neděle, 7 dní: %s)" % format_period(next_monday, 7))
-        _print("  [2] Další 2 týdny (14 dní od %s)" % format_date(next_monday))
-        _print("  [3] Příští měsíc (%s, %d dní)" % (format_period(next_month_first, number_of_days_in_month), number_of_days_in_month))
+        _print("  [1] Příští týden (pondělí–neděle, 7 dní: %s)" % med_format_period(next_monday, 7))
+        _print("  [2] Další 2 týdny (14 dní od %s)" % med_format_date(next_monday))
+        _print("  [3] Příští měsíc (%s, %d dní)" % (med_format_period(next_month_first, number_of_days_in_month), number_of_days_in_month))
         _print("  [4] Vlastní období (zadat začátek a počet dní)")
         _print("  [Z] Zpět")
         choice = _normalize_key(self.read_line("Volba [1-4] (Enter = 1): ")) or "1"
@@ -1174,7 +1163,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             return next_month_first, number_of_days_in_month
         if choice == "4":
             start = self.prompt_date(
-                "Začátek období (např. 2026-01-05; Enter = příští pondělí %s): " % format_date(next_monday),
+                "Začátek období (např. 2026-01-05; Enter = příští pondělí %s): " % med_format_date(next_monday),
                 default_value=next_monday)
             count = self.prompt_int("Počet dní (1–366) [7]: ", default_value=7, minimum=1, maximum=366)
             return start, count
@@ -1196,7 +1185,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             return
         selected_ids = [d.id for d in selected]
         _print("\nPřipravuji rozpis:")
-        _print("  Období: %s (%s)" % (format_period(start, number_of_days), days_text(number_of_days)))
+        _print("  Období: %s (%s)" % (med_format_period(start, number_of_days), med_days_text(number_of_days)))
         _print("  Lékaři (%d): %s" % (len(selected), ", ".join(d.name for d in selected)))
         _print("  Obsazení: denní všední %d / víkend %d | noční všední %d / víkend %d" % (
             self.project.staffing["DENNI"]["vsedni"], self.project.staffing["DENNI"]["vikend"],
@@ -1210,18 +1199,15 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
 
         # Pro běžné uživatele hledáme automaticky první platný rozpis.
         # Volba technologie hledání se nezobrazuje.
-        mode = ("LIMIT", 1)
-        max_store = None
+        mode = med_parse_mode(["rezim"] + PEN_GUINE_MODE.split())
 
         try:
             configuration = self.project.build_configuration(start, number_of_days, selected_ids, processes=self.project.processes)
         except ValueError as error:
             _print("CHYBA: %s" % error)
             return
-        configuration.source = "Projekt: %s | %s" % (self.project.name, format_period(start, number_of_days))
+        configuration.source = "Projekt: %s | %s" % (self.project.name, med_format_period(start, number_of_days))
         configuration.settings = {"rezim": mode, "procesy": self.project.processes}
-        if mode[0] in ("BEZ", "TIMEOUT"):
-            configuration.settings["max_ulozit"] = max_store
         self.controller.prepare_run(configuration)
         _print("\nSpouštím generování… (může to chvíli trvat)")
         answer = self.controller.start_run()
@@ -1239,14 +1225,11 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         if not stored:
             _print("\nŽádný úplný rozpis se nepodařilo najít (nalezeno %d řešení)." % found_count)
             _print("Kde chybí lékaři nebo co brání rozpisu:")
-            for line in diagnose_coverage(configuration):
+            for line in med_diagnose_coverage(configuration):
                 _print("  - " + line)
             _print("Můžeš upravit dostupnost (D), pravidla (P) nebo přidat další lékaře (L).")
             return
         _print("\nNalezeno celkem %d řešení, uloženo %d." % (found_count, len(stored)))
-        if run.settings.max_store is not None and run.settings.mode != "LIMIT" and found_count > len(stored):
-            _print("Pozn.: všech %d řešení bylo spočítáno, ale kvůli limitu ukládání se jich uložilo prvních %d." % (
-                found_count, len(stored)))
         first = stored[0]
         try:
             schedule = self.project.add_schedule_from_result(
@@ -1257,25 +1240,11 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         self.save_action()
         _print("Uložen jako rozpis č. %d." % schedule.id)
         _print("")
-        _print(format_table(self.project, schedule))
+        _print(med_format_table(self.project, schedule))
         if not schedule.is_valid:
             _print("Upozornění:")
             for problem in schedule.problems:
                 _print("  - " + problem)
-        next_item = stored[1:]
-        if next_item:
-            if self.ask_yes_no("Uložit i dalších %d nalezených řešení jako samostatné rozpisy? [a/N]: " % len(next_item), False):
-                stored_count = 0
-                for teams, score in next_item:
-                    try:
-                        self.project.add_schedule_from_result(
-                            start, number_of_days, selected_ids, teams, score=score, source="vygenerováno")
-                        stored_count += 1
-                    except ValueError as error:
-                        _print("CHYBA: %s" % error)
-                        break
-                self.save_action()
-                _print("Uloženo dalších %d rozpisů." % stored_count)
 
     def wait_for_generation(self):
         """Čeká na výsledek a přitom zpracovává krátké příkazy pro ovládání výpočtu."""
@@ -1322,7 +1291,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         for i, r in enumerate(self.project.schedules, start=1):
             state = "v pořádku" if r.is_valid else "s upozorněními (%d)" % len(r.problems)
             _print("  %d) %s – %s | %s | stav: %s" % (
-                i, r.name, r.period_text, days_text(r.number_of_days), state))
+                i, r.name, r.period_text, med_days_text(r.number_of_days), state))
         while True:
             text = self.read_line(prompt + " (číslo, Enter = zpět):")
             if not text:
@@ -1339,10 +1308,10 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         schedule = self.choose_schedule("Který rozpis zobrazit")
         if schedule is None:
             return
-        problems = self.project.validate_schedule(schedule)
+        problems = self.project.med_validate_schedule(schedule)
         self.save_action()
         _print("")
-        _print(format_table(self.project, schedule))
+        _print(med_format_table(self.project, schedule))
         if problems:
             _print("Upozornění (%d):" % len(problems))
             for problem in problems:
@@ -1367,11 +1336,11 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         schedule = self.choose_schedule("Který rozpis exportovat")
         if schedule is None:
             return
-        self.project.validate_schedule(schedule)
+        self.project.med_validate_schedule(schedule)
         if schedule.problems:
             _print("Pozor: rozpis má upozornění (%d) – v exportu budou vyznačena." % len(schedule.problems))
         try:
-            result_value = export_schedule(self.project, schedule, self.outputs_dir)
+            result_value = med_export_schedule(self.project, schedule, self.outputs_dir)
         except OSError as error:
             _print("CHYBA při exportu: %s" % error)
             return
@@ -1383,17 +1352,15 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             len(result_value["calendars"]), os.path.join(result_value["directory"], "calendar")))
         _print("PDF: otevři HTML přehled v prohlížeči a klikni na tlačítko „Vytisknout / uložit jako PDF“, "
            "pak zvol „Uložit jako PDF“.")
-        if self.ask_yes_no("Otevřít HTML přehled v prohlížeči? [A/n]: ", True):
-            open_in_browser(result_value["html"])
 
     def prompt_edit_schedule(self):
         schedule = self.choose_schedule("Který rozpis upravit")
         if schedule is None:
             return
         while True:
-            problems = self.project.validate_schedule(schedule)
+            problems = self.project.med_validate_schedule(schedule)
             _print("")
-            _print(format_table(self.project, schedule))
+            _print(med_format_table(self.project, schedule))
             if problems:
                 _print("Upozornění (%d):" % len(problems))
                 for problem in problems:
@@ -1411,7 +1378,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             elif choice in ("v", "w"):
                 self.edit_shift(schedule, "vymenit")
             elif choice in ("z", ""):
-                self.project.validate_schedule(schedule)
+                self.project.med_validate_schedule(schedule)
                 self.save_action()
                 return
             else:
@@ -1438,8 +1405,8 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         team = schedule.teams[index]
         shift_name = "denní" if shift == DAY else "noční"
         _print("\nDen %d (%s, %s) – %s směna | požadováno %s" % (
-            day, format_date(date_value), ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"][date_value.weekday()],
-            shift_name, doctors_text(required)))
+            day, med_format_date(date_value), ["pondělí", "úterý", "středa", "čtvrtek", "pátek", "sobota", "neděle"][date_value.weekday()],
+            shift_name, med_doctors_text(required)))
         _print("Aktuálně na směně: %s" % (", ".join(
             self.project.find_doctor(i).name if self.project.find_doctor(i) else "?" for i in team) or "nikdo"))
 
@@ -1453,8 +1420,10 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             if doctor.id in team:
                 _print("Tento lékař už na směně je.")
                 return
-            self._try_edit(schedule, lambda: team.append(doctor.id),
-                              "Přidán %s na %s směnu dne %d." % (doctor.name, shift_name, day))
+            original = [list(team_item) for team_item in schedule.teams]
+            team.append(doctor.id)
+            self._confirm_edit(schedule, original,
+                               "Přidán %s na %s směnu dne %d." % (doctor.name, shift_name, day))
         elif action == "odebrat":
             if not team:
                 _print("Na směně nikdo není.")
@@ -1468,8 +1437,10 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             doctor_id = team[number - 1]
             d = self.project.find_doctor(doctor_id)
             first_name = d.name if d else "?"
-            self._try_edit(schedule, lambda: team.pop(number - 1),
-                              "Odebrán %s z %s směny dne %d." % (first_name, shift_name, day))
+            original = [list(team_item) for team_item in schedule.teams]
+            team.pop(number - 1)
+            self._confirm_edit(schedule, original,
+                               "Odebrán %s z %s směny dne %d." % (first_name, shift_name, day))
         else:
             if not team:
                 _print("Na směně nikdo není – nejdřív někoho přidej.")
@@ -1492,20 +1463,21 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
                 return
             old_value = self.project.find_doctor(old_id)
             old_first_name = old_value.name if old_value else "?"
-            self._try_edit(schedule, lambda: team.__setitem__(number - 1, new_value.id),
-                              "Vyměněn %s za %s na %s směně dne %d." % (old_first_name, new_value.name, shift_name, day))
+            original = [list(team_item) for team_item in schedule.teams]
+            team[number - 1] = new_value.id
+            self._confirm_edit(schedule, original,
+                               "Vyměněn %s za %s na %s směně dne %d." % (
+                                   old_first_name, new_value.name, shift_name, day))
 
-    def _try_edit(self, schedule, edit_value, description):
-        original = [list(t) for t in schedule.teams]
-        edit_value()
-        problems = self.project.validate_schedule(schedule)
+    def _confirm_edit(self, schedule, original, description):
+        problems = self.project.med_validate_schedule(schedule)
         if problems:
             _print("Po úpravě má rozpis upozornění:")
             for problem in problems:
                 _print("  - " + problem)
             if not self.ask_yes_no("Ponechat úpravu i s upozorněním? [A/N]: ", False):
                 schedule.teams = original
-                self.project.validate_schedule(schedule)
+                self.project.med_validate_schedule(schedule)
                 _print("Úprava zrušena.")
                 return False
             schedule.source = "ručně upraveno"
@@ -1513,7 +1485,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         else:
             schedule.source = "ručně upraveno"
             _print(description)
-        self.project.validate_schedule(schedule)
+        self.project.med_validate_schedule(schedule)
         self.save_action()
         return True
 
@@ -1544,7 +1516,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
                 if not name:
                     _print("Zrušeno.")
                     continue
-                path_value = os.path.join(self.data_dir, safe_filename(name) + ".json")
+                path_value = os.path.join(self.data_dir, med_safe_filename(name) + ".json")
                 if os.path.exists(path_value) and os.path.abspath(path_value) != os.path.abspath(self.project_path):
                     if not self.ask_yes_no("Soubor %s už existuje. Přepsat? [a/N]: " % os.path.basename(path_value), False):
                         _print("Zrušeno.")
@@ -1562,7 +1534,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
                     _print("Zrušeno.")
                     continue
                 name = self.read_line("Název souboru nového projektu [novy_projekt]: ") or "novy_projekt"
-                path_value = os.path.join(self.data_dir, safe_filename(name) + ".json")
+                path_value = os.path.join(self.data_dir, med_safe_filename(name) + ".json")
                 if os.path.exists(path_value) and not self.ask_yes_no("Soubor %s už existuje. Přepsat? [a/N]: " % os.path.basename(path_value), False):
                     _print("Zrušeno.")
                     continue
@@ -1576,7 +1548,7 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
                 _print("Neznámá volba.")
 
     def load_project_dialog(self):
-        file_names = list_projects(self.data_dir)
+        file_names = med_list_projects(self.data_dir)
         if not file_names:
             _print("Ve složce %s nejsou žádné uložené projekty (.json)." % self.data_dir)
             return
@@ -1606,13 +1578,19 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
             project.name, len(project.doctors), len(project.schedules), path_value))
 
 
-def run_application():
+def med_run_application():
     """Spustí interaktivní aplikaci (vstupní bod z main.py)."""
-    data_dir = os.environ.get("SCHEDULER_DATA_DIR") or os.path.join(PROJECT_ROOT, "data")
-    logs_dir = os.environ.get("SCHEDULER_LOGS_DIR") or os.path.join(PROJECT_ROOT, "logs")
-    outputs_dir = os.environ.get("SCHEDULER_OUTPUTS_DIR") or os.path.join(PROJECT_ROOT, "outputs")
+    data_dir = os.path.join(PROJECT_ROOT, "data")
+    logs_dir = os.path.join(PROJECT_ROOT, "logs")
+    outputs_dir = os.path.join(PROJECT_ROOT, "outputs")
+    # Volitelné cesty pro testy: python main.py DATA LOGY VYSTUPY
+    if len(sys.argv) >= 4:
+        data_dir = sys.argv[1]
+        logs_dir = sys.argv[2]
+        outputs_dir = sys.argv[3]
     message_queue = queue.Queue()
-    thread = threading.Thread(target=_input_thread, args=(message_queue,), name="InputThread", daemon=True)
+    thread = threading.Thread(target=_input_thread, args=(message_queue,))
+    thread.daemon = True
     thread.start()
     application = Application(data_dir, logs_dir, outputs_dir, message_queue)
     try:
@@ -1624,8 +1602,3 @@ def run_application():
     finally:
         application.controller.shutdown()
     _print("Aplikace ukončena.")
-
-
-if __name__ == "__main__":
-    # Přímé spuštění souboru src/app.py (např. v PyCharmu).
-    run_application()

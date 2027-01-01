@@ -18,9 +18,8 @@ Autor: Anastasiia Liashenko
 import os
 import queue
 import time
-import traceback
 
-from .solver import search_prefix, score_schedule
+from .solver import med_search_prefix, med_score_schedule
 from .log_manager import LogManager
 
 # Kolik řešení nejvýše putuje v jedné zprávě a jak často se dávka posílá.
@@ -29,11 +28,11 @@ BATCH_INTERVAL = 0.15
 COUNT_INTERVAL = 0.25
 
 
-def worker_main(configuration, tasks, result_values, pause_event, end, slot, log_dir, run_id, worker_id):
+def med_worker_main(configuration, tasks, result_values, pause_event, end, slot, log_dir, run_id, worker_id):
     """Hlavní funkce jednoho pracovního procesu."""
     log_path = os.path.join(log_dir, "worker-%d.log" % worker_id)
-    log = LogManager(log_path)
-    log.write_entry("START", "pracovnik %d, beh %s" % (worker_id, run_id), sync=True)
+    log = LogManager(log_path, "worker-%d" % worker_id)
+    log.write_entry("START", "pracovnik %d, beh %s" % (worker_id, run_id))
 
     visited_nodes = [0]
     total_solutions = 0
@@ -68,7 +67,7 @@ def worker_main(configuration, tasks, result_values, pause_event, end, slot, log
             if item is None:
                 break
             task_id, prefix = item
-            log.write_entry("ULOHA_START", "uloha %d, prefix %d" % (task_id, len(prefix)), sync=True)
+            log.write_entry("ULOHA_START", "uloha %d, prefix %d" % (task_id, len(prefix)))
             send_state("hleda", task_id, visited_nodes[0])
             last_nodes[0] = 0
 
@@ -79,9 +78,9 @@ def worker_main(configuration, tasks, result_values, pause_event, end, slot, log
             count_in_task = 0
             batch = []
             sent_in_batches = 0
-            last_sent = time.monotonic()
+            last_sent = time.time()
             slot_full_announced = False
-            for schedule in search_prefix(
+            for schedule in med_search_prefix(
                 configuration,
                 prefix=prefix,
                 end=end,
@@ -94,15 +93,14 @@ def worker_main(configuration, tasks, result_values, pause_event, end, slot, log
                 # Řešení posíláme v dávce, jen dokud je kam ho ukládat.
                 # misto == -1 znamená "ukládat všechny", 0 znamená "už neukládat".
                 if slot is None or slot.value != 0:
-                    batch.append((schedule, score_schedule(configuration, schedule)))
+                    batch.append((schedule, med_score_schedule(configuration, schedule)))
                 elif not slot_full_announced:
                     slot_full_announced = True
                     log.write_entry(
                         "ULOZENI_PLNE",
                         "uloha %d: uloziste je plne, dalsi reseni se jen pocitaji" % task_id,
-                        sync=True,
                     )
-                now_value = time.monotonic()
+                now_value = time.time()
                 if len(batch) >= BATCH_SIZE or now_value - last_sent >= BATCH_INTERVAL:
                     send_lines(("davka", worker_id, task_id, batch, count_in_task))
                     sent_in_batches += len(batch)
@@ -126,7 +124,6 @@ def worker_main(configuration, tasks, result_values, pause_event, end, slot, log
                     "uloha %d, uzly %d, reseni v ulaze %d, celkem reseni %d" % (
                         task_id, visited_nodes[0], count_in_task, total_solutions
                     ),
-                    sync=True,
                 )
                 send_state("ceka", None, visited_nodes[0])
             else:
@@ -136,20 +133,18 @@ def worker_main(configuration, tasks, result_values, pause_event, end, slot, log
                     "uloha %d, uzly %d, reseni v ulaze %d, celkem reseni %d" % (
                         task_id, visited_nodes[0], count_in_task, total_solutions
                     ),
-                    sync=True,
                 )
                 break
     except KeyboardInterrupt:
-        log.write_entry("PRERUSENO", "pracovnik prerusen", sync=True)
-    except Exception:
-        text = traceback.format_exc()
-        log.write_entry("CHYBA", text, sync=True)
+        log.write_entry("PRERUSENO", "pracovnik prerusen")
+    except Exception as error:
+        text = str(error)
+        log.write_entry("CHYBA", text)
         send_lines(("chyba", worker_id, text))
     finally:
         log.write_entry(
             "KONEC",
             "pracovnik %d, celkem reseni %d, uzly %d" % (worker_id, total_solutions, visited_nodes[0]),
-            sync=True,
         )
         log.close()
         send_state("hotovo", None, visited_nodes[0])

@@ -6,7 +6,7 @@
 - **Škola:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Kontakt:** GitHub [nastiiimici](https://github.com/nastiiimici)
 - **Repozitář:** <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici>
-- **Rok:** 2026–2027, verze 2.2
+- **Rok:** 2026–2027, verze 2.3
 - **Jazyk:** Python 3.8 nebo novější, pouze standardní knihovna (žádné knihovny třetích stran)
 
 Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
@@ -47,8 +47,7 @@ nebo `python3 main.py`.
 ### V PyCharmu (jen pro vývoj a ladění)
 
 - Otevři celou složku projektu a spusť **`main.py`** (pravé tlačítko → Run 'main'), případně použij připravenou konfiguraci **Spustit aplikaci** vpravo nahoře.
-- Lze spustit i `src/app.py` přímo (cesty k datům, logům a výstupům se počítají od kořene projektu).
-- **Nespouštěj `src/__init__.py`** – to je jen pomocný soubor balíčku.
+- **Nespouštěj `src/__init__.py` ani `src/app.py` přímo** – spouštěj vždy `main.py` (nebo připravenou konfiguraci / `bin/run.*`).
 - Při ladění je potřeba spouštět celý soubor, ne jednotlivé řádky v Python Console (pracovní procesy potřebují normální spuštění souboru).
 
 ## Rychlý přehled ovládání
@@ -78,7 +77,7 @@ L → Z
 R → N   4 → 2026-01-05 → 2 → Enter (všichni lékaři) → Enter (spustit generování)
 R → V   1 (zobrazit)
 R → U   1 → O (odebrat lékaře) → 1 → d → 1 → a (ponechat i s upozorněním)
-R → E   1 → n (neotvírat prohlížeč) – soubory vzniknou ve outputs/schedule-1/
+R → E   1 – soubory vzniknou ve outputs/schedule-1/
 K       konec
 ```
 
@@ -133,7 +132,7 @@ Všechny názvy tříd, funkcí, proměnných, souborů a složek v kódu jsou a
 
 ## Logy a výstupy
 
-- **Logy** jsou v `logs/run-<datum>-<cas>-<PID>/`: `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě, takže jde dohledat průběh i po pádu nebo restartu PC. Při dalším spuštění aplikace upozorní na běhy bez řádku `KONEC`.
+- **Logy** jsou v `logs/run-<datum>-<cas>/` (případně s pořadovým číslem): `main.log` (řídicí proces) a `worker-N.log` (jednotlivé pracovní procesy). Klíčové události se ukládají na disk okamžitě, takže jde dohledat průběh i po pádu nebo restartu PC. Při dalším spuštění aplikace upozorní na běhy bez řádku `KONEC`.
 - **Exporty** příkaz R → E ukládá do `outputs/schedule-<ID>/`:
   - `overview.html` – přehledný rozpis s oddělenými sloupci **Telefon** a **E-mail** a tlačítkem „Vytisknout / uložit jako PDF“,
   - `schedule.csv` – tabulka pro Excel (středník, UTF-8 s BOM, sloupce `telefony` a `emaily` zvlášť),
@@ -156,9 +155,13 @@ python -m unittest discover -s test -t . -v
 
 Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikací, dostupnost a volna), pravidla, hledač, detailní validaci a diagnostiku, exporty (HTML/CSV/`.ics`), skutečné paralelní procesy, vnitřní režimy LIMIT/TIMEOUT, pauzu/pokračování/restart, logy a živý běh interaktivní aplikace (přidání lékařů → vygenerování → zobrazení → ruční úprava → export). Ukázkové konfigurace pro testy jsou ve složce `test/data/`, aby v `data/` nezůstala žádná předvyplněná data.
 
+## Použité konstrukce z výuky
+
+Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost, generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, CSV, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
+
 ## Dokumentace, licence a známé chyby
 
 - Podrobná dokumentace: [doc/documentation.md](doc/documentation.md)
 - Projekt nepoužívá databázi, síť ani externí služby – jen standardní knihovnu Pythonu.
-- Kód je vlastním dílem autorky; právní a licenční informace jsou v dokumentaci.
+- **Autorství a AI:** projekt vytvořila Anastasiia Liashenko s využitím AI asistenta OpenCode (model DeepSeek) jako nástroje; všechny použité konstrukce jsou z probraných témat PV. Více v kapitolách 5.5, 6 a 13 dokumentace. Před odevzdáním si kód projdi a nauč se ho vysvětlit – škola hodnotí porozumění.
 - Známá omezení a nápady na rozšíření jsou v dokumentaci (kapitola 11).
