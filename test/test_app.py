@@ -222,6 +222,12 @@ class TestApplicationFlow(unittest.TestCase):
         output_lines = []
         old_print = app_module._print
         app_module._print = output_lines.append
+        opened_in_browser = []
+        old_open = app_module.med_open_in_browser
+        def fake_open_in_browser(path_value):
+            opened_in_browser.append(path_value)
+            return True
+        app_module.med_open_in_browser = fake_open_in_browser
         application = Application(data_dir, logs_dir, outputs_dir, message_queue)
         try:
             # Přidání dvou lékařů (telefon a e-mail zvlášť, kvalifikace číslem z katalogu).
@@ -260,6 +266,8 @@ class TestApplicationFlow(unittest.TestCase):
             message_queue.put("1")
             application.prompt_export_schedule()
             self.assertIn("Export rozpisu č. 1 uložen do složky", "\n".join(output_lines))
+            self.assertEqual(len(opened_in_browser), 1)
+            self.assertIn("overview.html", opened_in_browser[0])
             export_dir = os.path.join(outputs_dir, "schedule-1")
             self.assertTrue(os.path.isfile(os.path.join(export_dir, "overview.html")))
             self.assertTrue(os.path.isfile(os.path.join(export_dir, "schedule.csv")))
@@ -275,6 +283,7 @@ class TestApplicationFlow(unittest.TestCase):
         finally:
             application.controller.shutdown()
             app_module._print = old_print
+            app_module.med_open_in_browser = old_open
 
 
 if __name__ == "__main__":

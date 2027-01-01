@@ -1,6 +1,6 @@
 # Plánování služeb lékařů v malé nemocnici
 
-**Dokumentace školního programátorského projektu – verze 2.3 (interaktivní aplikace)**
+**Dokumentace školního programátorského projektu – verze 2.4 (interaktivní aplikace)**
 
 | Položka | Údaj |
 |---|---|
@@ -11,13 +11,13 @@
 | Škola | Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30 |
 | Typ práce | školní programátorský projekt |
 | Datum vypracování | 29. 12. 2026 – 1. 1. 2027 |
-| Verze | 2.3 |
+| Verze | 2.4 |
 | Programovací jazyk | Python 3.8 nebo novější, pouze standardní knihovna |
 | Dokument | `doc/documentation.md` |
 
-Na tvorbě projektu se podílela autorka Anastasiia Liashenko s využitím AI asistenta OpenCode (model DeepSeek) jako nástroje pro návrh, refaktoring a vysvětlení kódu. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a přiznání AI asistence jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit (pravidlo kurzu).
+Na tvorbě projektu se podílela autorka Anastasiia Liashenko s využitím AI. Projekt nepoužívá knihovny třetích stran ani převzatý kód třetích stran. Všechny použité konstrukce jazyka Python odpovídají probraným tématům PV – jejich přehled je v kapitole 5.5; zdroje a informace o AI jsou v kapitolách 6 a 13. Před odevzdáním musí být autorka schopna každou část kódu vysvětlit (pravidlo kurzu).
 
-> **Poznámka k verzi 2.3:** Aplikace je plně interaktivní. Po spuštění je **prázdná** – neobsahuje žádné předvyplněné lékaře, rozpisy ani ukázková data. Uživatel si sám vytváří lékaře (jméno, příjmení, **telefon a e-mail zvlášť**, kvalifikace z číselného katalogu), jejich dostupnost (přepínání jednotlivých dnů a směn), pravidla a rozpisy. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou použity **pouze v testech** ve složce `test/data/`, nikoli v aplikaci.
+> **Poznámka k verzi 2.4:** Aplikace je plně interaktivní. Po spuštění je **prázdná** – neobsahuje žádné předvyplněné lékaře, rozpisy ani ukázková data. Uživatel si sám vytváří lékaře (jméno, příjmení, **telefon a e-mail zvlášť**, kvalifikace z číselného katalogu), jejich dostupnost (přepínání jednotlivých dnů a směn), pravidla a rozpisy. Ukázkové situace ze zadání (VO1, VT2, VU3, O4V, R5X) jsou použity **pouze v testech** ve složce `test/data/`, nikoli v aplikaci.
 
 ---
 
@@ -47,7 +47,7 @@ Na tvorbě projektu se podílela autorka Anastasiia Liashenko s využitím AI as
 - **Datum vypracování:** 29. 12. 2026 – 1. 1. 2027
 - **Název školy:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Informace o charakteru práce:** školní programátorský projekt; aplikace je odevzdávána jako samostatný program spustitelný bez vývojového prostředí.
-- **Verze aplikace:** 2.3 (interaktivní aplikace s prázdným startem)
+- **Verze aplikace:** 2.4 (interaktivní aplikace s prázdným startem)
 - **Licence:** vlastní kód autorky určený pro školní účely (kapitola 6).
 
 ---
@@ -675,7 +675,7 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 - **Nový rozpis:** `R → N`, např. `4 → 2026-01-05 → 2 → Enter → Enter → 1` vygeneruje první platný rozpis na 2 dny se všemi lékaři. Po uložení se hned vypíše tabulka.
 - **Žádné řešení:** pokud některý den/ směna nemá dostupné lékaře, aplikace vypíše „Žádný úplný rozpis se nepodařilo najít“ a seznam problémů (např. pátek: chybí 2 lékaři, k dispozici Eva a Filip, max. 1 služba na den). Uživatel může upravit dostupnost (`D`), pravidla (`P`) nebo přidat lékaře (`L`).
 - **Ruční úprava:** `R → U` → `O` (odebrat) → den → směna → číslo lékaře → varování „chybí 1 lékař“ → `a` ponechat → tabulka ukáže `CHYBÍ (1)`. Později lze `P` (přidat) nebo `V` (vyměnit) doplnit jiného lékaře; pokud je úprava platná, uloží se bez varování.
-- **Export a PDF:** `R → E` → číslo rozpisu; vznikne `outputs/schedule-ID/overview.html`, `schedule.csv`, `calendar/*.ics`. HTML lze otevřít v prohlížeči a uložit jako PDF.
+- **Export a PDF:** `R → E` → číslo rozpisu; vznikne `outputs/schedule-ID/overview.html`, `schedule.csv`, `calendar/*.ics`. HTML se po exportu automaticky otevře v prohlížeči a lze v něm uložit PDF.
 - **Více projektů:** `S → U` uloží jako `data/moje_nemocnice.json` a přepne aktuální soubor; `S → N` načte jiný; `S → V` vytvoří nový prázdný.
 - **Dvě instance:** druhé spuštění dostane jiné ID (jiný PID), vytvoří vlastní logy a exporty; instance spolu nekomunikují.
 
@@ -700,9 +700,10 @@ HTML obsahuje tlačítko **„Vytisknout / uložit jako PDF“** (`onclick="wind
 | `csv` | Export tabulky rozpisu – téma 13.8. |
 | `os`, `sys` | Soubory, složky, cesty (`os.path`, `os.mkdir`, `os.listdir` – téma 13.7); `sys.argv` – téma 7.6. |
 | `shutil` | Smazání staré složky exportu (`shutil.rmtree` – téma 13.7). |
+| `webbrowser` | Automatické otevření exportovaného `overview.html` v prohlížeči (standardní modul Pythonu). |
 | `unittest` | Automatické testy – téma 11. |
 
-**Nepoužívané (odstraněné) moduly:** `re`, `itertools`, `collections`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `contextlib`, `pickle`. Projekt nepoužívá binární soubory ani databázi.
+**Nepoužívané (odstraněné) moduly:** `re`, `itertools`, `collections`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `contextlib`, `pickle`. Projekt nepoužívá binární soubory ani databázi. Pro otevření HTML v prohlížeči používá standardní modul `webbrowser`.
 
 ## 5.2 Interní protokol mezi procesy
 
@@ -786,13 +787,15 @@ Tato podkapitola shrnuje, které konstrukce jazyka Python projekt používá a o
 
 **Pracovní názvy podle zadání:** veřejné funkce v modulech mají jednotný prefix `med_` (např. `med_validate_schedule`, `med_export_schedule`), v kódu jsou dále `hospitalOctopus` (alias třídy `Controller` a atribut v `Application`), `PEN_GUINE_MODE` (výchozí `"LIMIT 1"`), `nocturnalCounter` (vlastnost běhu vracející `found_total`), metody stavu s prefixem `dem_` (`dem_status`, `dem_workers`), jméno pracovního procesu `_stethoscope_worker_N` a komentář `Parallel Hippocrates Protocol` v místě spouštění a synchronizace procesů.
 
-**Co projekt záměrně nepoužívá:** regulární výrazy, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `contextlib`, `pickle`, binární soubory, XML, databázi, síť ani asyncio. Všechny tyto části byly při zjednodušení odstraněny nebo nahrazeny jednoduchými prostředky z výuky (např. vlastní převod diakritiky slovníkem, vlastní generátor kombinací, vlastní `med_escape_html` pomocí `replace`).
+- **Automatické otevření HTML (`webbrowser`):** po exportu se `overview.html` sám otevře v systémovém prohlížeči pomocí standardního modulu `webbrowser` (řádky `med_open_in_browser` v `schedule_export.py`). Je to jediná funkce nad rámec výukových témat, kterou uživatel výslovně vyžaduje; modul je součástí standardní knihovny Pythonu.
+
+**Co projekt záměrně nepoužívá:** regulární výrazy, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `contextlib`, `pickle`, binární soubory, XML, databázi, síť ani asyncio. Všechny tyto části byly při zjednodušení odstraněny nebo nahrazeny jednoduchými prostředky z výuky (např. vlastní převod diakritiky slovníkem, vlastní generátor kombinací, vlastní `med_escape_html` pomocí `replace`).
 
 ---
 
 # 6. Právní a licenční aspekty
 
-- **Autorství a AI asistence:** Projekt zpracovala Anastasiia Liashenko jako školní práci. Při návrhu, refaktoringu a vysvětlování kódu byl použit AI asistent OpenCode (model DeepSeek) jako nástroj; nejde o převzatý kód třetí strany. Autorka projektu nese za kód odpovědnost podle pravidel kurzu (Moodle: „Používání AI“) a před odevzdáním si musí být schopna každou část kódu vysvětlit.
+- **Autorství a AI:** Projekt zpracovala Anastasiia Liashenko jako školní práci s využitím AI. Při návrhu, refaktoringu a vysvětlování kódu byla použita AI (umělá inteligence) jako nástroj; nejde o převzatý kód třetí strany. Autorka projektu nese za kód odpovědnost podle pravidel kurzu (Moodle: „Používání AI“) a před odevzdáním si musí být schopna každou část kódu vysvětlit.
 - **Převzatý kód:** projekt neobsahuje žádný převzatý kód třetích stran ani knihovny třetích stran, proto není potřeba složka `/lib` ani `/vendor`. Myšlenka použití `multiprocessing` a synchronizačních primitiv vychází ze školního tématu 12 (Paralelní programování); všechny řádky kódu byly napsány a upraveny přímo pro tento projekt.
 - **Licence standardní knihovny:** standardní knihovna Pythonu je distribuována pod licencí PSF (Python Software Foundation License); Python samotný není součástí odevzdávaného projektu.
 - **Účel použití:** projekt vznikl jako školní práce; kód lze použít pro studijní a výukové účely, další použití je možné pouze se souhlasem autorky.
@@ -983,7 +986,7 @@ Adresář `outputs/schedule-<ID>/` obsahuje:
 - `schedule.csv` – dlouhý formát pro Excel (UTF-8 s BOM, středník, hlavička a řádky viz kapitola 5.2), včetně sloupců `pozadovano`, `pocet`, `chybi`, `lekari`, `telefony`, `emaily` (telefon a e-mail zvlášť).
 - `calendar/<Jmeno>_<Prijmeni>.ics` – pro každého lékaře projektu; denní služba 07:00–19:00, noční 19:00–07:00 následujícího dne, `UID` obsahuje ID rozpisu, lékaře, den a směnu. Import: Google Kalendář „Nastavení → Importovat a exportovat → Importovat“, Outlook „Přidat kalendář → Ze souboru“, Apple Kalendář „Soubor → Importovat“.
 
-**PDF:** v HTML klikni na tlačítko „Vytisknout / uložit jako PDF“; v tiskovém dialogu prohlížeče zvol „Uložit jako PDF“ (Save as PDF). Vznikne PDF se správnou češtinou a tabulkou rozpisu.
+**PDF:** HTML se po exportu automaticky otevře v prohlížeči; klikni na tlačítko „Vytisknout / uložit jako PDF“ a v tiskovém dialogu zvol „Uložit jako PDF“ (Save as PDF). Vznikne PDF se správnou češtinou a tabulkou rozpisu.
 
 ## 8.6 Logy
 
@@ -1130,7 +1133,8 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 | 2.0 | 1. 1. 2027 | **Interaktivní aplikace s prázdným startem:** lékaři s kontakty a kvalifikacemi, týdenní dostupnost a volna, pravidla v menu, vytváření rozpisů na týden/2 týdny/měsíc/vlastní období, výběr lékařů, diagnostika chybějících směn, ruční úprava s okamžitou validací, HTML s tiskem/PDF, JSON projekty (více projektů), samostatné `test/data` fixtures (v `data/` žádné ukázky), nové testy. |
 | 2.1 | 1. 1. 2027 | **Telefon a e-mail zvlášť** (oba povinné a validované, bez Instagramu); **editor dostupnosti přepíná jednotlivé dny a směny** (1–7 denní, 8–14 noční) a je dostupný i při úpravě lékaře (`L → U`); nelze vytvořit/uložit lékaře s oběma směnami úplně zakázanými; **kvalifikace jen čísly z pevného katalogu** (1 chirurgie … 10 neurologie), volný text je odmítnut; export HTML/CSV se samostatnými sloupci Telefon a E-mail (CSV `telefony`, `emaily`); nové testy (celkem 110). |
 | 2.2 | 1. 1. 2027 | **Automatické hledání bez otázky na technologii:** `R → N` se uživatele neptá na režim, sám najde první platný rozpis. **Kód přejmenován do angličtiny:** třídy, funkce, proměnné, moduly, soubory, složky i výstupní adresáře (`src/app.py`, `solver.py`, `controller.py`, `logs/`, `outputs/`, `outputs/schedule-<ID>/overview.html`, `schedule.csv`, `calendar/`); české texty a hlášky zůstávají. Nový výchozí soubor projektu `data/project.json` (starší `projekt.json` se automaticky migruje). |
-| 2.3 | 1. 1. 2027 | **Zjednodušení podle učiva:** odstraněny moduly a konstrukce mimo probraná témata (`re`, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `contextlib`, `RawValue`); nahrazeny vlastními jednoduchými funkcemi (převod diakritiky, generátor kombinací, `med_escape_html`). `RawValue` → `Value` (téma 12.12), `os.replace`/`fsync` odstraněny, výchozí počet procesů 2. Živý test aplikace je bez podprocesů. Doplněna kapitola 5.5 s přehledem použitých konstrukcí z výuky a přiznaná AI asistence v kapitole 6. |
+| 2.3 | 1. 1. 2027 | **Zjednodušení podle učiva:** odstraněny moduly a konstrukce mimo probraná témata (`re`, `itertools`, `collections.deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `contextlib`, `RawValue`); nahrazeny vlastními jednoduchými funkcemi (převod diakritiky, generátor kombinací, `med_escape_html`). `RawValue` → `Value` (téma 12.12), `os.replace`/`fsync` odstraněny, výchozí počet procesů 2. Živý test aplikace je bez podprocesů. Doplněna kapitola 5.5 s přehledem použitých konstrukcí z výuky a přiznaná AI asistence v kapitole 6. |
+| 2.4 | 1. 1. 2027 | **HTML se po exportu automaticky otevírá v prohlížeči** (standardní modul `webbrowser`, `med_open_in_browser`). V dokumentaci je uvedeno pouze obecné „AI“. |
 
 **Opravy a vylepšení během vývoje (verze 2.0):**
 
@@ -1153,7 +1157,7 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
 
 1. **Pevné typy směn:** pouze `DENNI` a `NOCNI` (dvanáctihodinové), jak odpovídá zadání. Jiné typy směn by vyžadovaly úpravu kódu.
 2. **Pevné časy v kalendáři:** denní 07:00–19:00, noční 19:00–07:00 (v zadání nejsou určeny); změna na jednom místě v `src/output.py`.
-3. **PDF se vytváří přes prohlížeč:** aplikace negeneruje PDF soubor přímo (bez knihoven třetích stran); HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“, které v prohlížeči otevře tiskový dialog. Aplikace HTML soubor v prohlížeči sama neotvírá (modul `webbrowser` není součástí učiva) – uživatel soubor otevře ručně.
+3. **PDF se vytváří přes prohlížeč:** aplikace negeneruje PDF soubor přímo (bez knihoven třetích stran); HTML obsahuje tlačítko „Vytisknout / uložit jako PDF“, které v prohlížeči otevře tiskový dialog. HTML soubor se po exportu automaticky otevře v systémovém prohlížeči (standardní modul `webbrowser`); pokud se otevření nepodaří, aplikace vypíše cestu k ručnímu otevření.
 4. **Týdny jsou bloky od začátku období:** pravidla `pocet … tyden` počítají sedmidenní bloky od prvního dne rozpisu (včetně posledního neúplného), nikoli kalendářní týdny podle data. Při začátku v pondělí splývají.
 5. **Volno je jen na souvislý rozsah dnů:** v `D → V` lze zadat jedno období od–do (volitelně jen denní/noční); nelze jedním krokem zadat nesouvislý seznam jednotlivých dnů (lze přidat více volna za sebou). Týdenní dostupnost pokrývá pravidelné dny.
 6. **Omezená množina typů pravidel a pevný katalog kvalifikací:** interaktivní menu nabízí všechny druhy pravidel ze zadání a jejich kombinace; zcela nový druh pravidla (např. „po noční alespoň 24 hodin volna“ nebo podmíněná pravidla „když A, tak B“) vyžaduje doplnění kódu podle kapitoly 3.7. Kvalifikace jsou pevně dané číselným katalogem `QUALIFICATION_CATALOG` (10 položek); novou kvalifikaci lze přidat jen doplněním položky do tohoto katalogu v `src/project.py` (záměrně, aby uživatel nemohl zadávat nesmysly).
@@ -1229,7 +1233,7 @@ Při vývoji byla aplikace ověřena živými skriptovanými běhy (stejné post
   - `datetime` – <https://docs.python.org/3/library/datetime.html>
   - `json`, `csv`, `unittest` – <https://docs.python.org/3/library/json.html>, <https://docs.python.org/3/library/csv.html>, <https://docs.python.org/3/library/unittest.html>
   - Formát iCalendar (`.ics`) – RFC 5545 (veřejná specifikace).
-- **AI asistence:** Při návrhu, refaktoringu a vysvětlování kódu byl použit AI asistent OpenCode (model DeepSeek). Nejde o převzatý kód třetích stran; autorka projektu za výsledný kód odpovídá podle pravidel kurzu.
+- **AI:** Při návrhu, refaktoringu a vysvětlování kódu byla použita AI (umělá inteligence) jako nástroj. Nejde o převzatý kód třetích stran; autorka projektu za výsledný kód odpovídá podle pravidel kurzu.
 
 ---
 

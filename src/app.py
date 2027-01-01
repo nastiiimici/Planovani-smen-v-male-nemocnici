@@ -24,7 +24,7 @@ from .project import (
     QUALIFICATION_CATALOG, med_qualification_catalog_text, med_parse_numbers, med_parse_qualifications,
     med_validate_phone, med_validate_email,
 )
-from .schedule_export import med_format_table, med_export_schedule
+from .schedule_export import med_format_table, med_export_schedule, med_open_in_browser
 
 
 class ExitApplication(Exception):
@@ -1350,8 +1350,11 @@ hodnotu (např. ponechat současnou). Čísla lékařů se zadávají podle sezn
         _print("  CSV tabulka:  %s" % result_value["csv"])
         _print("  Kalendáře .ics: %d souborů ve složce %s" % (
             len(result_value["calendars"]), os.path.join(result_value["directory"], "calendar")))
-        _print("PDF: otevři HTML přehled v prohlížeči a klikni na tlačítko „Vytisknout / uložit jako PDF“, "
+        _print("PDF: v otevřeném HTML přehledu klikni na tlačítko „Vytisknout / uložit jako PDF“, "
            "pak zvol „Uložit jako PDF“.")
+        _print("Otevírám HTML přehled v prohlížeči…")
+        if not med_open_in_browser(result_value["html"]):
+            _print("HTML přehled se nepodařilo automaticky otevřít; otevři ho ručně: %s" % result_value["html"])
 
     def prompt_edit_schedule(self):
         schedule = self.choose_schedule("Který rozpis upravit")

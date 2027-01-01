@@ -6,7 +6,7 @@
 - **Škola:** Střední průmyslová škola elektrotechnická, Praha 2, Ječná 30
 - **Kontakt:** GitHub [nastiiimici](https://github.com/nastiiimici)
 - **Repozitář:** <https://github.com/nastiiimici/Planovani-smen-v-male-nemocnici>
-- **Rok:** 2026–2027, verze 2.3
+- **Rok:** 2026–2027, verze 2.4
 - **Jazyk:** Python 3.8 nebo novější, pouze standardní knihovna (žádné knihovny třetích stran)
 
 Podrobná dokumentace je v souboru [doc/documentation.md](doc/documentation.md).
@@ -157,11 +157,11 @@ Testy ověřují model projektu (telefon a e-mail zvlášť, katalog kvalifikac�
 
 ## Použité konstrukce z výuky
 
-Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost, generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, CSV, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `webbrowser`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
+Projekt záměrně používá jen konstrukce z probraných témat PV (Moodle kurz PV C4abc): základy, výjimky, kolekce, řetězce, OOP, closure, moduly, dědičnost, generátory, `unittest`, paralelní programování (`Process`, `Queue`, `Event`, `Value`, `Thread`, `queue.Queue`) a práci se soubory (text, CSV, JSON, `os`, `shutil`). Nepoužívá regulární výrazy, `itertools`, `deque`, `unicodedata`, `traceback`, `html`, `pathlib`, `tempfile`, `subprocess`, `pickle`, binární soubory, XML, databázi ani síť. Pro automatické otevření exportovaného HTML v prohlížeči používá standardní modul `webbrowser`. Podrobný přehled konstrukcí a jejich vysvětlení je v kapitole 5.5 dokumentace.
 
 ## Dokumentace, licence a známé chyby
 
 - Podrobná dokumentace: [doc/documentation.md](doc/documentation.md)
 - Projekt nepoužívá databázi, síť ani externí služby – jen standardní knihovnu Pythonu.
-- **Autorství a AI:** projekt vytvořila Anastasiia Liashenko s využitím AI asistenta OpenCode (model DeepSeek) jako nástroje; všechny použité konstrukce jsou z probraných témat PV. Více v kapitolách 5.5, 6 a 13 dokumentace. Před odevzdáním si kód projdi a nauč se ho vysvětlit – škola hodnotí porozumění.
+- **Autorství a AI:** při tvorbě projektu byla použita AI. Více v kapitolách 5.5, 6 a 13 dokumentace. Před odevzdáním si kód projdi a nauč se ho vysvětlit – škola hodnotí porozumění.
 - Známá omezení a nápady na rozšíření jsou v dokumentaci (kapitola 11).

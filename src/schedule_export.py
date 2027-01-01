@@ -11,6 +11,7 @@ Autor: Anastasiia Liashenko
 import csv
 import os
 import shutil
+import webbrowser
 from datetime import datetime, timedelta
 
 from .configuration import Configuration, DAY_NAMES, DAY, NIGHT, SHIFTS, med_ensure_directory
@@ -271,3 +272,16 @@ def med_export_schedule(project, schedule, outputs_dir):
         "csv": csv_path,
         "calendars": calendars,
     }
+
+
+def med_open_in_browser(path_value):
+    """Otevře exportovaný HTML soubor v systémovém prohlížeči."""
+    absolute = os.path.abspath(path_value)
+    if os.name == "nt":
+        address = "file:///" + absolute.replace("\\", "/")
+    else:
+        address = "file://" + absolute
+    try:
+        return webbrowser.open(address)
+    except Exception:
+        return False
